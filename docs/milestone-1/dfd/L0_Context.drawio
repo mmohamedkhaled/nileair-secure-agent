@@ -1,0 +1,83 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" version="29.6.0">
+  <diagram name="Level 0" id="L0">
+    <mxGraphModel dx="1301" dy="1003" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1340" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="TB0" parent="1" style="rounded=1;arcSize=6;dashed=1;dashPattern=8 6;fillColor=none;strokeColor=#b85450;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;fontStyle=1;fontColor=#b85450;" value="NileAir trust boundary" vertex="1">
+          <mxGeometry height="370" width="400" x="470" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="P0" parent="1" style="ellipse;whiteSpace=wrap;html=1;strokeWidth=2;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="0 NileAir&lt;br&gt;disruption agentic system" vertex="1">
+          <mxGeometry height="200" width="200" x="570" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="E1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E1 Passenger&lt;br&gt;(guest or verified)" vertex="1">
+          <mxGeometry height="72" width="210" x="60" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="E2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#d5e8d4;strokeColor=#82b366;" value="E2 NileAir staff&lt;br&gt;(CS, supervisor)" vertex="1">
+          <mxGeometry height="72" width="210" x="60" y="364" as="geometry" />
+        </mxCell>
+        <mxCell id="E3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#d5e8d4;strokeColor=#82b366;" value="E3 Policy admin" vertex="1">
+          <mxGeometry height="72" width="210" x="60" y="618" as="geometry" />
+        </mxCell>
+        <mxCell id="E4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E4 Flight ops feed" vertex="1">
+          <mxGeometry height="72" width="210" x="330" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="E5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E5 LLM provider&lt;br&gt;agent endpoint" vertex="1">
+          <mxGeometry height="72" width="210" x="1070" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="E6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E6 LLM provider&lt;br&gt;extractor endpoint" vertex="1">
+          <mxGeometry height="72" width="210" x="1070" y="364" as="geometry" />
+        </mxCell>
+        <mxCell id="E7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#f8cecc;strokeColor=#b85450;" value="E7 SMTP sink&lt;br&gt;(Mailpit)" vertex="1">
+          <mxGeometry height="72" width="210" x="1070" y="618" as="geometry" />
+        </mxCell>
+        <mxCell id="E8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#f8cecc;strokeColor=#b85450;" value="E8 Upstream registries&lt;br&gt;(PyPI, Hugging Face, images)" vertex="1">
+          <mxGeometry height="72" width="210" x="800" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="E9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=#f8cecc;strokeColor=#b85450;" value="E9 Partner hotels&lt;br&gt;and meal outlets" vertex="1">
+          <mxGeometry height="72" width="210" x="565" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F1" edge="1" parent="1" source="E1" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.811;exitY=1.174;exitPerimeter=0;entryX=0.022;entryY=0.338;entryPerimeter=0;" target="P0" value="F1 chat messages, receipt uploads">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F2" edge="1" parent="1" source="P0" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.085;exitY=0.213;exitPerimeter=0;entryX=0.871;entryY=0.826;entryPerimeter=0;" target="E1" value="F2 replies">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F3" edge="1" parent="1" source="E2" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.000;exitY=0.694;exitPerimeter=0;entryX=0.000;entryY=0.570;entryPerimeter=0;" target="P0" value="F3 approvals, case actions, kill switch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F4" edge="1" parent="1" source="P0" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.000;exitY=0.430;exitPerimeter=0;entryX=1.000;entryY=0.306;entryPerimeter=0;" target="E2" value="F4 approval queue, cases, audit view">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F5" edge="1" parent="1" source="E3" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.841;exitY=0.000;exitPerimeter=0;entryX=0.053;entryY=0.725;entryPerimeter=0;" target="P0" value="F5 policy documents">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F6" edge="1" parent="1" source="E4" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.620;exitY=0.000;exitPerimeter=0;entryX=0.213;entryY=0.910;entryPerimeter=0;" target="P0" value="F6 cancellation and delay events">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F7" edge="1" parent="1" source="P0" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.978;exitY=0.338;exitPerimeter=0;entryX=0.189;entryY=1.174;entryPerimeter=0;" target="E5" value="F7 agent prompts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F8" edge="1" parent="1" source="E5" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.129;exitY=0.826;exitPerimeter=0;entryX=0.915;entryY=0.213;entryPerimeter=0;" target="P0" value="F8 completions, tool calls">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F9" edge="1" parent="1" source="P0" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.000;exitY=0.570;exitPerimeter=0;entryX=0.000;entryY=0.694;entryPerimeter=0;" target="E6" value="F9 redacted extraction prompts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F10" edge="1" parent="1" source="E6" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.000;exitY=0.306;exitPerimeter=0;entryX=1.000;entryY=0.430;entryPerimeter=0;" target="P0" value="F10 extracted JSON">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F11" edge="1" parent="1" source="P0" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.947;exitY=0.725;exitPerimeter=0;entryX=0.159;entryY=0.000;entryPerimeter=0;" target="E7" value="F11 confirmation emails, login codes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F12" edge="1" parent="1" source="E8" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.380;exitY=0.000;exitPerimeter=0;entryX=0.787;entryY=0.910;entryPerimeter=0;" target="P0" value="F12 packages, embedding model, base images">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F13" edge="1" parent="1" source="E9" style="endArrow=block;endFill=1;html=1;rounded=0;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.500;exitY=1.000;exitPerimeter=0;entryX=0.500;entryY=0.000;entryPerimeter=0;" target="P0" value="F13 hotel rate sheets, outlet listings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+<mxCell id="lg" parent="1" style="text;html=1;align=left;verticalAlign=top;fontSize=12;strokeColor=#999999;fillColor=#ffffff;spacing=6;" value="&lt;b&gt;Trust (of the actor or the data)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;background:#d5e8d4;border:1px solid #82b366&quot;&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&lt;/span&gt; Trusted: NileAir code, staff, reviewed policy, audit, bookings&lt;br&gt;&lt;span style=&quot;background:#ffe6cc;border:1px solid #d79b00&quot;&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&lt;/span&gt; Semi-trusted or mixed: logged-in passenger, ops feed, LLM provider, approval queue, context window&lt;br&gt;&lt;span style=&quot;background:#f8cecc;border:1px solid #b85450&quot;&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&lt;/span&gt; Untrusted: partners, registries, email recipients, uploads, memory, partner index" vertex="1"><mxGeometry x="0" y="800" width="620" height="80" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

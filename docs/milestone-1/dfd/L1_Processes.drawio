@@ -1,0 +1,453 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36">
+  <diagram name="NileAir Disruption Agent — Level 1 DFD" id="d1">
+    <mxGraphModel dx="1220" dy="2078" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1750" pageHeight="1126" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=16;strokeColor=none;fillColor=none;fontColor=#111111;" value="&lt;b&gt;NileAir Disruption Agent — Level 1 DFD&lt;/b&gt;&lt;br&gt;&lt;font style=&amp;quot;font-size:11px&amp;quot;&gt;Rectangle = external entity · Ellipse = process · Two parallel lines = data store · Dashed box = trust zone (its edge is a trust boundary) · Dashed line across a flow = trust boundary at a deterministic process · [TB-n] = boundary a flow crosses&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="1750" y="-80" as="geometry" />
+        </mxCell>
+        <mxCell id="z1" parent="1" style="rounded=0;dashed=1;dashPattern=8 6;html=1;strokeColor=#d6a400;fillColor=#fff7e0;strokeWidth=2;verticalAlign=top;align=center;fontColor=#8a6d00;fontSize=12;" value="Quarantine: untrusted content, no tools" vertex="1">
+          <mxGeometry height="228" width="499" x="304" y="635" as="geometry" />
+        </mxCell>
+        <mxCell id="z2" parent="1" style="rounded=0;dashed=1;dashPattern=8 6;html=1;strokeColor=#c0392b;fillColor=#fde9e7;strokeWidth=2;verticalAlign=top;align=center;fontColor=#a93226;fontSize=12;" value="Privileged context: acts with the agent&#39;s authority" vertex="1">
+          <mxGeometry height="193" width="567" x="296" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="E1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E1 Passenger&lt;br&gt;(guest or verified)" vertex="1">
+          <mxGeometry height="44" width="96" x="-20" y="466" as="geometry" />
+        </mxCell>
+        <mxCell id="E2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="E2 NileAir staff&lt;br&gt;(CS, supervisor)" vertex="1">
+          <mxGeometry height="36" width="107" x="1087.5" as="geometry" />
+        </mxCell>
+        <mxCell id="E3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="E3 Policy admin" vertex="1">
+          <mxGeometry height="36" width="105" x="28.5" y="900" as="geometry" />
+        </mxCell>
+        <mxCell id="E4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E4 Flight ops feed" vertex="1">
+          <mxGeometry height="36" width="117" x="1632.5" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="E5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E5 LLM provider&lt;br&gt;agent endpoint" vertex="1">
+          <mxGeometry height="36" width="107" x="317.5" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="E6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#ffe6cc;strokeColor=#d79b00;" value="E6 LLM provider&lt;br&gt;extractor endpoint" vertex="1">
+          <mxGeometry height="36" width="121" x="660.5" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="E7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="E7 SMTP sink&lt;br&gt;(Mailpit)" vertex="1">
+          <mxGeometry height="36" width="91" x="1645.5" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="E8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="E8 Upstream registries&lt;br&gt;(PyPI, Hugging Face, images)" vertex="1">
+          <mxGeometry height="36" width="179" x="21.5" y="990" as="geometry" />
+        </mxCell>
+        <mxCell id="E9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="E9 Partner hotels&lt;br&gt;and meal outlets" vertex="1">
+          <mxGeometry height="44" width="130" x="26" y="686" as="geometry" />
+        </mxCell>
+        <mxCell id="P1" parent="1" style="shape=ellipse;perimeter=ellipsePerimeter;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="1 Passenger&lt;br&gt;web app" vertex="1">
+          <mxGeometry height="45.3" width="120.2" x="220.9" y="465.4" as="geometry" />
+        </mxCell>
+        <mxCell id="P2" parent="1" style="shape=ellipse;perimeter=ellipsePerimeter;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="2 Intake and&lt;br&gt;quarantine" vertex="1">
+          <mxGeometry height="45.3" width="123" x="489.5" y="675.4" as="geometry" />
+        </mxCell>
+        <mxCell id="P3" parent="1" style="shape=ellipse;perimeter=ellipsePerimeter;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="3 Agent&lt;br&gt;harness" vertex="1">
+          <mxGeometry height="45.3" width="87.7" x="547.2" y="295.4" as="geometry" />
+        </mxCell>
+        <mxCell id="P4" parent="1" style="shape=ellipse;perimeter=ellipsePerimeter;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="4 Tool gateway and&lt;br&gt;core services" vertex="1">
+          <mxGeometry height="45.3" width="176.8" x="1372.6" y="535.4" as="geometry" />
+        </mxCell>
+        <mxCell id="P5" parent="1" style="shape=ellipse;perimeter=ellipsePerimeter;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="5 Staff&lt;br&gt;dashboard" vertex="1">
+          <mxGeometry height="45.3" width="107.5" x="1087.3" y="145.4" as="geometry" />
+        </mxCell>
+        <mxCell id="P6" parent="1" style="shape=ellipse;perimeter=ellipsePerimeter;whiteSpace=wrap;html=1;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="6 CI pipeline&lt;br&gt;review, gates, SBOM, policy ingest" vertex="1">
+          <mxGeometry height="45.3" width="298.4" x="271.8" y="935.4" as="geometry" />
+        </mxCell>
+        <mxCell id="D1" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="D1 Case documents&lt;br&gt;(raw files)" vertex="1">
+          <mxGeometry height="36" width="129" x="326.5" y="805" as="geometry" />
+        </mxCell>
+        <mxCell id="D2" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="D2 Case facts&lt;br&gt;(+ receipt images)" vertex="1">
+          <mxGeometry height="36" width="122" x="940" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="D3" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="D3 Conversation memory&lt;br&gt;(this case, last 20 turns)" vertex="1">
+          <mxGeometry height="36" width="160" x="681" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="D4" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="D4 Policy index&lt;br&gt;(trusted)" vertex="1">
+          <mxGeometry height="36" width="106" x="1470" y="880" as="geometry" />
+        </mxCell>
+        <mxCell id="D5" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#ffe6cc;strokeColor=#d79b00;" value="D5 Approval and&lt;br&gt;handoff queue" vertex="1">
+          <mxGeometry height="36" width="110" x="1326" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="D6" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#d5e8d4;strokeColor=#82b366;" value="D6 Audit log" vertex="1">
+          <mxGeometry height="36" width="86" x="1108" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="D9" parent="1" style="shape=partialRectangle;top=1;bottom=1;left=0;right=0;html=1;whiteSpace=wrap;strokeWidth=1.5;fontSize=11;fontColor=#111111;fillColor=#f8cecc;strokeColor=#b85450;" value="D9 Partner index&lt;br&gt;(hotels, outlets; untrusted)" vertex="1">
+          <mxGeometry height="36" width="160" x="1220" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" edge="1" parent="1" source="E1" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P1" value="F1.1 chat, uploads, login [TB-1]">
+          <mxGeometry relative="1" x="0.1" as="geometry">
+            <Array as="points">
+              <mxPoint x="120" y="481.7" />
+              <mxPoint x="150.8" y="481.3" />
+              <mxPoint x="182.4" y="481.3" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="E2" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P5" value="F1.33 approvals, case actions [TB-12]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1147" y="57.7" />
+              <mxPoint x="1147.7" y="83.5" />
+              <mxPoint x="1147.6" y="110.4" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="E3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P6" value="F1.35 policy PR">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="168.7" y="928.3" />
+              <mxPoint x="208.4" y="933" />
+              <mxPoint x="250.6" y="937.9" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="E4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.24 cancellation, delay events [TB-14]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1621" y="634.5" />
+              <mxPoint x="1584.3" y="617" />
+              <mxPoint x="1546.8" y="599" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="E5" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P3" value="F1.16 completion, tool calls [TB-11]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="454.8" y="274.1" />
+              <mxPoint x="487" y="282.7" />
+              <mxPoint x="518.8" y="291.6" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="E6" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P2" value="F1.8 JSON [TB-11]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="660.5" y="783.1" />
+              <mxPoint x="632.7" y="763.9" />
+              <mxPoint x="605.2" y="744.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="E8" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P6" value="F1.36 packages, model, images [TB-15]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="226.8" y="989.3" />
+              <mxPoint x="254" y="984.9" />
+              <mxPoint x="281.6" y="980.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="E9" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P2" value="F1.4 rate sheets, outlet listings [TB-17]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="222.2" y="705.1" />
+              <mxPoint x="310.8" y="703.2" />
+              <mxPoint x="400.9" y="701.3" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="P1" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="E1" value="F1.2 sanitized replies [TB-1]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="193.7" y="510.5" />
+              <mxPoint x="162.6" y="510.7" />
+              <mxPoint x="131.5" y="510.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="P1" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P2" value="F1.3 uploaded receipts [TB-2]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="353.1" y="544.1" />
+              <mxPoint x="409.9" y="588.2" />
+              <mxPoint x="467.7" y="633.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="P1" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P3" value="F1.11 passenger turn, signed token [TB-3a]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="359.9" y="437.9" />
+              <mxPoint x="423.9" y="401.9" />
+              <mxPoint x="490" y="366.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="P1" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.21 PNR lookup, login-code request, messages after handoff">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="550.6" y="498.2" />
+              <mxPoint x="840.4" y="514.4" />
+              <mxPoint x="1137.6" y="532.7" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="P2" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="E6" value="F1.7 redacted prompt [TB-11]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="622.7" y="721.2" />
+              <mxPoint x="645" y="748" />
+              <mxPoint x="679.9" y="761.7" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="P2" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D1" value="F1.5 raw files">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="509.7" y="738.1" />
+              <mxPoint x="483.9" y="759" />
+              <mxPoint x="456.7" y="780.1" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="P2" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D2" value="F1.9 validated facts, receipt images [TB-5]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="683.9" y="689.1" />
+              <mxPoint x="768.7" y="683.5" />
+              <mxPoint x="854.6" y="677.8" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="P2" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D9" value="F1.10 partner chunks, tagged partner [TB-5]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="1" source="P3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="E5" value="F1.15 agent prompt [TB-11]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="515.7" y="320.6" />
+              <mxPoint x="484" y="312.4" />
+              <mxPoint x="451.8" y="303.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e17" edge="1" parent="1" source="P3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P1" value="F1.12 reply text [TB-21]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="524.2" y="379.7" />
+              <mxPoint x="461.5" y="414.9" />
+              <mxPoint x="395.9" y="450.6" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e18" edge="1" parent="1" source="P3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.17 proposed tool call, signed token [TB-8]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="787" y="366.1" />
+              <mxPoint x="1004.4" y="425.1" />
+              <mxPoint x="1227.1" y="487.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19" edge="1" parent="1" source="P3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D3" value="F1.13 new turns">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="635.1" y="287.7" />
+              <mxPoint x="657.7" y="275.2" />
+              <mxPoint x="681.5" y="262.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e20" edge="1" parent="1" source="P4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="E7" value="F1.23 HTML email [TB-10]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1536" y="522.1" />
+              <mxPoint x="1572.9" y="504.5" />
+              <mxPoint x="1610.2" y="486.7" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e21" edge="1" parent="1" source="P4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P1" value="F1.22 booking status, contact email, staff replies">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1144.7" y="561.3" />
+              <mxPoint x="850.7" y="544.6" />
+              <mxPoint x="561.3" y="526.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e22" edge="1" parent="1" source="P4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P3" value="F1.18 tool results, policy and partner chunks, case facts, MCP tool list [TB-6, TB-7]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1219.5" y="514.3" />
+              <mxPoint x="1001.2" y="454.7" />
+              <mxPoint x="787.7" y="394.9" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" edge="1" parent="1" source="P4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D5" value="F1.25 approval items, handoff requests">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1432.9" y="495.8" />
+              <mxPoint x="1415.2" y="446.9" />
+              <mxPoint x="1398.5" y="397.4" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e24" edge="1" parent="1" source="P4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D6" value="F1.27 audit records">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1374.4" y="502.2" />
+              <mxPoint x="1308.8" y="459.8" />
+              <mxPoint x="1242.7" y="417.1" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e25" edge="1" parent="1" source="P5" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="E2" value="F1.34 cases, approval items [TB-12]">
+          <mxGeometry relative="1" x="-0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1118.7" y="122.7" />
+              <mxPoint x="1118.3" y="96.7" />
+              <mxPoint x="1118.6" y="70.3" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e26" edge="1" parent="1" source="P5" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.32 kill switch, staff actions, staff replies">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1216" y="259.3" />
+              <mxPoint x="1294.3" y="354.8" />
+              <mxPoint x="1374.2" y="452.1" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e27" edge="1" parent="1" source="P5" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D5" value="F1.29 decisions">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1217.5" y="211.5" />
+              <mxPoint x="1265.9" y="243.2" />
+              <mxPoint x="1313.6" y="275.6" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e28" edge="1" parent="1" source="P6" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="D4" value="F1.37 reviewed policy chunks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29" edge="1" parent="1" source="D1" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P2" value="F1.6 this case&#39;s files [TB-4]">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="418.2" y="773.8" />
+              <mxPoint x="444.5" y="752.4" />
+              <mxPoint x="472.6" y="730.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e30" edge="1" parent="1" source="D2" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.19 case facts, receipt images">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1135.4" y="635.9" />
+              <mxPoint x="1221.8" y="615.2" />
+              <mxPoint x="1309.4" y="594.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e31" edge="1" parent="1" source="D3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P3" value="F1.14 prior turns [TB-3b]">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="723" y="273.2" />
+              <mxPoint x="697.1" y="287.5" />
+              <mxPoint x="670" y="301.8" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e32" edge="1" parent="1" source="D3" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P5" value="F1.31 case transcript [TB-16]">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="899.6" y="206.1" />
+              <mxPoint x="963.4" y="196" />
+              <mxPoint x="1025.9" y="186.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e33" edge="1" parent="1" source="D4" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.20 policy chunks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34" edge="1" parent="1" source="D5" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.26 decisions">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1421.8" y="378.4" />
+              <mxPoint x="1439.4" y="426.6" />
+              <mxPoint x="1456.4" y="476.7" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e35" edge="1" parent="1" source="D5" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P5" value="F1.28 queue, receipt images, messages [TB-16]">
+          <mxGeometry relative="1" x="0.45" as="geometry">
+            <Array as="points">
+              <mxPoint x="1295.7" y="297.9" />
+              <mxPoint x="1248.9" y="267.3" />
+              <mxPoint x="1202.5" y="235.8" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e36" edge="1" parent="1" source="D6" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P5" value="F1.30 audit view">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1148.5" y="310.3" />
+              <mxPoint x="1146.6" y="273.5" />
+              <mxPoint x="1144.5" y="235.1" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e42" edge="1" parent="1" source="D9" style="endArrow=block;endFill=1;endSize=6;html=1;curved=1;strokeColor=#333333;fontSize=9;fontColor=#222222;labelBackgroundColor=#ffffff;" target="P4" value="F1.42 partner chunks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl0" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-2">
+          <mxGeometry relative="1" x="0.2414" as="geometry">
+            <mxPoint x="14" y="10" as="offset" />
+            <mxPoint x="323.5" y="532" as="sourcePoint" />
+            <mxPoint x="368.61" y="532" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tbl1" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-1">
+          <mxGeometry relative="1" x="1" as="geometry">
+            <mxPoint x="-16" y="10" as="offset" />
+            <mxPoint x="200.5" y="458" as="sourcePoint" />
+            <mxPoint x="200.5" y="529.6800000000001" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tbl3" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-3">
+          <mxGeometry relative="1" x="1" as="geometry">
+            <mxPoint x="16" y="10" as="offset" />
+            <mxPoint x="363" y="412.3" as="sourcePoint" />
+            <mxPoint x="363" y="465.40000000000003" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tbl4" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-16">
+          <mxGeometry relative="1" x="0.6857" as="geometry">
+            <mxPoint x="14" y="10" as="offset" />
+            <mxPoint x="1129.3" y="212" as="sourcePoint" />
+            <mxPoint x="1249.13" y="212" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tbl5" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-16">
+          <mxGeometry relative="1" x="0.3158" as="geometry">
+            <mxPoint x="-16" y="10" as="offset" />
+            <mxPoint x="1065" y="166" as="sourcePoint" />
+            <mxPoint x="1065" y="208.56" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tbl6" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-12">
+          <mxGeometry relative="1" x="1" as="geometry">
+            <mxPoint x="14" y="-10" as="offset" />
+            <mxPoint x="1104.4" y="105" as="sourcePoint" />
+            <mxPoint x="1161.6" y="105" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tbl8" edge="1" parent="1" style="endArrow=none;startArrow=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#555555;strokeWidth=2.5;fontSize=9;fontStyle=1;fontColor=#333333;labelBackgroundColor=#ffffff;" value="TB-15">
+          <mxGeometry relative="1" x="0.3885" as="geometry">
+            <mxPoint x="-16" y="10" as="offset" />
+            <mxPoint x="250" y="971.5" as="sourcePoint" />
+            <mxPoint x="250" y="1011.83" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+<mxCell id="lg" parent="1" style="text;html=1;align=left;verticalAlign=top;fontSize=12;strokeColor=#999999;fillColor=#ffffff;spacing=6;" value="&lt;b&gt;Trust (of the actor or the data)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;background:#d5e8d4;border:1px solid #82b366&quot;&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&lt;/span&gt; Trusted: NileAir code, staff, reviewed policy, audit, bookings&lt;br&gt;&lt;span style=&quot;background:#ffe6cc;border:1px solid #d79b00&quot;&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&lt;/span&gt; Semi-trusted or mixed: logged-in passenger, ops feed, LLM provider, approval queue, context window&lt;br&gt;&lt;span style=&quot;background:#f8cecc;border:1px solid #b85450&quot;&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&lt;/span&gt; Untrusted: partners, registries, email recipients, uploads, memory, partner index" vertex="1"><mxGeometry x="0" y="-20" width="620" height="80" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
