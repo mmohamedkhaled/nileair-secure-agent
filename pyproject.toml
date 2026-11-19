@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nileair"
+version = "0.1.0"
+description = "NileAir Disruption Agent: a secure agentic application (AI Security capstone, Fall 2026)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.13"
+# Ranges for now. Rinal (K8) replaces these with a hash-pinned lock file
+# before code freeze (spec 3.1: pinned, verified dependencies).
+dependencies = [
+    "pydantic>=2.9,<3",
+    "cryptography>=43",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["packages"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["packages", "services"]
+addopts = "-ra --strict-markers"
+markers = [
+    "live: calls the real Claude API; skipped unless pytest is run with --live",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: imports, B: bugbear, UP: modern syntax, S: bandit security checks.
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["contracts"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
+"packages/contracts/runtime.py" = ["S105"]  # env-var *names*, not secrets
