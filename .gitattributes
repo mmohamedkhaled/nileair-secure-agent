@@ -1,0 +1,24 @@
+# Normalise line endings: LF in the repo and in working trees on every OS,
+# so Windows and Linux/macOS teammates don't produce whole-file diffs.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Diagrams: draw.io files are XML but often a single compressed line; don't diff or merge them as text.
+*.drawio binary
+
+# Binary documents and images.
+*.pdf   binary
+*.docx  binary
+*.xlsx  binary
+*.pptx  binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary

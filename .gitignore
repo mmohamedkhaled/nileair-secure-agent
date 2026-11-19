@@ -1,0 +1,60 @@
+# --- Never publish ---------------------------------------------------------
+# Course handout: instructor material, not ours to redistribute.
+/course/
+# Local submission bundles and other archives (duplicates of docs/).
+/archive/
+*.zip
+
+# Secrets: API keys live in env vars / Docker secrets, never in Git (spec 3.1).
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# --- Models and local data -------------------------------------------------
+# Models are pulled by pinned revision + SHA-256 at load, not committed.
+models/
+*.safetensors
+*.bin
+*.pt
+*.pkl
+# Generated seed data is reproducible from the generator script.
+data/generated/
+
+# --- Local runtime state ---------------------------------------------------
+# Docker volumes bound to the repo (Postgres, Mailpit), logs, local keys.
+.data/
+pgdata/
+mailpit-data/
+*.log
+*.sqlite
+*.db
+.coverage.*
+coverage.xml
+
+# Front-end tooling (staff dashboard / web app, if any JS is used).
+node_modules/
+
+# --- Editors / OS / tools --------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*
+.claude/settings.local.json
