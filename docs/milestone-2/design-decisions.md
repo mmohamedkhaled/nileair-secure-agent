@@ -48,6 +48,15 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-32 | The model sees exactly the tools its token allows, in a fixed order | Proposed, accepted |
 | DD-33 | The agent's earlier replies stay plain assistant messages | Proposed, for review |
 | DD-34 | Memory held in process for now; a database version later | Proposed, accepted |
+| DD-35 | Per-case token budget: 150,000 tokens | Khaled |
+| DD-36 | The error count resets after a successful call, as M1 says | Khaled |
+| DD-37 | What counts as a tool error | Proposed, accepted |
+| DD-38 | A refusal hands off at once; a cut-off reply is retried as a tool error | Khaled |
+| DD-39 | Q&A sessions stop without a handoff | Khaled |
+| DD-40 | A valid but unallowed tool call still goes to the gateway | Khaled |
+| DD-41 | A 9th tool call is never executed | Khaled |
+| DD-42 | A stopped case makes no further model calls | Proposed, accepted |
+| DD-43 | Gateway failures are tool errors; the passenger is told the truth | Proposed, for review |
 
 ---
 
@@ -279,3 +288,58 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Decision:** `ConversationMemory` keeps D3 in the harness process. A database version replaces it once Rinal's platform layout gives `svc-harness` its database role, with the same methods.
 - **Why:** Phase 1 runs on fakes. The interface is fixed now, so the swap doesn't touch the rest of the harness.
 - **Decided:** Proposed, accepted.
+
+---
+
+## Task 4: the loop, limits, budget and handoff (21 Nov 2026)
+
+### DD-35 · Per-case token budget: 150,000 tokens
+- **Decision:** A case may use 150,000 tokens (input plus output, including cached input), counted from each API response. Reaching it hands the case off.
+- **Why:** About $0.30–0.45 per case at Sonnet 5.5 prices. That covers a long case of around ten passenger turns with several tool calls each, with the 20-message memory (DD-25).
+- **Rejected:** 250,000, which was sized for the 40-message memory before DD-25 was revised.
+- **Controls:** C-14, T-14.
+- **Decided:** Khaled. In code: `CASE_TOKEN_BUDGET` in `harness/loop.py`.
+
+### DD-36 · The error count resets after a successful call, as M1 says
+- **Decision:** M1 limits *consecutive* tool errors to 3, so a successful call ends the streak.
+- **Why:** The limit catches a model stuck in failures (confused or injected) while allowing a recoverable slip, such as a bad date the model then fixes. The total per turn is still capped by the 8-call limit, and the whole case by the budget.
+- **Rejected:** Counting 3 errors in total per turn: stricter, but it changes an M1 control, which needs the team.
+- **Decided:** Khaled.
+
+### DD-37 · What counts as a tool error
+- **Decision:** An unknown tool, arguments that fail K2 validation, a gateway answer of `denied` or `error`, a gateway that can't be reached, and a reply cut off at the token cap. `needs_approval` is a normal step, not an error.
+- **Why:** Each of these means the step did not work. Approval is the designed path for cases over the cap (C-3).
+- **Decided:** Proposed, accepted.
+
+### DD-38 · A refusal hands off at once; a cut-off reply is retried as a tool error
+- **Decision:**
+  - **Refusal:** the case is handed off with no retry.
+  - **Reply cut off at 1,024 tokens:** counted as one tool error. The model is told "your previous reply was cut off; answer again, more briefly". Any tool call in the cut-off reply gets an error result and is never executed.
+- **Why:** Re-sending the same request usually gets the same refusal and burns budget, and a refusal here often means abusive or injected text a human should see. A cut-off reply is a length problem the model can fix; counting it as an error means the 3-in-a-row rule stops a loop.
+- **Rejected:** Retrying refusals, or a fallback model (DD-04).
+- **Decided:** Khaled.
+
+### DD-39 · Q&A sessions stop without a handoff
+- **Decision:** When a limit or failure trips in a guest (Q&A) session, the session stops and shows a fixed message pointing to customer service. No `handoff_to_human` call is made.
+- **Why:** A guest session has no case to hand off, and K1 doesn't allow `handoff_to_human` in Q&A tokens.
+- **Decided:** Khaled.
+
+### DD-40 · A valid but unallowed tool call still goes to the gateway
+- **Decision:** The harness rejects unknown tools and invalid arguments itself (3.3). A well-formed call to a tool the session isn't allowed is still sent, so the gateway denies it.
+- **Why:** The denial is then written to the audit log and can raise the rejected-tool-call alert (C-24, C-25). Rejecting it in the harness would hide the attempt.
+- **Decided:** Khaled.
+
+### DD-41 · A 9th tool call is never executed
+- **Decision:** When the model proposes a 9th tool call in one passenger turn, it is not sent; the case is handed off.
+- **Controls:** C-14, T-14.
+- **Decided:** Khaled.
+
+### DD-42 · A stopped case makes no further model calls
+- **Decision:** Once a case is stopped (handed off or failed), every later turn returns the same fixed message without calling the model or the gateway. The same holds for a stopped guest session.
+- **Why:** T-14 expects "no further provider calls are made for that case". The gateway also refuses the token once the case is handed off (C-1); this check means the harness doesn't even ask.
+- **Decided:** Proposed, accepted.
+
+### DD-43 · Gateway failures are tool errors; the passenger is told the truth
+- **Decision:** If the gateway can't be reached, the call counts as a tool error. If the handoff call itself fails, the passenger sees "please contact NileAir customer service" rather than "I'm passing your case to an agent".
+- **Why:** The harness must never crash on a broken dependency, and must not claim a handoff that didn't happen.
+- **Decided:** Proposed, for Khaled's review.

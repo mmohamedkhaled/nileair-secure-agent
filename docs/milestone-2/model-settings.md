@@ -19,7 +19,7 @@ Model IDs are configuration, not code (K8), and are pinned (M1, R7). There is no
 
 | Setting | Agent (`chat`) | Extractor (`extract_json`) | Why |
 |---|---|---|---|
-| `max_tokens` | 1,024 | 1,024 | M1 R1: 1,024 output tokens per step. A step that hits the cap is stopped, not continued |
+| `max_tokens` | 1,024 | 1,024 | M1 R1: 1,024 output tokens per step. A reply that hits the cap is asked again, more briefly (section 5) |
 | `thinking` | `{"type": "between_tools"}` | `{"type": "disabled"}` | Thinking off. Thinking tokens count against `max_tokens`, so with thinking on a step could run out of tokens in the middle of a tool call. `between_tools` is Sonnet 5.5's lowest setting (`disabled` is rejected on it); it still returns short progress notes between tool calls as `thinking` blocks |
 | Effort (`output_config.effort`) | `medium` | `low` | How thorough the model is and how many tokens it spends. `between_tools` allows `high` or below. Extraction is a simple, schema-bound task |
 | `temperature`, `top_p`, `top_k` | not sent | not sent | API version 2026-10-21 rejects them on every model, and both models reject non-default values. **Change since M1**, which specified 0.2 (agent) and 0 (extractor) |
@@ -60,13 +60,13 @@ Model IDs are configuration, not code (K8), and are pinned (M1, R7). There is no
 
 ## 5. How replies are handled
 
-The client returns the reply. The harness (Task 4) decides what happens next; the client executes nothing.
+The client returns the reply. The harness loop (`services/harness/loop.py`) decides what happens next; the client executes nothing.
 
 | `stop_reason` | Meaning | Handling |
 |---|---|---|
 | `end_turn` | The model finished | Final reply, sent through the sanitizer (C-9) |
 | `tool_use` | The model proposed a tool call | Validated against K2, then sent to the gateway with the token attached outside the context (3.3) |
-| `max_tokens` | Cut off at 1,024 tokens | Treated as a failed step (to be fixed in Task 4) |
+| `max_tokens` | Cut off at 1,024 tokens | Counted as a tool error and asked again, more briefly; a tool call in a cut-off reply is never executed. Three in a row hand the case off (DD-38) |
 | `refusal` | The model declined | Handoff to a human, no fallback model |
 
 The assistant's content blocks are kept exactly as returned and appended to the conversation unchanged, because the API rejects edited thinking blocks. Within one passenger turn the history is only ever appended to. Across turns, memory keeps only the passenger's and the agent's text, so no thinking block is ever replayed after the context is rebuilt.
