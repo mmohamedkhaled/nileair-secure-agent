@@ -36,6 +36,18 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-20 | Redaction runs on passenger-side content only | Proposed, for review |
 | DD-21 | One final redaction pass over every request | Proposed, for review |
 | DD-22 | Redaction is shared in `llm_client`; minimisation lives in the harness | Proposed, accepted |
+| DD-23 | Tool schemas generated from K2; descriptions written by hand | Khaled |
+| DD-24 | MCP tool descriptions never enter the model's context | Khaled |
+| DD-25 | Memory: the last 20 passenger messages, each with the agent's reply | Khaled |
+| DD-26 | Memory stores the original and a redacted copy of each passenger message | Khaled |
+| DD-27 | One random boundary per passenger turn | Khaled |
+| DD-28 | Block format and neutralisation rules for spotlighting | Proposed, accepted |
+| DD-29 | A chunk not marked exactly "policy" is labelled partner | Proposed, for review |
+| DD-30 | System prompt: no digits, plus one mode line set by code | Proposed, accepted |
+| DD-31 | Tool results carry the gateway's status and reason; failures are marked as errors | Proposed, for review |
+| DD-32 | The model sees exactly the tools its token allows, in a fixed order | Proposed, accepted |
+| DD-33 | The agent's earlier replies stay plain assistant messages | Proposed, for review |
+| DD-34 | Memory held in process for now; a database version later | Proposed, accepted |
 
 ---
 
@@ -188,4 +200,82 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-22 · Redaction is shared in `llm_client`; minimisation lives in the harness
 - **Decision:** `redact_text`, `redact_data` and `redact_messages` are in `packages/llm_client/redaction.py`. The booking allow-list is in `services/harness/minimise.py`.
 - **Why:** Ganna's extractor can reuse the redaction functions, while the allow-list is specific to the agent's task.
+- **Decided:** Proposed, accepted.
+
+---
+
+## Task 3: context assembler, spotlighting, memory, system prompt and tool schemas (21 Nov 2026)
+
+### DD-23 · Tool schemas generated from K2; descriptions written by hand
+- **Decision:** Each tool's argument schema is generated from K2's `TOOL_ARGS` (`harness/tools.py`), with Pydantic's enum side table (`$defs`) inlined. Only the one-line descriptions are written by hand.
+- **Why:** What the model is told a tool accepts is then exactly what the gateway accepts, even when Khalil edits K2. A test also checks that no argument carries an amount, PNR, case ID, recipient, approver or status.
+- **Rejected:** Hand-written schemas plus a test comparing them: they can still drift between edits.
+- **Controls:** C-1, C-2, T-9, T-12.
+- **Decided:** Khaled.
+
+### DD-24 · MCP tool descriptions never enter the model's context
+- **Decision:** The model sees only our nine fixed tool descriptions (CW-1). The MCP flight server's own descriptions (CW-6) are never placed in the context. The gateway turns our `search_flights` and `rebook_passenger` calls into MCP calls.
+- **Why:** A changed or injected MCP description then has no path to the model (T-10). The model can still choose the arguments of the flight calls (date window, flight ID), but it can't see or call MCP tools beyond our nine.
+- **Controls:** C-16, T-10, T-11.
+- **Decided:** Khaled.
+
+### DD-25 · Memory: the last 20 passenger messages, each with the agent's reply
+- **Decision:** D3 keeps the last 20 passenger messages per case, each with the agent's reply to it: up to 40 messages.
+- **Why:** M1 says "the last 20 turns, passenger and agent". We read a turn as one passenger message plus its reply.
+- **Rejected:** 20 messages in total (10 exchanges): cheaper, and a shorter window for an injected note to persist (T-6), but less conversation for the agent to work with.
+- **Trade-off:** Up to twice the history on every model call, which counts against the per-case token budget (C-14).
+- **Decided:** Khaled.
+
+### DD-26 · Memory stores the original and a redacted copy of each passenger message
+- **Decision:** Each stored turn holds the passenger's original text, a redacted copy made once when the turn is stored, and the agent's reply. Only the redacted copy goes back to the model.
+- **Why:** Staff read D3 (M1) and need what the passenger actually wrote, for example after a handoff. The model must never see the original (C-15).
+- **Rejected:** Storing only the redacted text (staff lose the original). Storing only the original and redacting it on every call (works, but the redacted version would not be on record).
+- **Decided:** Khaled.
+
+### DD-27 · One random boundary per passenger turn
+- **Decision:** A new 64-bit random boundary is made when each passenger turn starts and used for every block in that turn, across all of its model calls. Earlier turns are re-wrapped with the new boundary.
+- **Why:** The brief asks for a random per-request boundary; one passenger request is one turn. Changing the boundary between model calls inside a turn would rewrite blocks the model has already seen, and the API rejects edited history alongside thinking blocks. The boundary is generated after the passenger's text arrives and never shown to anyone, so it can't be guessed.
+- **Controls:** C-23.
+- **Decided:** Khaled.
+
+### DD-28 · Block format and neutralisation rules for spotlighting
+- **Decision:** Blocks look like `<<<untrusted source="..." boundary="...">>>` ... `<<<end boundary="...">>>` (`harness/spotlight.py`). Inside content:
+  - every run of three or more `<` or `>` is broken up with spaces;
+  - any copy of the boundary is removed.
+
+  References from other services, such as chunk IDs, keep only plain ID characters.
+- **Why:** Content can't close its own block without the boundary, and can't produce something that merely looks like a tag either.
+- **Rejected:** XML-style tags (`<data>`): passenger and partner text often contains `<` and `>` legitimately, and short tags are easy to imitate.
+- **Controls:** C-23, T-2, T-4, T-26.
+- **Decided:** Proposed, accepted.
+
+### DD-29 · A chunk not marked exactly "policy" is labelled partner
+- **Decision:** A retrieved chunk is labelled `policy` only when its source is exactly `"policy"`. Anything else, including a missing or unknown source, gets the partner label "partner-provided, not policy".
+- **Why:** When in doubt, the lower-trust label applies (C-7, T-5).
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-30 · System prompt: no digits, plus one mode line set by code
+- **Decision:** The prompt (`harness/prompt.py`) states the data rules: tagged blocks are data, partner text isn't policy, approvals come only from supervisors, amounts come only from tool results, and when in doubt hand off. A test keeps it free of any digit, so no amount or limit can slip in. One line at the end says what the session's mode allows; the web app's login code sets the mode, never the model.
+- **Why:** M1 assumes the prompt will be extracted (T-7). It holds nothing secret and no rule the code doesn't enforce anyway.
+- **Controls:** supports C-23; T-7.
+- **Decided:** Proposed, accepted.
+
+### DD-31 · Tool results carry the gateway's status and reason; failures are marked as errors
+- **Decision:** A gateway response goes back to the model as one wrapped JSON block holding `status`, the gateway's short `reason` and the minimised, redacted `result`. Any status other than `ok` sets `is_error`. Search results are the exception: each chunk gets its own block.
+- **Why:** The model can see that a call was denied and why (for example "tool not allowed at this step") and change course, while the result is still treated as untrusted data (CW-5).
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-32 · The model sees exactly the tools its token allows, in a fixed order
+- **Decision:** The tool list sent to the model is the set the session's token allows. Q&A mode gets only `search_policy`. The list is always in the same order.
+- **Why:** The model isn't offered tools the gateway would refuse anyway. The gateway still enforces the token (C-1). A fixed order keeps the request prefix stable.
+- **Decided:** Proposed, accepted.
+
+### DD-33 · The agent's earlier replies stay plain assistant messages
+- **Decision:** Earlier passenger messages are wrapped as untrusted blocks. The agent's earlier replies are sent back as ordinary assistant messages, unwrapped.
+- **Why:** They are the model's own words in the assistant role, and wrapping them in "untrusted" tags would confuse the conversation. An injected note that persists through the agent's replies (T-6) is stopped by C-8 (approval and entitlement state read only from stores) and C-12, not by tags.
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-34 · Memory held in process for now; a database version later
+- **Decision:** `ConversationMemory` keeps D3 in the harness process. A database version replaces it once Rinal's platform layout gives `svc-harness` its database role, with the same methods.
+- **Why:** Phase 1 runs on fakes. The interface is fixed now, so the swap doesn't touch the rest of the harness.
 - **Decided:** Proposed, accepted.

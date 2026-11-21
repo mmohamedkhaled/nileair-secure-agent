@@ -5,5 +5,12 @@ caller (3.2) sends it, and the tool-call parser (3.3) turns the reply into a val
 call or a final answer. The model proposes; the gateway disposes.
 
 Modules so far:
+- ``context``: the context assembler (3.1) for one passenger turn.
+- ``spotlight``: C-23 delimited, source-tagged blocks for untrusted content.
+- ``prompt``: the system prompt (CW-1).
+- ``tools``: the tool schemas the model sees, generated from K2 (CW-1).
+- ``memory``: conversation memory, D3 (CW-7).
 - ``minimise``: C-15 prompt minimisation (allow-listed fields only) for tool results.
+
+The decisions behind each module are in docs/milestone-2/design-decisions.md.
 """
