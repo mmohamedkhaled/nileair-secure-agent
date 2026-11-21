@@ -71,6 +71,19 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-55 | Anti-forgery tokens arrive with the state-changing forms in Task 9 | Proposed, for review |
 | DD-56 | Server-side sessions with random IDs and a 30-minute life | Proposed, accepted |
 | DD-57 | Five web dependencies admitted under C-27 | Proposed, accepted |
+| DD-58 | Q&A sessions get a 50,000-token budget | Khaled |
+| DD-59 | Budgets are hard ceilings: a check before every model call | Khaled |
+| DD-60 | Guest sessions: 5 per IP per hour and 20 per IP per day | Khaled |
+| DD-61 | All Q&A sessions together: at most 1,000,000 tokens per hour | Khaled |
+| DD-62 | Guest challenge: proof-of-work, one self-hosted script on one page | Khaled |
+| DD-63 | The C-14 cost model behind DD-58 to DD-61 | Khaled asked for it |
+| DD-64 | Logged-in passengers who aren't eligible get Q&A mode | Proposed, for review |
+| DD-65 | Eligibility fails closed | Proposed, accepted |
+| DD-66 | Token minting: tools by mode, key from the K8 path, no start without it | Proposed, accepted |
+| DD-67 | The token and name are left out of the session's printed form | Proposed, accepted |
+| DD-68 | Chat turns: 1,000 characters, one every 3 seconds, 30 per hour | Khaled |
+| DD-69 | Redaction patterns run in linear time (found while testing) | Proposed, accepted |
+| DD-70 | A spending cap on the Anthropic account | Open: Rinal |
 
 ---
 
@@ -468,3 +481,105 @@ Model settings have their own page with every value: [model-settings.md](model-s
 
   Rinal adds them to the lock file.
 - **Decided:** Proposed, accepted.
+
+---
+
+## Task 7: modes, token minting, guest sessions, budgets and chat limits (21 Nov 2026)
+
+### DD-58 · Q&A sessions get a 50,000-token budget
+- **Decision:** A Q&A session, whether a guest or a logged-in passenger who isn't eligible, may use 50,000 tokens. Logged-in action cases keep 150,000 (DD-35).
+- **Why:** Policy questions need a few short answers, not a rebooking. Before this, every guest session had the full case budget, which made guests the cheapest way to spend NileAir's money.
+- **Rejected:** 30,000 (proposed first; Khaled chose more room for genuine questions).
+- **Controls:** C-14, T-14.
+- **Decided:** Khaled. In code: `GUEST_TOKEN_BUDGET` in `harness/budget.py`.
+
+### DD-59 · Budgets are hard ceilings: a check before every model call
+- **Decision:** Before every model call the harness estimates the request at 2 characters per token and adds the 1,024-token output cap. If that could take the conversation past its budget, the call isn't made and the case stops as over budget. The check after each call, on real usage, stays.
+- **Why:** Checking only after a call let one large call overshoot by up to about 55,000 tokens (DD-63), so a "50,000" budget really meant about 105,000. Real text runs at about 4 characters per token, so the estimate errs high: a conversation may stop slightly early on its last call, never late.
+- **Controls:** C-14, T-14.
+- **Decided:** Khaled.
+
+### DD-60 · Guest sessions: 5 per IP per hour and 20 per IP per day
+- **Decision:** At most 5 new guest sessions per IP address in any rolling hour, and 20 in any rolling day. The limits are counted only after the challenge is solved, so failed attempts can't use up someone else's allowance.
+- **Why:** 10 per hour (first proposed) was generous. The daily cap was added after the cost model showed one address could still spend up to $36 a day under the hourly limit alone. It is now about $6.
+- **Trade-off:** Many real passengers share one airport Wi-Fi address during a mass disruption. They are not blocked from help: logging in with a booking reference isn't subject to these limits.
+- **Decided:** Khaled.
+
+### DD-61 · All Q&A sessions together: at most 1,000,000 tokens per hour
+- **Decision:** The harness keeps one rolling-hour meter for all Q&A sessions. When the next call could take it past 1,000,000 tokens, guests get a fixed reply ("Guest help is busy right now. Log in with your booking reference, or try again later.") and no model call is made. The session isn't stopped: it can try again once there is room. Logged-in action cases are never counted or affected.
+- **Why:** Per-IP limits can't stop an attacker with many addresses (a botnet or cheap cloud machines). Without this ceiling, 1,000 addresses could cost about $1,500 an hour (DD-63). With it, guest spending is at most about $2–6 an hour whatever happens, and the disruption work for logged-in passengers carries on.
+- **Residual risk:** During such an attack, genuine guests are also told to log in or wait.
+- **Controls:** C-14, T-14.
+- **Decided:** Khaled.
+
+### DD-62 · Guest challenge: proof-of-work, one self-hosted script on one page
+- **Decision:** Before a guest's first turn, the browser must find a number whose SHA-256, taken together with a server-issued challenge, starts with 16 zero bits. That takes about 65,000 tries on average, measured at about 0.6 seconds in Node. The challenge is HMAC-signed, expires after 5 minutes and works once. The guest page alone may run one script, our own `/static/pow.js` (`script-src 'self'`). Every other page still allows no script at all, and no inline script is allowed anywhere.
+- **Why:** The brief asks for a self-hosted challenge with no third-party CAPTCHA. Proof-of-work makes every guest session cost the client real work.
+- **Rejected:** A no-JavaScript question rendered by the server ("What is 7 plus 5?"): bots answer it trivially.
+- **Residual risk:** Native code solves the puzzle in milliseconds. It stops cheap scripted abuse, not a determined attacker. The real cost controls are DD-58 to DD-61.
+- **Decided:** Khaled.
+
+### DD-63 · The C-14 cost model behind DD-58 to DD-61
+**Assumptions:**
+- About 4 characters per token for normal text; adversarial text can approach 1.
+- Sonnet 5.5 at $2 per million input tokens and $10 per million output tokens.
+
+**Largest single call in a guest session:**
+- System prompt and the one guest tool: about 500 tokens.
+- Memory of 20 messages: up to about 20,000.
+- The new message (1,000 characters): up to about 1,000.
+- Eight search results (4 chunks × 4,000 characters each): up to about 32,000.
+- Output: 1,024.
+- Total: **about 55,000 tokens.** That is larger than the whole guest budget, which is why DD-59 adds a check before each call.
+
+| Exposure | Before the Task 7 changes | After |
+|---|---|---|
+| One guest session | up to about 105,000 tokens (overshoot) | at most 50,000: $0.10 (input-heavy) to $0.30 (output-heavy) |
+| One IP address, per hour | 10 sessions, about $3 | 5 sessions, $0.50–1.50 |
+| One IP address, per day | about $72 | 20 sessions, about $2–6 |
+| 1,000 IP addresses, per hour | about $1,500 | at most 1,000,000 tokens: about $2–6 |
+| One logged-in case | up to about 205,000 tokens | at most 150,000: $0.30–0.90 |
+| A mass disruption: 300 logged-in cases | | worst case about $270; real cases far less |
+
+Logged-in cases are not an open door: each one needs a real PNR and the code sent to that booking's email.
+
+- **Decided:** Khaled asked for the calculation, which found the gaps closed by DD-59, DD-60 (the daily cap) and DD-61.
+
+### DD-64 · Logged-in passengers who aren't eligible get Q&A mode
+- **Decision:** A passenger who logs in successfully but whose booking K3 says isn't eligible gets a Q&A session (search_policy only). It has the Q&A budget and counts against the all-guests ceiling, but not against the guest per-IP limits, because they passed the login.
+- **Why:** M1 (R1): "a logged-in passenger with no eligible disrupted booking gets only search_policy".
+- **Decided:** Proposed, for Khaled's review (the treatment under the guest ceiling).
+
+### DD-65 · Eligibility fails closed
+- **Decision:** If K3 can't be reached, raises an error, or says "eligible" without a case ID, the passenger gets Q&A mode, never action mode.
+- **Why:** When in doubt, a session gets fewer tools, never more (C-13).
+- **Decided:** Proposed, accepted.
+
+### DD-66 · Token minting: tools by mode, key from the K8 path, no start without it
+- **Decision:**
+  - Action-mode tokens carry all nine tools, including `handoff_to_human`.
+  - Q&A tokens carry only `search_policy`, and never a case or PNR, even if one is passed by mistake.
+  - Every token is bound to its session ID and lives 30 minutes.
+  - The key is read from `NILEAIR_TOKEN_PRIVATE_KEY_FILE` (K8). `TokenMinter.from_env` refuses to start without it, and the minter's printed form hides the key.
+- **Why:** C-30 and K1. `handoff_to_human` is listed explicitly because M1 says it is always allowed, while the fake gateway allows only listed tools (open question to Khalil from Task 4).
+- **Decided:** Proposed, accepted.
+
+### DD-67 · The token and name are left out of the session's printed form
+- **Decision:** The session record's `repr` leaves out the token and the passenger's name. If a session object is ever printed or logged by mistake, neither appears.
+- **Why:** C-30: the token must never be logged.
+- **Decided:** Proposed, accepted.
+
+### DD-68 · Chat turns: 1,000 characters, one every 3 seconds, 30 per hour
+- **Decision:** Every chat turn is checked before it reaches the harness. Messages are at most 1,000 characters, with at most one turn every 3 seconds and 30 turns per session per hour. Refused turns aren't counted. The check is built and tested now; Task 8 wires it into the chat page.
+- **Why:** C-14's "session rate limit on every chat turn". The 1,000-character cap also bounds the largest call in DD-63.
+- **Decided:** Khaled.
+
+### DD-69 · Redaction patterns run in linear time (found while testing)
+- **Decision:** The email pattern now bounds each part to real address lengths (64 characters before the `@`). A regression test runs every redaction pattern on 200,000 characters of hostile input in well under a second.
+- **Why:** A test with a huge message took 22 seconds. The unbounded pattern took time growing with the square of the text length on long input without an `@`. Partner-written search results are attacker-controlled and pass through redaction, so this was a slowdown an attacker could trigger.
+- **Controls:** C-15, T-14.
+- **Decided:** Proposed, accepted.
+
+### DD-70 · A spending cap on the Anthropic account
+- **Decision:** Set a monthly spend limit on the Anthropic account and the API key used by `svc-harness`, as the last line behind every limit above. M1 lists "provider spend caps" under C-14.
+- **Open:** Rinal (infrastructure), in the Anthropic console.
