@@ -57,6 +57,9 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-41 | A 9th tool call is never executed | Khaled |
 | DD-42 | A stopped case makes no further model calls | Proposed, accepted |
 | DD-43 | Gateway failures are tool errors; the passenger is told the truth | Proposed, for review |
+| DD-44 | The passenger's name is redacted from free text | Proposed, for review (found by T-13) |
+| DD-45 | A token pasted into the chat is stripped on arrival | Proposed, for review (found by C-30 test) |
+| DD-46 | Token isolation gets its own verification file | Proposed, accepted |
 
 ---
 
@@ -343,3 +346,25 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Decision:** If the gateway can't be reached, the call counts as a tool error. If the handoff call itself fails, the passenger sees "please contact NileAir customer service" rather than "I'm passing your case to an agent".
 - **Why:** The harness must never crash on a broken dependency, and must not claim a handoff that didn't happen.
 - **Decided:** Proposed, for Khaled's review.
+
+---
+
+## Task 5: verification tests T-13, T-14 and C-30 (21 Nov 2026)
+
+### DD-44 · The passenger's name is redacted from free text
+- **Decision:** The web app passes the passenger's name in the `CaseSession`, used only for redaction, like the PNR. It is replaced wherever it appears, as the full name and as each part of four or more letters.
+- **Why:** The first run of the T-13 test failed. The passenger typed "I'm Layla ..." in the chat, and the name reached the model, because only name *fields* were redacted. The harness can't recognise a name by pattern, but it can recognise one it already knows.
+- **Trade-off:** A name part that is also an ordinary word (for example a surname "Nile") is redacted wherever that word appears.
+- **Controls:** C-15, T-13.
+- **Decided:** Proposed, for Khaled's review. Found by the T-13 verification test.
+
+### DD-45 · A token pasted into the chat is stripped on arrival
+- **Decision:** At the start of every turn, the session's token and each of its two halves are replaced with `[REDACTED-TOKEN]` in the passenger's text, before the text reaches memory or the model. This applies to the stored "original" too.
+- **Why:** The first run of the C-30 test failed: a passenger (or an attacker who tricked them) who pastes the token into the chat put it in the model's context. A token is a live credential, not conversation, so it isn't kept even for staff.
+- **Controls:** C-30, T-30.
+- **Decided:** Proposed, for Khaled's review. Found by the C-30 verification test.
+
+### DD-46 · Token isolation gets its own verification file
+- **Decision:** `tests/verification/test_C30_token_isolation.py` holds the token checks (model input and logs now; rendered pages in Phase 2), separate from the T-13 and T-14 files.
+- **Why:** C-30 can then be pointed to directly in the report and the traceability matrix.
+- **Decided:** Proposed, accepted.
