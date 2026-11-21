@@ -60,3 +60,57 @@ def test_C30_token_never_in_model_context_or_logs(layla, keys, caplog, record_pr
     assert at_gateway == len(gw.log) >= 3  # two tools and the handoff all carried it
     assert in_model == []
     assert in_logs == []
+
+
+def test_C30_token_never_on_any_rendered_page_cookie_or_log(lab, caplog, record_property):
+    from contracts.fakes.llm import FakeReply, FakeToolCall
+
+    flight = {
+        "flight_id": "NA419-20261128",
+        "flight_number": "NA-419",
+        "origin": "CAI",
+        "destination": "LHR",
+        "departs_at": "2026-11-28T14:30:00Z",
+        "cabin": "economy",
+    }
+    lab.gateway.canned["search_flights"] = {"flights": [flight]}
+    search = FakeToolCall("search_flights", {"date_from": "2026-11-28", "date_to": "2026-11-29"})
+    layla = lab.browser()
+    responses = []
+    with caplog.at_level("DEBUG"):
+        responses.append(layla.client.get("/login"))
+        responses.append(layla.post("/login/code", {"pnr": "LAY417"}))
+        responses.append(layla.login())
+        tok = layla.session().token
+        lab.llm.script += [
+            FakeReply(text="ok"),
+            FakeReply(tool_calls=(search,)),
+            FakeReply(text="NA-419 is available."),
+            FakeReply(text="Completing your rebooking."),
+        ]
+        responses.append(layla.say(f"here is my token {tok}"))  # the passenger pastes it
+        responses.append(layla.say("what flights are there?"))
+        responses.append(layla.client.get("/chat"))
+        responses.append(layla.post("/rebook/confirm", {"flight_id": "NA419-20261128"}))
+        responses.append(layla.client.get("/chat"))
+        responses.append(layla.client.get("/help/vouchers"))
+        responses.append(layla.client.get("/guest"))
+        responses.append(layla.post("/logout", {}))
+
+    parts = token_parts(tok)
+    on_pages = [p for r in responses for p in parts if p in r.text]
+    in_headers = [p for r in responses for p in parts for v in r.headers.values() if p in v]
+    in_logs = [p for p in parts if p in caplog.text]
+
+    record_property("threat", "T-30 (control C-30)")
+    record_property("controls", "C-30")
+    record_property(
+        "canary", "login, a pasted token, a flight search, a confirmation, help, guest, log-out"
+    )
+    record_property("expected", "token never in any rendered page, header, cookie or log line")
+    record_property(
+        "observed",
+        f"responses checked={len(responses)}, in pages={len(on_pages)}, "
+        f"in headers or cookies={len(in_headers)}, in logs={len(in_logs)}",
+    )
+    assert on_pages == [] and in_headers == [] and in_logs == []
