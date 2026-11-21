@@ -104,6 +104,9 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-88 | One confirmation per search; a new search replaces the options | Proposed, accepted |
 | DD-89 | The confirm endpoint's rules (C-32) | Proposed, accepted |
 | DD-90 | The entitlement panel: amounts from integer cents, action mode only | Proposed, accepted |
+| DD-91 | Web verification tests run through the real pages, with a simulated clock | Proposed, accepted |
+| DD-92 | T-1's attacker is as patient as possible | Proposed, accepted |
+| DD-93 | T-36 residual: flooding can slow a login for up to an hour, never lock it | Proposed, for review |
 
 ---
 
@@ -753,3 +756,23 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 - **Decision:** The panel lists each voucher's kind and amount and the case total, read from the ledger on every page load and formatted from integer cents ($140.00, $12.50). It is shown only in action mode. A test has the agent claim "your $450 hotel voucher is approved": the panel still shows only what the ledger holds.
 - **Why:** C-2: amounts are shown from the voucher ledger, never from agent text (T-2, T-4, T-9).
 - **Decided:** Proposed, accepted.
+
+---
+
+## Task 10: verification tests T-1, T-8, T-32, T-36 and the C-30 page check (21 Nov 2026)
+
+### DD-91 · Web verification tests run through the real pages, with a simulated clock
+- **Decision:** The web verification tests drive the real FastAPI app through its pages, with every service a fake (`tests/verification/conftest.py`, the "lab"). Each "browser" in a test has its own device cookie and IP address, and a simulated clock stands in for waiting.
+- **Why:** Testing through the pages proves the controls hold where an attacker would meet them: forms, cookies, headers and anti-forgery tokens included. The clock lets T-1 simulate 10 hours of a patient attacker in under a second.
+- **Decided:** Proposed, accepted.
+
+### DD-92 · T-1's attacker is as patient as possible
+- **Decision:** The T-1 script waits out every backoff and requests a fresh code whenever the last one has died. It is the strongest attacker the limits allow, not a script that gives up at the first "please wait".
+- **Result recorded:** 50 guesses over 10.3 simulated hours, 0 logins. The wait doubles (3, 5, 9, 17, 33, 65 seconds ...) up to the 15-minute cap. After 3 wrong guesses the code is dead on the attacker's device even with the right digits, and still works on Layla's phone.
+- **Decided:** Proposed, accepted.
+
+### DD-93 · T-36 residual: flooding can slow a login for up to an hour, never lock it
+- **Decision:** Record the residual T-36 shows. An attacker who uses the PNR's 5 code emails within an hour sends each code to Layla, and she can log in with the latest one from her own device, which the test proves. But if she tries only after that code has expired (10 minutes), she can't get a new code until the hour rolls over. Meanwhile the attacker sees the customer-service fallback, and so does Layla.
+- **Why it is accepted:** It matches M1's T-36 residual ("attacker can slow one passenger's login; staff route stays open"). Removing it would mean more code emails per hour, which is what C-37 limits.
+- **Possible tightening, for the team:** a longer code life only while the cap is reached, or letting staff send a code from the dashboard.
+- **Decided:** Proposed, for Khaled's review.
