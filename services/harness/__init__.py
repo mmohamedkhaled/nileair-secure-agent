@@ -5,6 +5,8 @@ caller (3.2) sends it, and the tool-call parser (3.3) turns the reply into a val
 call or a final answer. The model proposes; the gateway disposes.
 
 Modules so far:
+- ``loop``: the entry point ``Harness.run_turn``: model caller (3.2), tool-call parser (3.3)
+  and the C-14 loop limits.
 - ``context``: the context assembler (3.1) for one passenger turn.
 - ``spotlight``: C-23 delimited, source-tagged blocks for untrusted content.
 - ``prompt``: the system prompt (CW-1).
