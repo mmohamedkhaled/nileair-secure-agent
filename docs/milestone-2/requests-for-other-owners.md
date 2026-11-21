@@ -1,0 +1,51 @@
+# Requests for other owners: Khaled's slice
+
+Owner: Mohamed Khaled (Agent & LLM). Covers the shared LLM client, the harness and the passenger web app.
+
+These are the things Khaled's slice needs from other team members: a change in their code, a confirmation of an assumption, or a decision the team must agree. Khaled's code works against fakes and local adapters until each one is resolved. Each entry links to the design decision (DD-nn) in [design-decisions.md](design-decisions.md) that explains it.
+
+**Status:** *Open* means not yet answered; *Done* means resolved, with the date and outcome.
+
+## Omar Khalil: gateway (K2), audit (K6), Security Architect
+
+| ID | Request | Why | Decision | Status |
+|---|---|---|---|---|
+| RQ-01 | Tell Khaled when K2 (`tool_calls.py`) is frozen, and before any later change. | The model's tool schemas are generated from K2 automatically, so every K2 change reaches the model at once. | DD-23 | Open |
+| RQ-02 | Confirm the gateway result shapes the harness assumes: `search_policy` → `{"chunks": [...]}` with K4 `Chunk` fields; `get_booking` → `{"segments": [...]}`; `search_flights` → `{"flights": [...]}`, each with `flight_id`, `flight_number`, `origin`, `destination`, `departs_at` (ISO time), `cabin`. | The harness labels chunks by source, minimises the booking, and builds Confirm buttons from the flight list. A different shape means no chunks, an empty booking summary, or no buttons. | DD-31, DD-15, DD-83, DD-87 | Open |
+| RQ-03 | Make the gateway refuse `rebook_passenger` unless K3 has a recorded confirmation for that case and flight. | The passenger's click only records the confirmation; the gateway enforces it. Without this check, C-17 depends on the model. | DD-85 | Open |
+| RQ-04 | Confirm how `handoff_to_human` is allowed. M1 says "always allowed", but the fake gateway allows only tools listed in the token. | The harness hands off with the session's own token. Action tokens now list `handoff_to_human` explicitly; Q&A tokens can't (K1), so guest sessions stop without a handoff. | DD-39, DD-66 | Open |
+| RQ-05 | Agree DD-47: "3 attempts per code" (C-13) is counted per device. | Read literally, C-13 lets an attacker lock a passenger out (T-36). Counting per device narrows the wording of an M1 control without weakening it; as Security Architect, Khalil should agree. | DD-47 | Open |
+| RQ-06 | Make sure denied tool calls are audited and feed the rejected-call alert. | The harness deliberately sends a valid call for an unallowed tool to the gateway, so the attempt is recorded (C-24) and can alert (C-25), rather than hiding it. | DD-40 | Open |
+
+## Mohamed Mansour: booking and vouchers (K3), notifier, Product Owner
+
+| ID | Request | Why | Decision | Status |
+|---|---|---|---|---|
+| RQ-07 | Add a K3 method that lists a case's issued vouchers (for example `list_vouchers(case_id) -> list[VoucherLine]`). | The entitlement panel must read amounts from the ledger, never from agent text (C-2). It uses a fake until this exists. | DD-84, DD-90 | Open |
+| RQ-08 | Confirm what `record_rebook_confirmation(case_id, flight_id)` does, and that the gateway can read it when checking `rebook_passenger` (with RQ-03). | The click records only; the rebooking happens through the gateway. | DD-85 | Open |
+| RQ-09 | Decide who sends login-code emails. K3's `send_email` is case-scoped, and a passenger logging in has no case yet. | The web app uses its own `CodeSender` (SMTP to Mailpit) for now. | DD-53 | Open |
+| RQ-10 | Confirm that `get_booking(pnr)` raises `LookupError` for an unknown PNR. | The login adapter treats `LookupError` as "no such booking". Any other error would break the login page instead. | DD-51 | Open |
+| RQ-11 | Confirm that `check_eligibility` always returns a `case_id` when `eligible` is true. | The web app fails closed: "eligible" without a case ID gives Q&A mode, never action mode. | DD-65 | Open |
+| RQ-12 | For the final report (Mansour assembles it): include the changes from Milestone 1 in Khaled's sections. These are temperature removed (DD-01) and the narrowed C-13 wording (DD-47). | They change the M1 design and must be reported. | DD-01, DD-47 | Open |
+
+## Omar Ganna: intake, extractor and retrieval (K4, K5, K7)
+
+| ID | Request | Why | Decision | Status |
+|---|---|---|---|---|
+| RQ-13 | Agree the `extract_json(system, messages, schema)` interface for the extractor. | It is the shared LLM client's tool-less, single-schema mode (C-4). | DD-09 | Open |
+| RQ-14 | Review the draft receipt schema (`llm_client/receipt_schema.py`): the currencies (EGP, USD, EUR), the `confidence` field, and line items. Then move the final version into intake. | It keeps C-28 (no free-text field) and maps onto K5 `CaseFact`. Range checks belong in the validator (C-5). | DD-10 | Open |
+| RQ-15 | Optional: reuse `llm_client.redaction` before extractor calls. | C-15 asks for PII redaction from documents too, before every provider call. | DD-22 | Open |
+| RQ-16 | Publish the K7 seed fixtures for Layla's NA-417 case (with NA-419 as the alternative). | The web app and harness use their own synthetic test data until then; the demo needs the shared fixtures. | — | Open |
+
+## Rinal Mohamed: platform, CI and supply chain (K8)
+
+| ID | Request | Why | Decision | Status |
+|---|---|---|---|---|
+| RQ-17 | Add the new dependencies to the hash-pinned lock file and the SBOM: `anthropic` 2.x (Apache-2.0, a licence change from 1.x) with `httpx2` (BSD-3-Clause); `fastapi`, `jinja2`, `uvicorn`, `python-multipart`; and `httpx` (tests only). `anthropic` 2.12.0 was one day old when admitted; if the team uses a waiting period for new releases, the range allows locking an older 2.x. | C-20, C-27. Rinal owns the lock file. | DD-11, DD-57 | Open |
+| RQ-18 | Set a monthly spending cap on the Anthropic account and on the harness's API key. | M1 lists "provider spend caps" under C-14. It is the last line behind every other limit. | DD-70 | Open |
+| RQ-19 | Add `llm_client`, `harness` and `webapp` to ruff's `known-first-party` in `pyproject.toml` (or set `src = ["packages", "services"]`). | Ruff treats them as third-party now; a stale local cache once made CI fail on import order. | — | Open |
+| RQ-20 | Add `ruff format --check .` to CI. | The quality gate in Khaled's brief includes it; CI runs only `ruff check` and `pytest`. | — | Open |
+| RQ-21 | Run CI tests with `pytest --junitxml=…` and upload the report as an artifact. | The verification tests record threat, canary, controls, expected and observed with `record_property`; the brief wants those values visible in CI. | — | Open |
+| RQ-22 | Give `svc-harness` its database role (K8) for conversation memory (D3). | Memory is held in process for now; the database version keeps the same methods. | DD-34 | Open |
+| RQ-23 | Mount the token signing key (`NILEAIR_TOKEN_PRIVATE_KEY_FILE`) into `svc-webapp` only, and the public key into `svc-gateway` only. | The web app refuses to start without the private key; only it may sign tokens (K1, C-30, C-38). | DD-66 | Open |
+| RQ-24 | Make the reverse proxy in front of `svc-webapp` pass the real client IP address, and configure the web app to trust only that proxy. | Per-IP limits (login requests, backoff, guest sessions) read the client IP. Behind a proxy, every passenger would otherwise share one address. | DD-49, DD-50, DD-60 | Open (new, Task 10) |
