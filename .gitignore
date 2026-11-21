@@ -13,6 +13,9 @@ secrets/
 *.pem
 *.key
 
+# Personal prompts for coding agents: kept local, never published.
+/prompts/
+
 # --- Python ----------------------------------------------------------------
 __pycache__/
 *.py[cod]
