@@ -1,9 +1,6 @@
 """Guest sessions (C-14): the self-hosted challenge, its single use, and per-IP limits."""
 
 import pytest
-
-from contracts import token as k1
-from contracts.token import Mode, ToolName
 from webapp.app import GUEST_PAGE_CSP
 from webapp.guest import (
     GUEST_SESSIONS_PER_IP_PER_DAY,
@@ -13,6 +10,9 @@ from webapp.guest import (
     solution_hash,
 )
 from webapp.sessions import SESSION_COOKIE
+
+from contracts import token as k1
+from contracts.token import Mode, ToolName
 
 
 class Clock:

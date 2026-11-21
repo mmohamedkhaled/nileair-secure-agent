@@ -1,7 +1,6 @@
 """The login pages over HTTP: same answer for every PNR, cookies, headers, escaping."""
 
 from markupsafe import escape
-
 from webapp.app import CODE_SENT, FALLBACK
 from webapp.sessions import DEVICE_COOKIE, SESSION_COOKIE
 

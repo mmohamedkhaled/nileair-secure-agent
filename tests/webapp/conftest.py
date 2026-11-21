@@ -4,8 +4,6 @@ from dataclasses import dataclass
 
 import pytest
 from fastapi.testclient import TestClient
-
-from contracts import token as k1
 from webapp.app import create_app
 from webapp.bookings import BookingContact, InMemoryBookings
 from webapp.code_sender import FakeCodeSender
@@ -14,6 +12,8 @@ from webapp.guest import GuestGate
 from webapp.login import LoginService
 from webapp.sessions import SessionStore
 from webapp.tokens import TokenMinter
+
+from contracts import token as k1
 
 LAYLA = BookingContact("layla.haddad@example.invalid", "Layla Haddad")  # eligible: NA-417
 OMAR = BookingContact("omar.saleh@example.invalid", "Omar Saleh")  # booked, not eligible
