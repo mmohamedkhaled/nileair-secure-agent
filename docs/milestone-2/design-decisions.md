@@ -68,7 +68,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-52 | Device ID in a random HttpOnly cookie | Proposed, accepted |
 | DD-53 | Code delivery behind a `CodeSender` interface; the email has no link | Proposed, accepted |
 | DD-54 | Strict security headers on every page; no script; no API explorer | Proposed, for review |
-| DD-55 | Anti-forgery tokens arrive with the state-changing forms in Task 9 | Proposed, for review |
+| DD-55 | Anti-forgery tokens arrive with the state-changing forms in Task 9 | **Superseded by DD-73** |
 | DD-56 | Server-side sessions with random IDs and a 30-minute life | Proposed, accepted |
 | DD-57 | Five web dependencies admitted under C-27 | Proposed, accepted |
 | DD-58 | Q&A sessions get a 50,000-token budget | Khaled |
@@ -84,6 +84,17 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-68 | Chat turns: 1,000 characters, one every 3 seconds, 30 per hour | Khaled |
 | DD-69 | Redaction patterns run in linear time (found while testing) | Proposed, accepted |
 | DD-70 | A spending cap on the Anthropic account | Open: Rinal |
+| DD-71 | Agent replies are plain text: no Markdown, HTML or images | Khaled (asked for the best option) |
+| DD-72 | Links only to three static help pages | Khaled (asked for the best option) |
+| DD-73 | Anti-forgery tokens on every form, login and guest included | Khaled (asked for the best option) |
+| DD-74 | Personal data is redacted from replies too | Proposed, accepted |
+| DD-75 | Invisible and control characters removed; replies capped at 2,000 characters | Proposed, accepted |
+| DD-76 | Nothing is ever marked as safe HTML | Proposed, accepted |
+| DD-77 | Replies are stored as written and sanitized every time they are shown | Proposed, accepted |
+| DD-78 | Log-out ends the session on the server | Proposed, accepted |
+| DD-79 | One passenger can never reach another's data: the analysis | Khaled asked for it |
+| DD-80 | A fixed note: amounts are confirmed only in the entitlement panel | Proposed, accepted |
+| DD-81 | Chat turns are checked before the model; post/redirect/get | Proposed, accepted |
 
 ---
 
@@ -583,3 +594,83 @@ Logged-in cases are not an open door: each one needs a real PNR and the code sen
 ### DD-70 · A spending cap on the Anthropic account
 - **Decision:** Set a monthly spend limit on the Anthropic account and the API key used by `svc-harness`, as the last line behind every limit above. M1 lists "provider spend caps" under C-14.
 - **Open:** Rinal (infrastructure), in the Anthropic console.
+
+---
+
+## Task 8: chat page and reply sanitizer (21 Nov 2026)
+
+Khaled asked for the best option on reply formatting, considering attackers going after other passengers' accounts and data, and on bringing anti-forgery tokens forward. DD-71 to DD-81 record the result.
+
+### DD-71 · Agent replies are plain text: no Markdown, HTML or images
+- **Decision:** `webapp/sanitize.py` never interprets Markdown or HTML. Images of every kind are replaced with "[image removed]": Markdown, reference-style, HTML `<img>` and `data:` URIs. Other HTML tags are dropped.
+- **Why:** An image is fetched by the browser automatically, so an injected reply could carry the PNR to an attacker's server in an image URL (T-8). Plain text has nothing that loads by itself.
+- **Rejected:** A Markdown subset (bold, lists). It is more to get right, and gains little for a disruption chat.
+- **Controls:** C-9, T-8.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-72 · Links only to three static help pages
+- **Decision:** A link survives only if it points to `/help/disruption-policy`, `/help/vouchers` or `/help/contact`, either as a path or on our own site `https://nileair.example`. Every other URL, including `javascript:`, `data:`, `mailto:`, `www.` addresses and mangled schemes like `hxxp://`, becomes "[link removed]". A Markdown link to anything else keeps only its label. No state-changing page (rebook, log-out, chat) can ever be linked.
+- **Why:** C-9 and C-32: agent text must never link to a state-changing endpoint, and links to other sites are phishing and exfiltration channels.
+- **Residual risk:** A bare domain written without a scheme or `www.` (for example `evil.example/x`) shows as plain text. It isn't clickable, and the model never has the PNR to put in it (DD-13).
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-73 · Anti-forgery tokens on every form, login and guest included
+- **Decision:** Every POST must carry a token that is an HMAC of the browser's device ID under a server key (`webapp/csrf.py`). It is checked in middleware before any route runs; a missing or wrong token gets 403 and nothing happens. Only a real device cookie counts, and that SameSite=Strict cookie isn't sent on cross-site requests.
+- **Why:** This brings C-32 forward from Task 9 and widens it. Working through Khaled's "other passengers' data" question found **login forgery**: an attacker's page could silently log a victim's browser into the *attacker's* case. Whatever the victim then typed would land in the attacker's case memory, and the attacker could ask the agent to repeat it. Protecting the login and guest forms closes that.
+- **Rejected:** Protecting only the chat form (DD-55, now superseded).
+- **Controls:** C-32, T-32.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-74 · Personal data is redacted from replies too
+- **Decision:** Replies pass through the same redaction as model input (`redact_text`), with the session's PNR and name as known values.
+- **Why:** Injected text can try to make the agent pass on a phishing contact ("email your card to ...", "call +20 ..."), or someone else's data planted in a partner chunk. The model only ever sees redacted input, so this is a second layer.
+- **Controls:** C-9, C-15, T-8, T-12.
+- **Decided:** Proposed, accepted.
+
+### DD-75 · Invisible and control characters removed; replies capped at 2,000 characters
+- **Decision:** Bidirectional overrides (such as U+202E), zero-width characters and control characters are removed from replies. Replies longer than 2,000 characters are shortened with a note.
+- **Why:** Invisible characters can disguise text or a link (showing one address while meaning another). The cap is C-9's length limit.
+- **Decided:** Proposed, accepted.
+
+### DD-76 · Nothing is ever marked as safe HTML
+- **Decision:** The sanitizer returns structured pieces (lines of text and link segments). Templates build the `<a>` tags themselves, and every character goes through Jinja's autoescape. A test fails if any template uses `|safe` or any module uses `Markup(`.
+- **Why:** If escaping is never switched off, a sanitizer bug can't turn into HTML injection.
+- **Decided:** Proposed, accepted.
+
+### DD-77 · Replies are stored as written and sanitized every time they are shown
+- **Decision:** Memory keeps the agent's reply as the model wrote it. The chat page sanitizes it each time it is displayed.
+- **Why:** The model's context keeps its own words (DD-33), and a fix to the sanitizer applies at once to every past reply.
+- **Decided:** Proposed, accepted.
+
+### DD-78 · Log-out ends the session on the server
+- **Decision:** A log-out button (POST, with an anti-forgery token) deletes the session, and its token, on the server. Replaying the old cookie no longer works.
+- **Why:** Passengers use shared airport kiosks. The next person must not be able to continue someone else's case.
+- **Decided:** Proposed, accepted.
+
+### DD-79 · One passenger can never reach another's data: the analysis
+Khaled asked to consider attackers going after other guests' accounts and information. The paths and what closes each:
+
+| Path | Closed by |
+|---|---|
+| Ask the agent to look up another booking or PNR | No tool takes a PNR or passenger ID; get_booking reads the token's PNR (K2, C-1) |
+| A guest asks for any booking data | Guest tokens allow only search_policy (K1, DD-66) |
+| Read another conversation through memory | Memory is keyed per case, or per guest session, and never mixed (DD-25; tested) |
+| Steal or reuse a session | Random 256-bit IDs in HttpOnly, SameSite=Strict cookies; log-out deletes on the server (DD-56, DD-78) |
+| Replay or move a token | Bound to session, mode and case; 30-minute life; never sent to the browser or the model (C-30) |
+| Log a victim into the attacker's case (login forgery) | Anti-forgery tokens on every form (DD-73) |
+| Guess another passenger's login code | Per-device attempts, backoff, 5 emails per hour (DD-47 to DD-50) |
+| Discover which PNRs exist | The same answer for every PNR (DD-51) |
+| Passenger data planted in a partner chunk, then repeated | Redaction on input and output (DD-16, DD-74) |
+| Ask "what did the previous person say?" | The context holds only this conversation; each guest gets a new one |
+
+A test logs Layla in, chats, then opens a separate guest session and checks that nothing of Layla's conversation appears.
+- **Decided:** Khaled asked for the analysis.
+
+### DD-80 · A fixed note: amounts are confirmed only in the entitlement panel
+- **Decision:** The chat page shows a fixed line under the conversation: "Vouchers and amounts are confirmed only in your entitlement panel, never by the chat text." Agent replies are labelled "NileAir assistant".
+- **Why:** An injected reply could claim "your $450 voucher is approved". The entitlement panel (C-2, Task 9) is read from the ledger, never from agent text.
+- **Decided:** Proposed, accepted.
+
+### DD-81 · Chat turns are checked before the model; post/redirect/get
+- **Decision:** `POST /chat` checks the anti-forgery token, then the session, then the turn limits (DD-68), and only then calls the harness. After a turn it redirects to `GET /chat`, so reloading the page never resends a message (and never spends tokens twice).
+- **Decided:** Proposed, accepted.
