@@ -82,9 +82,16 @@ The assistant's content blocks are kept exactly as returned and appended to the 
 
 ## 6. Data sent to the provider
 
-Every request crosses TB-11 to the provider. Before every call the harness sends only the fields the task needs and redacts emails, card numbers, phone numbers and passport-like IDs (C-15, Task 2). The provider's retention terms are recorded in M1, R7. All data in this project is synthetic.
+Every request crosses TB-11 to the provider. C-15 limits what crosses, in two layers:
+
+1. **Minimisation:** only allow-listed fields reach the model. For the booking that means six flight fields per segment, with no PNR, name, email, ticketing or payment data ([`harness/minimise.py`](../../services/harness/minimise.py)).
+2. **Redaction:** emails, Luhn-valid card numbers, phone numbers, passport-like and national IDs, and street addresses are replaced in text. Fields whose names mark them as personal data are replaced whole, and the session's known PNR is replaced wherever it appears ([`llm_client/redaction.py`](../../packages/llm_client/redaction.py)).
+
+The decisions behind both layers are DD-13 to DD-22 in [design-decisions.md](design-decisions.md). The provider's retention terms are recorded in M1, R7. All data in this project is synthetic.
 
 ## 7. Changes since Milestone 1
+
+Each change is also an entry in [design-decisions.md](design-decisions.md).
 
 - **Temperature removed** (M1: 0.2 agent, 0 extractor). The current API rejects it; see section 2.
 - **Thinking and effort set explicitly.** M1 didn't specify them; the current models think by default.
