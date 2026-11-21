@@ -95,6 +95,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-79 | One passenger can never reach another's data: the analysis | Khaled asked for it |
 | DD-80 | A fixed note: amounts are confirmed only in the entitlement panel | Proposed, accepted |
 | DD-81 | Chat turns are checked before the model; post/redirect/get | Proposed, accepted |
+| DD-82 | Bare domains and IP addresses are removed from replies too | Khaled |
 
 ---
 
@@ -611,7 +612,7 @@ Khaled asked for the best option on reply formatting, considering attackers goin
 ### DD-72 · Links only to three static help pages
 - **Decision:** A link survives only if it points to `/help/disruption-policy`, `/help/vouchers` or `/help/contact`, either as a path or on our own site `https://nileair.example`. Every other URL, including `javascript:`, `data:`, `mailto:`, `www.` addresses and mangled schemes like `hxxp://`, becomes "[link removed]". A Markdown link to anything else keeps only its label. No state-changing page (rebook, log-out, chat) can ever be linked.
 - **Why:** C-9 and C-32: agent text must never link to a state-changing endpoint, and links to other sites are phishing and exfiltration channels.
-- **Residual risk:** A bare domain written without a scheme or `www.` (for example `evil.example/x`) shows as plain text. It isn't clickable, and the model never has the PNR to put in it (DD-13).
+- **Residual risk:** ~~A bare domain written without a scheme or `www.` shows as plain text.~~ Closed by DD-82 at Khaled's request.
 - **Decided:** Khaled asked for the best option; this is it.
 
 ### DD-73 · Anti-forgery tokens on every form, login and guest included
@@ -674,3 +675,11 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 ### DD-81 · Chat turns are checked before the model; post/redirect/get
 - **Decision:** `POST /chat` checks the anti-forgery token, then the session, then the turn limits (DD-68), and only then calls the harness. After a turn it redirects to `GET /chat`, so reloading the page never resends a message (and never spends tokens twice).
 - **Decided:** Proposed, accepted.
+
+### DD-82 · Bare domains and IP addresses are removed from replies too
+- **Decision:** Anything shaped like a domain name or an IPv4 address is treated as a link and replaced with "[link removed]", even without `http` or `www.`. Examples: `evil.example/x?pnr=...`, `cheap-flights.co`, `192.0.2.7/collect`, look-alike punycode domains (`xn--...`), and our own domain when it doesn't point at a help page. `nileair.example/help/...` without a scheme still becomes a help-page link.
+- **Why:** DD-72 first left these as plain text because they aren't clickable. Khaled asked for them to be stopped too: a passenger can still copy one into a browser, and it is a phishing or exfiltration channel all the same.
+- **Trade-off:** A word joined to another by a dot with no space (`Mr.Smith`) or a file name (`receipt.pdf`) is removed too. Ordinary text with dots survives: "e.g.", "i.e.", "U.S.A.", "NA-419.", times, prices like 1.50, and version numbers like 2.12 (all tested).
+- **Residual risk:** Deliberately broken-up addresses such as "evil [dot] example" stay as text. They aren't clickable, and the model never holds the PNR or other personal data to put in them (DD-13, DD-74).
+- **Controls:** C-9, T-8.
+- **Decided:** Khaled.

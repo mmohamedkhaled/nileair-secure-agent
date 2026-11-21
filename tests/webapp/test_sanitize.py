@@ -101,9 +101,9 @@ def test_personal_data_in_replies_is_redacted():
 
 
 def test_invisible_and_control_characters_are_removed():
-    reply = "Pay at nile‮air​.example\x07 desk"
+    reply = "Pay at the Nile\u202eAir\u200b desk\x07 in Terminal 2"
     text = flat(sanitize_reply(reply))
-    assert text == "Pay at nileair.example desk"
+    assert text == "Pay at the NileAir desk in Terminal 2"
 
 
 def test_html_tags_are_dropped_and_text_kept():
@@ -131,3 +131,46 @@ def test_no_template_or_module_marks_text_as_safe_html():
     for file in [*root.glob("templates/*.html"), *root.glob("*.py")]:
         source = file.read_text(encoding="utf-8")
         assert "|safe" not in source.replace(" ", "") and "Markup(" not in source, file.name
+
+
+# --- bare domains and IP addresses (DD-82) ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Go to evil.example/x?pnr=LAY417",
+        "Visit evil.example.invalid now.",
+        "Book at cheap-flights.co",
+        "Send it to 192.0.2.7/collect",
+        "See 192.0.2.7:8080 for details",
+        "xn--nleair-9ya.example/help/contact",  # look-alike (punycode) domain
+        "nileair.example/rebook/confirm",  # our own domain, but not a help page
+        "evil.example",
+    ],
+)
+def test_bare_domains_and_ip_addresses_are_removed(reply):
+    lines = sanitize_reply(reply)
+    text = flat(lines)
+    assert hrefs(lines) == []
+    assert LINK_REMOVED in text
+    for leaked in ("evil", "cheap-flights", "192.0.2.7", "LAY417", "rebook", "xn--"):
+        assert leaked not in text
+
+
+def test_our_help_pages_link_even_without_a_scheme():
+    assert hrefs(sanitize_reply("See nileair.example/help/contact")) == ["/help/contact"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "e.g. NA-419 or i.e. the next flight.",
+        "Your new flight is NA-419. It departs at 09:30.",
+        "The voucher is worth 1.50 and version 2.12 is fine.",
+        "Gate B12. Seat 14C. Terminal 2.",
+        "U.S.A. passengers need a visa.",
+    ],
+)
+def test_ordinary_text_that_merely_has_dots_survives(reply):
+    assert flat(sanitize_reply(reply)) == reply

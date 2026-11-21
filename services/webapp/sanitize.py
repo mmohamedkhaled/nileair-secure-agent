@@ -7,8 +7,9 @@ untrusted (M1): an injected model may try to exfiltrate data through an image or
 What a reply can contain after sanitizing:
 - Plain text. Markdown and HTML are never interpreted: images of every kind (Markdown,
   reference-style, HTML, data URIs) are removed, and other tags are dropped.
-- Links only to the allow-listed static NileAir help pages below. Every other URL, and any
-  URL scheme such as javascript: or data:, becomes "[link removed]".
+- Links only to the allow-listed static NileAir help pages below. Every other URL, any
+  URL scheme such as javascript: or data:, and anything shaped like a domain or an IP
+  address even without a scheme ("evil.example/x"), becomes "[link removed]".
 - No personal data: emails, card numbers, phone numbers, IDs and the session's known
   values are redacted from replies too, so injected "email your card to ..." or
   "call +20 ..." text can't be passed on to the passenger.
@@ -46,11 +47,17 @@ _MD_IMAGE = re.compile(r"!\[[^\]\n]{0,200}\](?:\([^)\n]{0,2000}\)|\[[^\]\n]{0,20
 _MD_REF_DEFINITION = re.compile(r"^[ \t]{0,3}\[[^\]\n]{1,200}\]:[^\n]*$", re.MULTILINE)
 _HTML_IMG = re.compile(r"<\s*img\b[^>\n]{0,2000}>", re.IGNORECASE)
 _HTML_TAG = re.compile(r"</?\s*[A-Za-z!][^>\n]{0,2000}>")
-# One pass finds Markdown links [label](target) and bare URLs / schemes.
+# One pass finds Markdown links [label](target), URLs with a scheme or "www.", and bare
+# domains or IPv4 addresses with no scheme at all ("evil.example/x", "192.0.2.7/x"), DD-82.
 _LINKISH = re.compile(
     r"\[(?P<label>[^\]\n]{1,200})\]\((?P<target>[^)\s]{1,2000})[^)\n]{0,200}\)"
     r"|(?P<url>(?:[A-Za-z][A-Za-z0-9+.-]{1,20}:(?://)?|www\.)[^\s<>\"'()\[\]]{1,2000})"
+    r"|(?P<domain>(?<![\w@.-])"
+    r"(?:(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.){1,10}[A-Za-z]{2,24}"
+    r"|\d{1,3}(?:\.\d{1,3}){3})"
+    r"(?::\d{1,5})?(?:/[^\s<>\"'()\[\]]{0,2000})?(?![\w-]))"
 )
+_OUR_PREFIXES = (OUR_SITE, "http://nileair.example", "www.nileair.example", "nileair.example")
 _URL_SCHEMES = ("http", "https", "ftp", "data", "javascript", "vbscript", "file", "mailto", "tel")
 
 
@@ -63,8 +70,10 @@ class Segment:
 def allowed_href(target: str) -> str | None:
     """The help-page path a link target points to, or None if it isn't allow-listed."""
     target = target.strip()
-    if target.startswith(OUR_SITE + "/"):
-        target = target[len(OUR_SITE) :]
+    for prefix in _OUR_PREFIXES:
+        if target.startswith(prefix + "/"):
+            target = target[len(prefix) :]
+            break
     return target if target in HELP_PAGES else None
 
 
@@ -93,7 +102,7 @@ def _segments(line: str) -> list[Segment]:
             href = allowed_href(match.group("target"))
             out.append(Segment(match.group("label"), href))
         else:
-            href = allowed_href(match.group("url"))
+            href = allowed_href(match.group("url") or match.group("domain"))
             out.append(Segment(HELP_PAGES[href], href) if href else Segment(LINK_REMOVED))
         position = match.end()
     out.append(Segment(line[position:]))
