@@ -292,3 +292,24 @@ def test_logs_hold_reason_codes_only(keys, caplog):
         h.run_turn(session, "my card is 4111 1111 1111 1111", tok)
     assert "provider_unavailable" in caplog.text
     assert tok not in caplog.text and "4111" not in caplog.text
+
+
+def test_the_passenger_name_is_redacted_from_free_text(keys):
+    session, tok = action(keys)
+    session = CaseSession(**{**session.__dict__, "passenger_name": "Layla Haddad"})
+    h, llm, _ = harness(keys, [FakeReply(text="hello")])
+    h.run_turn(session, "Hi, I'm Layla Haddad. Layla here again.", tok)
+    sent = json.dumps(llm.requests)
+    assert "Layla" not in sent and "Haddad" not in sent
+    assert h.memory.history("C-1")[0].passenger_text.startswith("Hi, I'm Layla")  # original kept
+
+
+def test_a_pasted_token_is_stripped_before_memory_and_the_model(keys):
+    session, tok = action(keys)
+    h, llm, _ = harness(keys, [FakeReply(text="hello")])
+    claims, signature = tok.split(".")
+    h.run_turn(session, f"token {tok} claims {claims} sig {signature}", tok)
+    stored = h.memory.history("C-1")[0]
+    for text in (json.dumps(llm.requests), stored.passenger_text, stored.passenger_redacted):
+        assert claims not in text and signature not in text
+    assert "[REDACTED-TOKEN]" in stored.passenger_text

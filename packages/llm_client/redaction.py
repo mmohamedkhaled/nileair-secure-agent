@@ -34,6 +34,7 @@ class Redacted(StrEnum):
     PNR = "[REDACTED-PNR]"
     NAME = "[REDACTED-NAME]"
     PAYMENT = "[REDACTED-PAYMENT]"
+    TOKEN = "[REDACTED-TOKEN]"  # noqa: S105 - a placeholder label, not a secret (C-30)
 
 
 # --- free-text patterns ---------------------------------------------------------------

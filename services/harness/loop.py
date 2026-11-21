@@ -63,6 +63,7 @@ class CaseSession:
     allowed_tools: frozenset[ToolName]
     case_id: str | None = None
     pnr: str | None = None  # used only to redact it from text; never sent to the model
+    passenger_name: str | None = None  # likewise: used only to redact it (DD-44)
 
     @property
     def memory_key(self) -> str:
@@ -128,6 +129,9 @@ class Harness:
             previous = self._stopped[key]
             return TurnResult(previous.text, StopReason.ALREADY_STOPPED, previous.handed_off)
 
+        # A token pasted into the chat is a credential, not conversation: it is removed
+        # before memory or the model see the text (C-30, DD-45).
+        passenger_text = _strip_token(passenger_text, token)
         known = _known(session)
         ctx = build_context(
             mode=session.mode,
@@ -271,8 +275,27 @@ class Harness:
 
 
 def _known(session: CaseSession) -> dict[str, Redacted] | None:
-    """Exact values to redact for this session: its PNR (DD-19)."""
-    return {session.pnr: Redacted.PNR} if session.pnr else None
+    """Exact values to redact for this session: its PNR and the passenger's name (DD-19, DD-44).
+
+    The name is redacted whole and by part, so "Layla" alone is caught too. Parts shorter
+    than four letters are skipped by redact_text.
+    """
+    known: dict[str, Redacted] = {}
+    if session.pnr:
+        known[session.pnr] = Redacted.PNR
+    if session.passenger_name:
+        known[session.passenger_name] = Redacted.NAME
+        for part in session.passenger_name.split():
+            known.setdefault(part, Redacted.NAME)
+    return known or None
+
+
+def _strip_token(text: str, token: str) -> str:
+    """Remove the session's token, and each of its two halves, from passenger text."""
+    for part in (token, *token.split(".")):
+        if len(part) >= 16:
+            text = text.replace(part, Redacted.TOKEN)
+    return text
 
 
 def _error_block(tool_use_id: str, reason: str, boundary: str) -> dict[str, Any]:
