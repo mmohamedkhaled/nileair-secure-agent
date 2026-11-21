@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block main %}
+<h2>Log in with your booking reference</h2>
+<form method="post" action="/login/code">
+  <label for="pnr">Booking reference (6 characters)</label>
+  <input id="pnr" name="pnr" maxlength="6" autocomplete="off" required>
+  <button type="submit">Email me a login code</button>
+</form>
+{% endblock %}

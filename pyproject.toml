@@ -16,12 +16,18 @@ dependencies = [
     "pydantic>=2.9,<3",
     "cryptography>=43",
     "anthropic>=2.8,<3",  # official Claude SDK (llm_client, Khaled); admission check (C-27) 21 Nov 2026
+    # Web app (svc-webapp, Khaled); admission check (C-27) 21 Nov 2026:
+    "fastapi>=0.115,<1",
+    "jinja2>=3.1,<4",
+    "uvicorn>=0.30,<1",
+    "python-multipart>=0.0.18,<0.1",  # form parsing; 0.0.18 fixed a security advisory
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
     "ruff>=0.8",
+    "httpx>=0.27,<1",  # FastAPI test client (Khaled); C-27 checked 21 Nov 2026
 ]
 
 [tool.setuptools.packages.find]
