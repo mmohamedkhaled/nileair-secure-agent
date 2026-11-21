@@ -208,3 +208,19 @@ def test_redact_messages_handles_tool_result_blocks_with_text_lists():
     ]
     out = redact_messages(messages, known=None)
     assert out[0]["content"][0]["content"][0]["text"] == Redacted.EMAIL
+
+
+# --- speed on hostile input -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    ["x" * 200_000, "a@" * 100_000, "1 " * 100_000, "<" * 200_000, "Aa1-" * 50_000],
+    ids=["no-at", "many-at", "digits", "brackets", "mixed"],
+)
+def test_redaction_stays_fast_on_long_hostile_input(hostile):
+    import time
+
+    start = time.perf_counter()
+    redact_text(hostile)
+    assert time.perf_counter() - start < 1.0  # linear time: 200,000 characters well under 1 s

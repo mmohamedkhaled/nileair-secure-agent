@@ -39,7 +39,10 @@ class Redacted(StrEnum):
 
 # --- free-text patterns ---------------------------------------------------------------
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Each part is bounded to the lengths real addresses allow (64 before the "@"). Unbounded
+# "+" made matching take time growing with the square of the text length on long input
+# without an "@" — a slowdown an attacker could trigger with partner-written text.
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}")
 
 # Card-number candidates: groups of four (4111 1111 1111 1111), the Amex 4-6-5 layout, or
 # 13-19 digits written together. Only candidates that pass the Luhn check are redacted.
