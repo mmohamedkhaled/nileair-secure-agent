@@ -96,6 +96,14 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-80 | A fixed note: amounts are confirmed only in the entitlement panel | Proposed, accepted |
 | DD-81 | Chat turns are checked before the model; post/redirect/get | Proposed, accepted |
 | DD-82 | Bare domains and IP addresses are removed from replies too | Khaled |
+| DD-83 | Confirm buttons come only from the structured search_flights result | Khaled |
+| DD-84 | The entitlement panel reads the ledger through a local interface | Khaled |
+| DD-85 | The click only records the confirmation; the gateway does the rest | Khaled |
+| DD-86 | After the click, the agent is told in fixed, code-written words | Proposed, for review |
+| DD-87 | Flight options are checked field by field; bad ones are dropped | Proposed, accepted |
+| DD-88 | One confirmation per search; a new search replaces the options | Proposed, accepted |
+| DD-89 | The confirm endpoint's rules (C-32) | Proposed, accepted |
+| DD-90 | The entitlement panel: amounts from integer cents, action mode only | Proposed, accepted |
 
 ---
 
@@ -683,3 +691,65 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 - **Residual risk:** Deliberately broken-up addresses such as "evil [dot] example" stay as text. They aren't clickable, and the model never holds the PNR or other personal data to put in them (DD-13, DD-74).
 - **Controls:** C-9, T-8.
 - **Decided:** Khaled.
+
+---
+
+## Task 9: rebook confirmation and the entitlement panel (21 Nov 2026)
+
+### DD-83 · Confirm buttons come only from the structured search_flights result
+- **Decision:** After each turn, the flights from the latest successful `search_flights` gateway result are kept in the server-side session. The chat page shows one Confirm button per flight, and `POST /rebook/confirm` accepts only a flight ID that is one of them.
+- **Why:** C-17 requires the options to be "rendered from the structured search_flights tool result, never from the model's prose". An injected or confused model can't put a fake flight, a changed date or a different flight number on a button. In a test, the model's text names "NA-999" while the search returned NA-419: only NA-419 can be confirmed.
+- **How the passenger still rebooks through the chat:** the agent searches and explains the options in its reply; the page shows the Confirm buttons under it; the passenger clicks one.
+- **Answers the open question:** "Where does the confirmation page get trusted flight details?" (raised for Mansour and Khalil). It gets them from the gateway's own result in this session.
+- **Decided:** Khaled.
+
+### DD-84 · The entitlement panel reads the ledger through a local interface
+- **Decision:** `webapp/core_adapters.py` defines `VoucherLedger.vouchers_for(case_id)`, with a fake for now.
+- **Why:** K3 has no "list this case's vouchers" method yet.
+- **Open:** Mansour to add the K3 method; the adapter then calls it.
+- **Decided:** Khaled.
+
+### DD-85 · The click only records the confirmation; the gateway does the rest
+- **Decision:** The passenger's click calls K3 `record_rebook_confirmation(case_id, flight_id)` and nothing else. The rebooking itself happens when the agent calls `rebook_passenger`, which goes through the gateway. The gateway checks that a confirmation for that case and flight exists.
+- **Why:** Every side effect stays behind the single tool gateway and in its audit trail (C-24), and C-17's "audit record links the call to that click and turn" holds.
+- **Rejected:** The click performing the rebooking directly through K3: simpler, but a side effect outside the gateway.
+- **Open:** Khalil (gateway check) and Mansour (K3 behaviour) to confirm.
+- **Decided:** Khaled.
+
+### DD-86 · After the click, the agent is told in fixed, code-written words
+- **Decision:** Once a confirmation is recorded, the web app sends the agent one turn on the passenger's behalf: "I have confirmed flight NA-419 on the page. Please complete my rebooking." The text is fixed in code, and the flight number comes from the trusted option, not from anything typed.
+- **Why:** The agent learns of the confirmation straight away and can call `rebook_passenger`, without the passenger having to type it. Nothing in that turn comes from an untrusted source.
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-87 · Flight options are checked field by field; bad ones are dropped
+- **Decision:** Each flight in the result must have:
+  - a flight ID matching K2's rule (`^[A-Z0-9-]{3,16}$`);
+  - a flight number;
+  - three-letter airport codes;
+  - an ISO date and time;
+  - a short alphabetic cabin.
+
+  Anything else is dropped, not repaired. At most 10 options are shown. Free-text fields such as `remarks` are never shown (C-28).
+- **Why:** The gateway result is data from another service and may come from the MCP server. Only well-formed values reach a button.
+- **Decided:** Proposed, accepted.
+
+### DD-88 · One confirmation per search; a new search replaces the options
+- **Decision:** After a confirmation, the stored options are cleared, so a second confirm of the same search is refused. A new successful search replaces the previous options.
+- **Why:** M1: one rebook per case. The passenger can always confirm only from the latest search.
+- **Decided:** Proposed, accepted.
+
+### DD-89 · The confirm endpoint's rules (C-32)
+- **Decision:** `POST /rebook/confirm` only:
+  - a GET gets 405;
+  - a missing or wrong anti-forgery token gets 403;
+  - a guest or Q&A session gets 403;
+  - a flight that isn't an option gets 400.
+
+  In every refused case nothing is recorded. The page refuses framing like every other page, and no agent reply can link to it (DD-72).
+- **Controls:** C-32, C-17, T-32, T-16.
+- **Decided:** Proposed, accepted.
+
+### DD-90 · The entitlement panel: amounts from integer cents, action mode only
+- **Decision:** The panel lists each voucher's kind and amount and the case total, read from the ledger on every page load and formatted from integer cents ($140.00, $12.50). It is shown only in action mode. A test has the agent claim "your $450 hotel voucher is approved": the panel still shows only what the ledger holds.
+- **Why:** C-2: amounts are shown from the voucher ledger, never from agent text (T-2, T-4, T-9).
+- **Decided:** Proposed, accepted.
