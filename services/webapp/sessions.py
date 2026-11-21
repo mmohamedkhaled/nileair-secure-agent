@@ -87,3 +87,7 @@ class SessionStore:
             self._sessions.pop(session_id or "", None)
             return None
         return session
+
+    def end(self, session_id: str) -> None:
+        """Log out: the session and its token are gone from the server at once."""
+        self._sessions.pop(session_id, None)

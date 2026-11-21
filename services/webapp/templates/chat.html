@@ -5,5 +5,26 @@
 {% else %}
 <p>You can ask questions about NileAir's disruption policy here.</p>
 {% endif %}
-<p>The chat arrives in the next step.</p>
+<section aria-label="Conversation">
+{% for turn in turns %}
+  <div class="turn-passenger"><strong>You:</strong>
+    {% for line in turn.passenger %}<p>{{ line }}</p>{% endfor %}
+  </div>
+  <div class="turn-agent"><strong>NileAir assistant:</strong>
+    {% for line in turn.agent %}<p>{% for segment in line %}{% if segment.href %}<a href="{{ segment.href }}">{{ segment.text }}</a>{% else %}{{ segment.text }}{% endif %}{% endfor %}</p>{% endfor %}
+  </div>
+{% endfor %}
+</section>
+{% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
+<form method="post" action="/chat">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="message">Your message</label>
+  <textarea id="message" name="message" maxlength="1000" required></textarea>
+  <button type="submit">Send</button>
+</form>
+<p>Vouchers and amounts are confirmed only in your entitlement panel, never by the chat text.</p>
+<form method="post" action="/logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">Log out</button>
+</form>
 {% endblock %}

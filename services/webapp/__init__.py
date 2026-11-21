@@ -10,6 +10,8 @@ Modules so far:
 - ``tokens``: minting the K1 capability token.
 - ``guest``: the guest proof-of-work challenge and per-IP limits.
 - ``ratelimit``: rolling limits and the per-turn chat limit.
+- ``sanitize``: the chat reply sanitizer (C-9).
+- ``csrf``: anti-forgery tokens for every form (C-32).
 
 The decisions behind each module are in docs/milestone-2/design-decisions.md.
 """

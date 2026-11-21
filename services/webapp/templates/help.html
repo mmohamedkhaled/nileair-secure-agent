@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<h2>{{ title }}</h2>
+{% if slug == "disruption-policy" %}
+<p>When NileAir cancels or significantly delays your flight, we rebook you on the next suitable
+NileAir flight and, where the policy applies, provide partner-hotel and meal vouchers.</p>
+{% elif slug == "vouchers" %}
+<p>Vouchers are issued for partner hotels and airport meal outlets. Receipted expenses are paid
+as NileAir travel credit. The amounts are set by NileAir's rules and shown in your entitlement panel.</p>
+{% else %}
+<p>NileAir customer-service staff can help you at any NileAir desk in the airport.</p>
+{% endif %}
+<p><a href="/chat">Back to the chat</a></p>
+{% endblock %}

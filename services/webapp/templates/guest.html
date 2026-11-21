@@ -5,6 +5,7 @@
 <a href="/login">log in with your booking reference</a>.</p>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <form id="guest-form" method="post" action="/guest" data-challenge="{{ challenge }}" data-bits="{{ bits }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="challenge" value="{{ challenge }}">
   <input type="hidden" name="counter" value="">
   <p id="pow-status">Checking your browser. This takes a few seconds...</p>

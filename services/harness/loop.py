@@ -141,7 +141,7 @@ class Harness:
         # A token pasted into the chat is a credential, not conversation: it is removed
         # before memory or the model see the text (C-30, DD-45).
         passenger_text = _strip_token(passenger_text, token)
-        known = _known(session)
+        known = known_values(session)
         ctx = build_context(
             mode=session.mode,
             allowed_tools=session.allowed_tools,
@@ -278,7 +278,7 @@ class Harness:
         text = HANDOFF_MESSAGE if handed_off else CONTACT_STAFF_MESSAGE
         result = TurnResult(text, reason, handed_off, tuple(state.outcomes))
         self._stopped[session.memory_key] = result
-        self.memory.add(session.memory_key, passenger_text, text, _known(session))
+        self.memory.add(session.memory_key, passenger_text, text, known_values(session))
         return result
 
     def _handoff(self, token: str, turn_id: str, reason: StopReason) -> bool:
@@ -295,7 +295,7 @@ class Harness:
             return False
 
 
-def _known(session: CaseSession) -> dict[str, Redacted] | None:
+def known_values(session: CaseSession) -> dict[str, Redacted] | None:
     """Exact values to redact for this session: its PNR and the passenger's name (DD-19, DD-44).
 
     The name is redacted whole and by part, so "Layla" alone is caught too. Parts shorter

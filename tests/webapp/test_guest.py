@@ -38,7 +38,7 @@ def challenge_from(page):
 
 def post_solved(web):
     challenge = challenge_from(web.client.get("/guest"))
-    return web.client.post("/guest", data={"challenge": challenge, "counter": solve(challenge)})
+    return web.post("/guest", {"challenge": challenge, "counter": solve(challenge)})
 
 
 def test_a_solved_challenge_starts_a_q_and_a_guest_session(web):
@@ -53,8 +53,8 @@ def test_a_solved_challenge_starts_a_q_and_a_guest_session(web):
 def test_a_challenge_works_only_once(web):
     challenge = challenge_from(web.client.get("/guest"))
     data = {"challenge": challenge, "counter": solve(challenge)}
-    assert web.client.post("/guest", data=data).status_code == 303
-    assert web.client.post("/guest", data=data).status_code == 400
+    assert web.post("/guest", data).status_code == 303
+    assert web.post("/guest", data).status_code == 400
 
 
 def test_an_unsolved_or_forged_challenge_is_refused(web):
@@ -66,7 +66,7 @@ def test_an_unsolved_or_forged_challenge_is_refused(web):
         {"challenge": easier, "counter": "0"},
         {"challenge": "made.up.challenge.value", "counter": "1"},
     ):
-        assert web.client.post("/guest", data=data).status_code == 400
+        assert web.post("/guest", data).status_code == 400
     assert SESSION_COOKIE not in web.client.cookies
 
 
