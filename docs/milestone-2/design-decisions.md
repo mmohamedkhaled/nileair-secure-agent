@@ -38,7 +38,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-22 | Redaction is shared in `llm_client`; minimisation lives in the harness | Proposed, accepted |
 | DD-23 | Tool schemas generated from K2; descriptions written by hand | Khaled |
 | DD-24 | MCP tool descriptions never enter the model's context | Khaled |
-| DD-25 | Memory: the last 20 passenger messages, each with the agent's reply | Khaled |
+| DD-25 | Memory: the last 20 messages (10 passenger, 10 agent replies) | Khaled (revised) |
 | DD-26 | Memory stores the original and a redacted copy of each passenger message | Khaled |
 | DD-27 | One random boundary per passenger turn | Khaled |
 | DD-28 | Block format and neutralisation rules for spotlighting | Proposed, accepted |
@@ -219,11 +219,11 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Controls:** C-16, T-10, T-11.
 - **Decided:** Khaled.
 
-### DD-25 · Memory: the last 20 passenger messages, each with the agent's reply
-- **Decision:** D3 keeps the last 20 passenger messages per case, each with the agent's reply to it: up to 40 messages.
-- **Why:** M1 says "the last 20 turns, passenger and agent". We read a turn as one passenger message plus its reply.
-- **Rejected:** 20 messages in total (10 exchanges): cheaper, and a shorter window for an injected note to persist (T-6), but less conversation for the agent to work with.
-- **Trade-off:** Up to twice the history on every model call, which counts against the per-case token budget (C-14).
+### DD-25 · Memory: the last 20 messages (10 passenger, 10 agent replies)
+- **Decision:** D3 keeps the last 10 passenger messages per case, each with the agent's reply to it: 20 messages in total.
+- **Why:** M1 says "the last 20 turns, passenger and agent". We read that as 20 messages counting both sides. It keeps every model call smaller (C-14 budget) and gives an injected note a shorter window to persist (T-6).
+- **Rejected:** 20 passenger messages plus their replies (40 messages): more conversation for the agent, but twice the history on every call.
+- **History:** Khaled first chose 40 messages, then revised to 20 the same day, before the loop was built.
 - **Decided:** Khaled.
 
 ### DD-26 · Memory stores the original and a redacted copy of each passenger message

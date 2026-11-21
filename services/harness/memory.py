@@ -1,7 +1,7 @@
 """Conversation memory (D3). Owner: Khaled.
 
-Per conversation, the last 20 passenger messages, each with the agent's reply to it (up to
-40 messages). Nothing carries across cases: each case has its own history, and a new case
+Per conversation, the last 20 messages: 10 passenger messages, each with the agent's reply
+to it. Nothing carries across cases: each case has its own history, and a new case
 starts empty.
 
 Each passenger message is stored twice:
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from llm_client.redaction import Redacted, redact_text
 
-MAX_TURNS = 20  # passenger messages kept per conversation, each with its reply (DD-25)
+MAX_TURNS = 10  # passenger messages kept, each with its reply: 20 messages (DD-25)
 
 
 @dataclass(frozen=True)

@@ -1,18 +1,18 @@
-"""D3 memory: last 20 passenger messages per case with replies; both versions stored."""
+"""D3 memory: last 20 messages per case (10 passenger, 10 replies); both versions stored."""
 
 from harness.memory import MAX_TURNS, ConversationMemory
 from llm_client.redaction import Redacted
 
 
-def test_keeps_the_last_twenty_turns():
+def test_keeps_the_last_ten_exchanges():
     memory = ConversationMemory()
     for i in range(MAX_TURNS + 5):
         memory.add("C-1", f"passenger message {i}", f"reply {i}")
     history = memory.history("C-1")
-    assert MAX_TURNS == 20
-    assert len(history) == 20
+    assert MAX_TURNS == 10
+    assert len(history) == 10  # 10 passenger messages + 10 replies = 20 messages
     assert history[0].passenger_text == "passenger message 5"  # the oldest five dropped out
-    assert history[-1].agent_text == "reply 24"
+    assert history[-1].agent_text == "reply 14"
 
 
 def test_stores_the_original_and_a_redacted_copy():
