@@ -9,6 +9,7 @@ from harness.loop import Harness
 from webapp.app import create_app
 from webapp.bookings import BookingContact, InMemoryBookings
 from webapp.code_sender import FakeCodeSender
+from webapp.core_adapters import FakeConfirmations, FakeLedger
 from webapp.eligibility import FakeEligibility
 from webapp.guest import GuestGate
 from webapp.login import LoginService
@@ -43,6 +44,8 @@ class Web:
     llm: FakeLLM
     gateway: FakeGateway
     clock: Clock
+    confirmations: FakeConfirmations
+    ledger: FakeLedger
 
     def csrf_token(self) -> str:
         """Read the token from a form, as a browser would (this also sets the device cookie)."""
@@ -70,6 +73,7 @@ def web():
     bookings = InMemoryBookings({"LAY417": LAYLA, "OMR123": OMAR})
     sender, sessions, gate, clock = FakeCodeSender(), SessionStore(), GuestGate(bits=8), Clock()
     llm, gateway = FakeLLM(script=[]), FakeGateway(pub)
+    confirmations, ledger = FakeConfirmations(), FakeLedger()
     app = create_app(
         login=LoginService(bookings, sender),
         sessions=sessions,
@@ -78,7 +82,9 @@ def web():
         minter=TokenMinter(priv),
         guest_gate=gate,
         harness=Harness(llm, gateway),
+        confirmations=confirmations,
+        ledger=ledger,
         turns=TurnLimiter(clock),
     )
     client = TestClient(app, base_url="https://testserver", follow_redirects=False)
-    return Web(client, sender, sessions, gate, pub, llm, gateway, clock)
+    return Web(client, sender, sessions, gate, pub, llm, gateway, clock, confirmations, ledger)

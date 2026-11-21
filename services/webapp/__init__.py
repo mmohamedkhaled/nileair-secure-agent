@@ -12,6 +12,8 @@ Modules so far:
 - ``ratelimit``: rolling limits and the per-turn chat limit.
 - ``sanitize``: the chat reply sanitizer (C-9).
 - ``csrf``: anti-forgery tokens for every form (C-32).
+- ``rebooking``: the flight options a passenger can confirm (C-17).
+- ``core_adapters``: K3 adapters for rebook confirmation and the voucher ledger.
 
 The decisions behind each module are in docs/milestone-2/design-decisions.md.
 """

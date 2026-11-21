@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from harness.loop import CaseSession
 
 from contracts.token import Mode
+from webapp.rebooking import FlightOption
 from webapp.tokens import tools_for
 
 SESSION_COOKIE = "nileair_session"
@@ -38,6 +39,9 @@ class Session:
     pnr: str | None = None
     case_id: str | None = None
     passenger_name: str | None = field(default=None, repr=False)
+    # The latest structured search_flights result: the only flights a passenger can
+    # confirm (C-17, DD-83). Kept on the server, never taken from the model's text.
+    flight_options: tuple[FlightOption, ...] = ()
 
     def for_harness(self) -> CaseSession:
         """What the harness needs: the mode and case, plus values it must redact."""

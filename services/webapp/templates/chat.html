@@ -16,12 +16,36 @@
 {% endfor %}
 </section>
 {% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
+{% if options %}
+<section aria-label="Flights you can confirm">
+  <h3>Alternative flights found for you</h3>
+  <p>Choose one to confirm the change. Nothing changes until you confirm.</p>
+  {% for option in options %}
+  <form method="post" action="/rebook/confirm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="flight_id" value="{{ option.flight_id }}">
+    <button type="submit">Confirm {{ option.flight_number }}: {{ option.origin }} to {{ option.destination }}, departs {{ option.departs_at }}, {{ option.cabin }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
 <form method="post" action="/chat">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label for="message">Your message</label>
   <textarea id="message" name="message" maxlength="1000" required></textarea>
   <button type="submit">Send</button>
 </form>
+{% if entitlements is not none %}
+<section aria-label="Your entitlements">
+  <h3>Your entitlements (from NileAir's voucher records)</h3>
+  {% if entitlements.lines %}
+  <ul>{% for line in entitlements.lines %}<li>{{ line.kind }}: {{ line.amount }}</li>{% endfor %}</ul>
+  <p>Total issued: {{ entitlements.total }}</p>
+  {% else %}
+  <p>No vouchers have been issued for your case yet.</p>
+  {% endif %}
+</section>
+{% endif %}
 <p>Vouchers and amounts are confirmed only in your entitlement panel, never by the chat text.</p>
 <form method="post" action="/logout">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

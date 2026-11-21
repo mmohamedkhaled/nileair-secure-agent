@@ -1,8 +1,8 @@
 """Passenger web app (DFD process 1, svc-webapp): FastAPI with server-rendered pages. Owner: Khaled.
 
-So far: login (C-13, C-37), modes and token minting (C-13, C-30), guest sessions behind a
-self-hosted challenge (C-14), and the chat with its reply sanitizer (C-9). Rebook
-confirmation and the entitlement panel follow in Task 9.
+Login (C-13, C-37), modes and token minting (C-13, C-30), guest sessions behind a
+self-hosted challenge (C-14), the chat with its reply sanitizer (C-9), rebook
+confirmation (C-17, C-32) and the entitlement panel (C-2).
 
 Every response carries strict security headers: no framing (C-32), no caching, no
 referrer, and a CSP that allows no script at all. The one exception is the guest challenge
@@ -23,12 +23,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from contracts.token import Mode
 from webapp.bookings import BookingDirectory
+from webapp.core_adapters import RebookConfirmations, VoucherLedger
 from webapp.csrf import FIELD as CSRF_FIELD
 from webapp.csrf import Csrf
 from webapp.eligibility import EligibilityChecker
 from webapp.guest import GuestGate
 from webapp.login import LoginService, VerifyOutcome
 from webapp.ratelimit import TurnLimiter, TurnRefusal
+from webapp.rebooking import options_from
 from webapp.sanitize import HELP_PAGES, sanitize_reply
 from webapp.sessions import (
     DEVICE_COOKIE,
@@ -71,6 +73,17 @@ GUEST_LIMIT = (
     "again later."
 )
 FORBIDDEN = "This form has expired. Please go back, reload the page and try again."
+LOGIN_NEEDED = "Please log in with your booking reference to confirm a rebooking."
+NOT_AN_OPTION = (
+    "That flight isn't one of the options found for you. Please choose from the list in the chat."
+)
+CONFIRM_FAILED = "We couldn't record your confirmation. Please try again, or ask NileAir staff."
+AUTO_TURN = "I have confirmed flight {flight} on the page. Please complete my rebooking."
+VOUCHER_KINDS = {
+    "partner_hotel": "Partner hotel voucher",
+    "partner_meal": "Meal voucher",
+    "travel_credit": "Travel credit",
+}
 TURN_REFUSALS = {
     TurnRefusal.TOO_LONG: "Your message is too long. Please keep it under 1,000 characters.",
     TurnRefusal.TOO_FAST: "Please wait a few seconds before sending another message.",
@@ -80,6 +93,10 @@ TURN_REFUSALS = {
 _HERE = Path(__file__).parent
 _templates = Environment(loader=FileSystemLoader(_HERE / "templates"), autoescape=True)
 POW_JS = (_HERE / "static" / "pow.js").read_text(encoding="utf-8")
+
+
+def money(cents: int) -> str:
+    return f"${cents // 100:,}.{cents % 100:02d}"
 
 
 def render(name: str, status_code: int = 200, **context: object) -> HTMLResponse:
@@ -95,6 +112,8 @@ def create_app(
     minter: TokenMinter,
     guest_gate: GuestGate,
     harness: Harness,
+    confirmations: RebookConfirmations,
+    ledger: VoucherLedger,
     turns: TurnLimiter | None = None,
     secure_cookies: bool = True,
 ) -> FastAPI:
@@ -250,14 +269,31 @@ def create_app(
             }
             for turn in harness.memory.history(view.memory_key)
         ]
+        action = session.mode is Mode.ACTION and session.case_id is not None
         return page(
             request,
             "chat.html",
             status_code,
             turns=turns_shown,
-            action_mode=session.mode is Mode.ACTION,
+            action_mode=action,
             notice=notice,
+            options=session.flight_options if action else (),
+            entitlements=entitlement_panel(session.case_id) if action else None,
         )
+
+    def entitlement_panel(case_id: str) -> dict[str, object]:
+        """C-2: read from the voucher ledger through K3, never from agent text."""
+        lines = ledger.vouchers_for(case_id)
+        return {
+            "lines": [
+                {
+                    "kind": VOUCHER_KINDS.get(v.kind.value, v.kind.value),
+                    "amount": money(v.amount_cents),
+                }
+                for v in lines
+            ],
+            "total": money(sum(v.amount_cents for v in lines)),
+        }
 
     @app.get("/chat")
     def chat(request: Request) -> Response:
@@ -274,10 +310,34 @@ def create_app(
         check = turns.check(session.session_id, message)
         if not check.ok:
             return chat_page(request, session, 429, notice=TURN_REFUSALS[check.refusal])
+        return run_and_show(request, session, message)
+
+    def run_and_show(request: Request, session: Session, message: str) -> Response:
         result = harness.run_turn(session.for_harness(), message, session.token)
+        options = options_from(result.tool_outcomes)
+        if options is not None:  # a new search replaces the previous options
+            session.flight_options = options
         if result.stop_reason is StopReason.ALREADY_STOPPED:
             return chat_page(request, session, notice=result.text)
         return RedirectResponse("/chat", status_code=303)  # post/redirect/get
+
+    # --- rebook confirmation (C-17 click half, C-32) ----------------------------------------
+
+    @app.post("/rebook/confirm")
+    def confirm_rebooking(request: Request, flight_id: str = Form(max_length=20)) -> Response:
+        session = current(request)
+        if session is None or session.mode is not Mode.ACTION or session.case_id is None:
+            return render("error.html", 403, message=LOGIN_NEEDED)
+        chosen = next((o for o in session.flight_options if o.flight_id == flight_id), None)
+        if chosen is None:  # not a flight the gateway returned in this session
+            return chat_page(request, session, 400, notice=NOT_AN_OPTION)
+        try:
+            confirmations.record(session.case_id, chosen.flight_id)
+        except Exception:
+            return chat_page(request, session, 502, notice=CONFIRM_FAILED)
+        session.flight_options = ()  # one confirmation per search
+        # Tell the agent in fixed, code-written words; the flight comes from the trusted option.
+        return run_and_show(request, session, AUTO_TURN.format(flight=chosen.flight_number))
 
     # --- static help pages (the only pages agent replies may link to) ---------------------
 
