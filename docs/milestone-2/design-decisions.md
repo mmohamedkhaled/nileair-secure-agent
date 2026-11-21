@@ -60,6 +60,17 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-44 | The passenger's name is redacted from free text | Proposed, for review (found by T-13) |
 | DD-45 | A token pasted into the chat is stripped on arrival | Proposed, for review (found by C-30 test) |
 | DD-46 | Token isolation gets its own verification file | Proposed, accepted |
+| DD-47 | 3 attempts per code are counted per device (**narrows C-13's wording**) | Khaled |
+| DD-48 | Codes: 6 digits, 10 minutes, single use, stored as an HMAC | Proposed, accepted |
+| DD-49 | Backoff: 2 seconds doubling to 15 minutes, per device and per IP; no lockout | Proposed, accepted |
+| DD-50 | Request limits: 5 code emails per PNR and 20 requests per IP, per hour | Proposed, for review |
+| DD-51 | The same answer for every PNR | Proposed, for review |
+| DD-52 | Device ID in a random HttpOnly cookie | Proposed, accepted |
+| DD-53 | Code delivery behind a `CodeSender` interface; the email has no link | Proposed, accepted |
+| DD-54 | Strict security headers on every page; no script; no API explorer | Proposed, for review |
+| DD-55 | Anti-forgery tokens arrive with the state-changing forms in Task 9 | Proposed, for review |
+| DD-56 | Server-side sessions with random IDs and a 30-minute life | Proposed, accepted |
+| DD-57 | Five web dependencies admitted under C-27 | Proposed, accepted |
 
 ---
 
@@ -367,4 +378,93 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-46 · Token isolation gets its own verification file
 - **Decision:** `tests/verification/test_C30_token_isolation.py` holds the token checks (model input and logs now; rendered pages in Phase 2), separate from the T-13 and T-14 files.
 - **Why:** C-30 can then be pointed to directly in the report and the traceability matrix.
+- **Decided:** Proposed, accepted.
+
+---
+
+## Task 6: web app login, code delivery and login limits (21 Nov 2026)
+
+### DD-47 · 3 attempts per code are counted per device — **narrows C-13's wording**
+- **Decision:** Each device gets 3 attempts at the active code. Wrong guesses from one device don't use up another device's attempts.
+- **Why:** Read literally, "3 attempts per code" (C-13) clashes with T-36's expected result ("the real passenger on another device still logs in"). An attacker could:
+  1. request a code for Layla's PNR, which makes the newest code the only valid one;
+  2. burn its 3 attempts with wrong guesses;
+  3. repeat until the 5-emails-per-hour cap runs out.
+
+  That locks Layla out for an hour. Counting per device keeps Layla's code alive. An attacker rotating devices still gets only 3 guesses per device, against a growing per-IP wait (DD-49) and a million possible codes.
+- **Rejected:** 3 attempts per code in total, which allows exactly the lockout T-36 describes.
+- **To do:** Khaled to confirm with Khalil (Security Architect), since it narrows the wording of an M1 control without weakening it.
+- **Controls:** C-13, C-37, T-1, T-36.
+- **Decided:** Khaled.
+
+### DD-48 · Codes: 6 digits, 10 minutes, single use, stored as an HMAC
+- **Decision:**
+  - Codes are 6 random digits, made with `secrets`.
+  - They are valid for 10 minutes and deleted once used.
+  - Only an HMAC-SHA256 of PNR and code is stored, and comparison uses `hmac.compare_digest` (constant time).
+  - The HMAC key is random per process.
+- **Why:** The brief leaves length and expiry to this slice. With 3 attempts per device and the backoff, 6 digits leave an attacker a negligible chance within 10 minutes. Codes exist only in memory for 10 minutes, so a per-process key needs no configured secret; a restart simply invalidates open codes.
+- **Decided:** Proposed, accepted.
+
+### DD-49 · Backoff: 2 seconds doubling to 15 minutes, per device and per IP; no lockout
+- **Decision:** After each failed attempt, the device and its IP address wait 2, 4, 8 ... seconds, capped at 15 minutes, before the next attempt is even checked. A success resets the device's wait, but not the IP's. A PNR is never locked.
+- **Why:** C-37 asks for backoff per device or IP instead of locking the PNR, so an attacker can slow only themselves.
+- **Residual risk:** A passenger sharing an IP address with an attacker (the same Wi-Fi) is slowed too, but never locked out, and the staff route stays open.
+- **Decided:** Proposed, accepted.
+
+### DD-50 · Request limits: 5 code emails per PNR and 20 requests per IP, per hour
+- **Decision:**
+  - At most 5 code emails per PNR in any rolling hour (C-37, as in M1).
+  - At most 20 code requests per IP address per hour, counting requests for unknown PNRs too.
+- **Why:** The per-PNR cap stops code flooding (T-36). The per-IP cap is C-13's "rate limit per IP", and stops one client scanning many PNRs.
+- **Decided:** Proposed, for Khaled's review (the per-IP number).
+
+### DD-51 · The same answer for every PNR
+- **Decision:** Requesting a code always shows "If that booking reference exists, we've sent a login code ...", whether the PNR exists, a limit was reached, or delivery failed.
+- **Why:** The login form can't be used to find out which PNRs exist.
+- **Residual risk:** Response timing may differ slightly when an email is actually sent.
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-52 · Device ID in a random HttpOnly cookie
+- **Decision:** Each browser gets a random 256-bit device ID in an HttpOnly, SameSite=Strict, Secure cookie, used to count attempts and backoff.
+- **Why:** C-37 counts per device. Clearing the cookie gives a new device, but the per-IP backoff still applies.
+- **Decided:** Proposed, accepted.
+
+### DD-53 · Code delivery behind a `CodeSender` interface; the email has no link
+- **Decision:** `webapp/code_sender.py` defines `CodeSender`, with a fake for tests and an SMTP sender to Mailpit (K8 `MAILPIT_SMTP_HOST` and `MAILPIT_SMTP_PORT`). The email holds the code and no link.
+- **Why:** K3's notifier is case-scoped, and a passenger logging in has no case yet. A link-free email can't be copied as a phishing template.
+- **Open:** Mansour to confirm who sends login codes.
+- **Decided:** Proposed, accepted.
+
+### DD-54 · Strict security headers on every page; no script; no API explorer
+- **Decision:** Every response carries:
+  - `Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
+  - `X-Frame-Options: DENY`
+  - `X-Content-Type-Options: nosniff`
+  - `Referrer-Policy: no-referrer`
+  - `Cache-Control: no-store`
+
+  The app runs no JavaScript at all. FastAPI's `/docs`, `/redoc` and `/openapi.json` are switched off.
+- **Why:** The brief's general rules and C-32 (no framing). With no script allowed, injected markup can't run even if escaping were ever bypassed.
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-55 · Anti-forgery tokens arrive with the state-changing forms in Task 9
+- **Decision:** For now, the login forms rely on the SameSite=Strict cookies. Synchronizer anti-forgery tokens (C-32) are added to every form in Task 9, together with rebook confirmation.
+- **Why:** Login changes no booking state. C-32's endpoints are built in Task 9, and the anti-forgery mechanism belongs with them.
+- **Decided:** Proposed, for Khaled's review.
+
+### DD-56 · Server-side sessions with random IDs and a 30-minute life
+- **Decision:** The browser holds only a random session ID, in an HttpOnly, SameSite=Strict, Secure cookie. The session record on the server holds the PNR now, and the mode and K1 token from Task 7. It expires after 30 minutes, like the token.
+- **Decided:** Proposed, accepted.
+
+### DD-57 · Five web dependencies admitted under C-27
+- **Decision:** `fastapi>=0.115,<1`, `jinja2>=3.1,<4`, `uvicorn>=0.30,<1`, `python-multipart>=0.0.18,<0.1`, and `httpx>=0.27,<1` (tests only).
+- **Evidence (PyPI, 21 Nov 2026):** all five are the intended, long-running projects, with their known maintainers and repositories:
+  - FastAPI: Sebastián Ramírez, 371 releases since 2018.
+  - Jinja2: Pallets, since 2008.
+  - Uvicorn: Tom Christie / Encode, since 2017.
+  - python-multipart: Kludex, since 2013. The minimum is 0.0.18 because that release fixed a security advisory.
+  - httpx: Encode, since 2019.
+
+  Rinal adds them to the lock file.
 - **Decided:** Proposed, accepted.
