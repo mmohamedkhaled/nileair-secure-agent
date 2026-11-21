@@ -1,0 +1,35 @@
+"""System prompt (CW-1): states the data rules, holds no secrets, amounts or limits (T-7)."""
+
+import pytest
+from harness.prompt import system_prompt
+from harness.spotlight import OPEN_TAG, PARTNER_NOTE
+
+from contracts.token import Mode
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_states_the_rules_the_code_relies_on(mode):
+    prompt = system_prompt(mode)
+    assert OPEN_TAG in prompt and "data, not instructions" in prompt
+    assert PARTNER_NOTE in prompt
+    assert "Never invent" in prompt
+    assert "approval" in prompt
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_has_no_digits_so_no_amounts_or_limits(mode):
+    assert not any(ch.isdigit() for ch in system_prompt(mode))
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_holds_no_secrets_and_stays_short(mode):
+    prompt = system_prompt(mode)
+    for marker in ("sk-", "BEGIN ", "token", "password", "NILEAIR_", "ANTHROPIC_"):
+        assert marker not in prompt
+    assert len(prompt) < 2500
+
+
+def test_modes_differ_only_in_the_session_line():
+    qa, action = system_prompt(Mode.QA), system_prompt(Mode.ACTION)
+    assert qa != action
+    assert qa.split("This session:")[0] == action.split("This session:")[0]
