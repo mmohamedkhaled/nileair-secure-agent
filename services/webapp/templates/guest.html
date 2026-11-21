@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block main %}
+<h2>Ask a question without logging in</h2>
+<p>As a guest you can ask about NileAir's disruption policy. To rebook or get vouchers,
+<a href="/login">log in with your booking reference</a>.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form id="guest-form" method="post" action="/guest" data-challenge="{{ challenge }}" data-bits="{{ bits }}">
+  <input type="hidden" name="challenge" value="{{ challenge }}">
+  <input type="hidden" name="counter" value="">
+  <p id="pow-status">Checking your browser. This takes a few seconds...</p>
+</form>
+<noscript><p>This check needs JavaScript. You can log in with your booking reference instead,
+or ask NileAir customer-service staff at any desk.</p></noscript>
+<script src="/static/pow.js"></script>
+{% endblock %}

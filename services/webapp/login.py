@@ -21,13 +21,13 @@ import logging
 import re
 import secrets
 import time
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from webapp.bookings import BookingDirectory
 from webapp.code_sender import CodeSender
+from webapp.ratelimit import HOUR, RollingLimit
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,6 @@ CODE_EMAILS_PER_PNR_PER_HOUR = 5
 CODE_REQUESTS_PER_IP_PER_HOUR = 20
 BACKOFF_FIRST_SECONDS = 2
 BACKOFF_MAX_SECONDS = 15 * 60
-HOUR = 60 * 60
 
 _PNR = re.compile(r"^[A-Z0-9]{6}$")
 _CODE = re.compile(rf"^\d{{{CODE_DIGITS}}}$")
@@ -96,23 +95,6 @@ class Backoff:
         self._until.pop(key, None)
 
 
-class HourlyLimit:
-    """At most ``limit`` events per key in any rolling hour."""
-
-    def __init__(self, limit: int) -> None:
-        self.limit = limit
-        self._events: dict[str, deque[float]] = {}
-
-    def allow(self, key: str, now: float) -> bool:
-        events = self._events.setdefault(key, deque())
-        while events and events[0] <= now - HOUR:
-            events.popleft()
-        if len(events) >= self.limit:
-            return False
-        events.append(now)
-        return True
-
-
 class LoginService:
     def __init__(
         self,
@@ -128,8 +110,8 @@ class LoginService:
         self._key = secrets.token_bytes(32)
         self._codes: dict[str, _ActiveCode] = {}
         self._backoff = Backoff()
-        self._emails_per_pnr = HourlyLimit(CODE_EMAILS_PER_PNR_PER_HOUR)
-        self._requests_per_ip = HourlyLimit(CODE_REQUESTS_PER_IP_PER_HOUR)
+        self._emails_per_pnr = RollingLimit(CODE_EMAILS_PER_PNR_PER_HOUR, HOUR)
+        self._requests_per_ip = RollingLimit(CODE_REQUESTS_PER_IP_PER_HOUR, HOUR)
 
     def request_code(self, pnr_typed: str, ip: str) -> RequestOutcome:
         """Send a new code to the booking's email. The caller shows the same answer always."""
@@ -137,12 +119,12 @@ class LoginService:
         pnr = normalise_pnr(pnr_typed)
         if not self._requests_per_ip.allow(ip, now) or pnr is None:
             return RequestOutcome.NOT_SENT
-        email = self.bookings.email_for(pnr)
-        if email is None or not self._emails_per_pnr.allow(pnr, now):
+        contact = self.bookings.lookup(pnr)
+        if contact is None or not self._emails_per_pnr.allow(pnr, now):
             return RequestOutcome.NOT_SENT
         code = f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}d}"
         try:
-            self.sender.send_code(email, code)
+            self.sender.send_code(contact.email, code)
         except Exception:  # Mailpit down: keep the old code, tell nobody which PNR failed
             logger.warning("login code delivery failed")
             return RequestOutcome.NOT_SENT

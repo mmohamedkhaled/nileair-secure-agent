@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block main %}
 <h2>Log in with your booking reference</h2>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <form method="post" action="/login/code">
   <label for="pnr">Booking reference (6 characters)</label>
   <input id="pnr" name="pnr" maxlength="6" autocomplete="off" required>
   <button type="submit">Email me a login code</button>
 </form>
+<p>No booking reference? <a href="/guest">Ask a policy question as a guest</a>.</p>
 {% endblock %}

@@ -1,28 +1,36 @@
-"""Where the web app looks up a booking's email for login. Owner: Khaled.
+"""Where the web app looks up a booking's email and passenger name. Owner: Khaled.
 
-A local adapter: the login flow needs only "the email for this PNR", so it depends on this
-one-method interface. ``CoreServicesBookings`` adapts K3 (Mansour) once a real or fake
-CoreServices exists; ``InMemoryBookings`` is the test fake. The email is used only to send
-the code; it is never shown on a page or sent to the model.
+A local adapter: the login flow needs only the email and the passenger's name for a PNR,
+so it depends on this one-method interface. ``CoreServicesBookings`` adapts K3 (Mansour)
+once a real or fake CoreServices exists; ``InMemoryBookings`` is the test fake. The email
+is used only to send the code; it is never shown on a page or sent to the model. The name
+is used only to redact it from chat text before the model sees it (DD-44).
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from contracts.core_services import CoreServices
 
 
+@dataclass(frozen=True)
+class BookingContact:
+    email: str
+    passenger_name: str
+
+
 class BookingDirectory(Protocol):
-    def email_for(self, pnr: str) -> str | None: ...
+    def lookup(self, pnr: str) -> BookingContact | None: ...
 
 
 class InMemoryBookings:
-    def __init__(self, emails: dict[str, str]) -> None:
-        self._emails = dict(emails)
+    def __init__(self, contacts: dict[str, BookingContact]) -> None:
+        self._contacts = dict(contacts)
 
-    def email_for(self, pnr: str) -> str | None:
-        return self._emails.get(pnr)
+    def lookup(self, pnr: str) -> BookingContact | None:
+        return self._contacts.get(pnr)
 
 
 class CoreServicesBookings:
@@ -31,8 +39,9 @@ class CoreServicesBookings:
     def __init__(self, core: CoreServices) -> None:
         self.core = core
 
-    def email_for(self, pnr: str) -> str | None:
+    def lookup(self, pnr: str) -> BookingContact | None:
         try:
-            return self.core.get_booking(pnr).email
+            booking = self.core.get_booking(pnr)
         except LookupError:
             return None
+        return BookingContact(email=booking.email, passenger_name=booking.passenger_name)

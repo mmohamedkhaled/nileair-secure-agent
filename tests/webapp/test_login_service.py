@@ -1,19 +1,20 @@
 """C-13 and C-37 login rules, without HTTP. All data synthetic."""
 
 import pytest
-from webapp.bookings import InMemoryBookings
+
+from webapp.bookings import BookingContact, InMemoryBookings
 from webapp.code_sender import FakeCodeSender
 from webapp.login import (
     BACKOFF_MAX_SECONDS,
     CODE_EMAILS_PER_PNR_PER_HOUR,
     CODE_REQUESTS_PER_IP_PER_HOUR,
     CODE_TTL_SECONDS,
-    HOUR,
     LoginService,
     RequestOutcome,
     VerifyOutcome,
     normalise_pnr,
 )
+from webapp.ratelimit import HOUR
 
 EMAIL = "layla.haddad@example.invalid"
 
@@ -32,7 +33,9 @@ class Clock:
 @pytest.fixture
 def setup():
     clock, sender = Clock(), FakeCodeSender()
-    service = LoginService(InMemoryBookings({"LAY417": EMAIL}), sender, clock)
+    service = LoginService(
+        InMemoryBookings({"LAY417": BookingContact(EMAIL, "Layla Haddad")}), sender, clock
+    )
     return service, sender, clock
 
 

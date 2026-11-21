@@ -1,8 +1,9 @@
 """Server-side sessions and device IDs. Owner: Khaled.
 
 The browser holds only random IDs, in HttpOnly, SameSite=Strict cookies. Everything else
-(the PNR now; the mode and the K1 token from Task 7) stays on the server in the session
-record. Task 7 adds modes, eligibility and token minting.
+stays on the server in the session record: the mode, the case, and the K1 token, which is
+never sent to the browser, never logged (it is left out of the record's repr) and never
+placed in the model's context (C-30).
 """
 
 from __future__ import annotations
@@ -10,7 +11,12 @@ from __future__ import annotations
 import secrets
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from harness.loop import CaseSession
+
+from contracts.token import Mode
+from webapp.tokens import tools_for
 
 SESSION_COOKIE = "nileair_session"
 DEVICE_COOKIE = "nileair_device"
@@ -25,8 +31,24 @@ def new_id() -> str:
 @dataclass
 class Session:
     session_id: str
-    pnr: str | None
+    mode: Mode
     expires_at: float
+    guest: bool  # True for a guest (no login); False for a logged-in passenger
+    token: str = field(default="", repr=False)  # never printed or logged
+    pnr: str | None = None
+    case_id: str | None = None
+    passenger_name: str | None = field(default=None, repr=False)
+
+    def for_harness(self) -> CaseSession:
+        """What the harness needs: the mode and case, plus values it must redact."""
+        return CaseSession(
+            session_id=self.session_id,
+            mode=self.mode,
+            allowed_tools=tools_for(self.mode),
+            case_id=self.case_id,
+            pnr=self.pnr,
+            passenger_name=self.passenger_name,
+        )
 
 
 class SessionStore:
@@ -34,9 +56,29 @@ class SessionStore:
         self.clock = clock
         self._sessions: dict[str, Session] = {}
 
-    def create(self, pnr: str | None) -> Session:
-        session = Session(new_id(), pnr, self.clock() + SESSION_TTL_SECONDS)
-        self._sessions[session.session_id] = session
+    def create(
+        self,
+        *,
+        mode: Mode,
+        guest: bool,
+        mint: Callable[[str], str],
+        pnr: str | None = None,
+        case_id: str | None = None,
+        passenger_name: str | None = None,
+    ) -> Session:
+        """Create a session; ``mint(session_id)`` returns its K1 token."""
+        session_id = new_id()
+        session = Session(
+            session_id=session_id,
+            mode=mode,
+            expires_at=self.clock() + SESSION_TTL_SECONDS,
+            guest=guest,
+            token=mint(session_id),
+            pnr=pnr,
+            case_id=case_id,
+            passenger_name=passenger_name,
+        )
+        self._sessions[session_id] = session
         return session
 
     def get(self, session_id: str | None) -> Session | None:

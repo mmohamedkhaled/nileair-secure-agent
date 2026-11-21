@@ -5,7 +5,11 @@ Modules so far:
 - ``login``: PNR plus one-time code login (C-13) and its abuse limits (C-37).
 - ``code_sender``: login-code delivery (fake for tests, SMTP to Mailpit).
 - ``bookings``: the booking-email lookup, adapting K3.
-- ``sessions``: server-side sessions and device IDs.
+- ``sessions``: server-side sessions (mode, case, token) and device IDs.
+- ``eligibility``: which mode a logged-in passenger gets, from K3 (fails closed).
+- ``tokens``: minting the K1 capability token.
+- ``guest``: the guest proof-of-work challenge and per-IP limits.
+- ``ratelimit``: rolling limits and the per-turn chat limit.
 
 The decisions behind each module are in docs/milestone-2/design-decisions.md.
 """

@@ -1,4 +1,9 @@
 {% extends "base.html" %}
 {% block main %}
-<p>You're logged in. The chat arrives in the next step.</p>
+{% if action_mode %}
+<p>You're logged in, and your booking is eligible for disruption help.</p>
+{% else %}
+<p>You can ask questions about NileAir's disruption policy here.</p>
+{% endif %}
+<p>The chat arrives in the next step.</p>
 {% endblock %}
