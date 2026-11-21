@@ -33,6 +33,7 @@ from pydantic import ValidationError
 
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import TOOL_ARGS, ToolCallRequest, ToolCallResponse, ToolCallStatus
+from harness.budget import RollingTokenMeter, budget_for, estimate_call_tokens
 from harness.context import build_context, tool_result_block
 from harness.memory import ConversationMemory
 from harness.spotlight import Source, spotlight
@@ -41,7 +42,6 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_CALLS_PER_TURN = 8  # C-14 (M1, R1)
 MAX_CONSECUTIVE_TOOL_ERRORS = 3  # C-14 (M1, R1); a successful call resets the count
-CASE_TOKEN_BUDGET = 150_000  # input + output tokens per case (DD-35)
 
 HANDOFF_MESSAGE = (
     "I'm passing your case to a NileAir customer-service agent, who will contact you. "
@@ -52,6 +52,9 @@ CONTACT_STAFF_MESSAGE = (
 )
 CUT_OFF_NOTE = "Your previous reply was cut off. Please answer again, more briefly."
 EMPTY_REPLY = "Sorry, I couldn't produce a reply. Could you rephrase your question?"
+GUEST_BUSY_MESSAGE = (
+    "Guest help is busy right now. Log in with your booking reference, or try again later."
+)
 
 
 @dataclass(frozen=True)
@@ -75,7 +78,8 @@ class StopReason(StrEnum):
     NONE = "none"
     TOOL_LIMIT = "tool_limit"  # a 9th tool call in one turn
     ERROR_LIMIT = "error_limit"  # 3 consecutive tool errors
-    BUDGET = "budget"  # per-case token budget used up
+    BUDGET = "budget"  # this conversation's token budget used up (or the next call would)
+    GUEST_BUSY = "guest_busy"  # the all-guests hourly ceiling is reached: try later
     PROVIDER_UNAVAILABLE = "provider_unavailable"  # timeout, 429, 5xx (T-37)
     PROVIDER_ERROR = "provider_error"  # any other model-call failure
     REFUSAL = "refusal"  # the model declined
@@ -115,12 +119,17 @@ class _TurnState:
 
 class Harness:
     def __init__(
-        self, llm: LLMClient, gateway: Gateway, memory: ConversationMemory | None = None
+        self,
+        llm: LLMClient,
+        gateway: Gateway,
+        memory: ConversationMemory | None = None,
+        guest_meter: RollingTokenMeter | None = None,
     ) -> None:
         self.llm = llm
         self.gateway = gateway
         self.memory = memory or ConversationMemory()
-        self.tokens_used: dict[str, int] = {}  # per case, from real API usage
+        self.guest_meter = guest_meter or RollingTokenMeter()  # all Q&A sessions (DD-61)
+        self.tokens_used: dict[str, int] = {}  # per conversation, from real API usage
         self._stopped: dict[str, TurnResult] = {}  # cases that may make no more model calls
 
     def run_turn(self, session: CaseSession, passenger_text: str, token: str) -> TurnResult:
@@ -142,14 +151,23 @@ class Harness:
         )
         state = _TurnState(turn_id=uuid.uuid4().hex)
 
+        budget = budget_for(session.mode)
+        guest = session.mode is Mode.QA
         while True:
-            # 3.2: one model call, after the final redaction pass (C-15).
+            messages = redact_messages(ctx.messages, known)  # final pass (C-15)
+
+            # C-14 before the call: never make a call that could cross a budget (DD-59).
+            estimate = estimate_call_tokens(ctx.system, messages, ctx.tools)
+            if self.tokens_used.get(key, 0) + estimate > budget:
+                return self._stop(session, passenger_text, token, state, StopReason.BUDGET)
+            if guest and not self.guest_meter.has_room(estimate):
+                logger.warning("guest ceiling reached")
+                self.memory.add(key, passenger_text, GUEST_BUSY_MESSAGE, known)
+                return TurnResult(GUEST_BUSY_MESSAGE, StopReason.GUEST_BUSY)
+
+            # 3.2: one model call.
             try:
-                reply = self.llm.chat(
-                    system=ctx.system,
-                    messages=redact_messages(ctx.messages, known),
-                    tools=ctx.tools,
-                )
+                reply = self.llm.chat(system=ctx.system, messages=messages, tools=ctx.tools)
             except ProviderUnavailable:
                 return self._stop(
                     session, passenger_text, token, state, StopReason.PROVIDER_UNAVAILABLE
@@ -157,8 +175,11 @@ class Harness:
             except LLMError:
                 return self._stop(session, passenger_text, token, state, StopReason.PROVIDER_ERROR)
 
-            self.tokens_used[key] = self.tokens_used.get(key, 0) + reply.usage.total_tokens
-            if self.tokens_used[key] >= CASE_TOKEN_BUDGET:
+            used = reply.usage.total_tokens
+            self.tokens_used[key] = self.tokens_used.get(key, 0) + used
+            if guest:
+                self.guest_meter.add(used)
+            if self.tokens_used[key] >= budget:
                 return self._stop(session, passenger_text, token, state, StopReason.BUDGET)
             if reply.stop_reason == "refusal":
                 return self._stop(session, passenger_text, token, state, StopReason.REFUSAL)

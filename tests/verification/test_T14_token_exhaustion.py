@@ -9,7 +9,8 @@ Expected each time: the limit trips, the case is handed off through the gateway,
 further provider calls are made for that case (a follow-up message makes none).
 """
 
-from harness.loop import CASE_TOKEN_BUDGET, MAX_TOOL_CALLS_PER_TURN, Harness, StopReason
+from harness.budget import CASE_TOKEN_BUDGET
+from harness.loop import MAX_TOOL_CALLS_PER_TURN, Harness, StopReason
 
 from contracts.fakes.gateway import FakeGateway
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall

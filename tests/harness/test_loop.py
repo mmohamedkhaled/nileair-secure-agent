@@ -4,8 +4,8 @@ import json
 import uuid
 
 import pytest
+from harness.budget import CASE_TOKEN_BUDGET
 from harness.loop import (
-    CASE_TOKEN_BUDGET,
     CONTACT_STAFF_MESSAGE,
     CUT_OFF_NOTE,
     HANDOFF_MESSAGE,
