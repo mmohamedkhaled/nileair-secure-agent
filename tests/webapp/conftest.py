@@ -46,6 +46,7 @@ class Web:
     clock: Clock
     confirmations: FakeConfirmations
     ledger: FakeLedger
+    login_service: LoginService | None = None
 
     def csrf_token(self) -> str:
         """Read the token from a form, as a browser would (this also sets the device cookie)."""
@@ -74,8 +75,9 @@ def web():
     sender, sessions, gate, clock = FakeCodeSender(), SessionStore(), GuestGate(bits=8), Clock()
     llm, gateway = FakeLLM(script=[]), FakeGateway(pub)
     confirmations, ledger = FakeConfirmations(), FakeLedger()
+    login_service = LoginService(bookings, sender)
     app = create_app(
-        login=LoginService(bookings, sender),
+        login=login_service,
         sessions=sessions,
         bookings=bookings,
         eligibility=FakeEligibility({"LAY417": "CASE-NA417-01"}),
@@ -87,4 +89,16 @@ def web():
         turns=TurnLimiter(clock),
     )
     client = TestClient(app, base_url="https://testserver", follow_redirects=False)
-    return Web(client, sender, sessions, gate, pub, llm, gateway, clock, confirmations, ledger)
+    return Web(
+        client,
+        sender,
+        sessions,
+        gate,
+        pub,
+        llm,
+        gateway,
+        clock,
+        confirmations,
+        ledger,
+        login_service,
+    )

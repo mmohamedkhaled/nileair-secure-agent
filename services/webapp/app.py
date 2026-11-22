@@ -13,6 +13,8 @@ anti-forgery token (C-32, DD-73).
 
 from __future__ import annotations
 
+import logging
+import re
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -55,6 +57,15 @@ SECURITY_HEADERS = {
 }
 GUEST_PAGE_CSP = _BASE_CSP + "; script-src 'self'"  # our own pow.js only, no inline script
 
+# Request size (DD-99). The largest form is the chat message (4,000 characters at most,
+# about 12 KB once URL-encoded), so 16 KB is ample. Larger bodies are refused unread.
+MAX_BODY_BYTES = 16 * 1024
+MAX_FORM_FIELDS = 20
+# Device IDs look exactly like the ones new_id() makes (DD-102); anything else is replaced.
+_DEVICE_ID = re.compile(r"^[A-Za-z0-9_-]{43}$")
+
+logger = logging.getLogger(__name__)
+
 CODE_SENT = (
     "If that booking reference exists, we've sent a login code to the email on the booking. "
     "It expires in 10 minutes."
@@ -73,6 +84,8 @@ GUEST_LIMIT = (
     "again later."
 )
 FORBIDDEN = "This form has expired. Please go back, reload the page and try again."
+TOO_LARGE = "That request was too large."
+SERVER_ERROR = "Something went wrong on our side. Please try again, or ask NileAir staff."
 LOGIN_NEEDED = "Please log in with your booking reference to confirm a rebooking."
 NOT_AN_OPTION = (
     "That flight isn't one of the options found for you. Please choose from the list in the chat."
@@ -126,28 +139,57 @@ def create_app(
             name, value, max_age=max_age, httponly=True, samesite="strict", secure=secure_cookies
         )
 
-    @app.middleware("http")
-    async def headers_device_and_csrf(request: Request, call_next):
-        device = request.cookies.get(DEVICE_COOKIE)
-        request.state.device = device or new_id()
-        if request.method == "POST":
-            # Read the raw body (Starlette replays it to the route) and pick out the token.
-            fields = parse_qs((await request.body()).decode("utf-8", "replace"))
-            token = (fields.get(CSRF_FIELD) or [None])[0]
-            # Only a real device cookie counts: a cross-site POST arrives without one.
-            if not csrf.valid(device, token):
-                response: Response = render("error.html", 403, message=FORBIDDEN)
-            else:
-                response = await call_next(request)
-        else:
-            response = await call_next(request)
+    def secure(request: Request, response: Response) -> Response:
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
         if request.method == "GET" and request.url.path == "/guest":
             response.headers["Content-Security-Policy"] = GUEST_PAGE_CSP
+        return response
+
+    @app.middleware("http")
+    async def headers_device_and_csrf(request: Request, call_next):
+        device = request.cookies.get(DEVICE_COOKIE)
+        if device is not None and not _DEVICE_ID.fullmatch(device):
+            device = None  # not one of ours: treated as a new browser
+        request.state.device = device or new_id()
+        if request.method == "POST":
+            response: Response = await check_post(request, device) or await call_next(request)
+        else:
+            response = await call_next(request)
+        secure(request, response)
         if device is None:  # every browser gets a random device ID (C-37, C-32)
             set_cookie(response, DEVICE_COOKIE, request.state.device, 365 * 24 * 60 * 60)
         return response
+
+    async def check_post(request: Request, device: str | None) -> Response | None:
+        """The refusal for a POST, or None if it may reach its route (C-32, DD-99).
+
+        The cheap checks come first, so a refused request is never read into memory.
+        """
+        if device is None:  # a cross-site POST arrives without the SameSite=Strict cookie
+            return render("error.html", 403, message=FORBIDDEN)
+        length = request.headers.get("content-length", "")
+        if not length.isdigit():  # browsers always send it for forms; chunked is refused
+            return render("error.html", 411, message=TOO_LARGE)
+        if int(length) > MAX_BODY_BYTES:
+            return render("error.html", 413, message=TOO_LARGE)
+        body = await request.body()  # Starlette replays it to the route
+        if len(body) > MAX_BODY_BYTES:
+            return render("error.html", 413, message=TOO_LARGE)
+        try:
+            fields = parse_qs(body.decode("utf-8", "replace"), max_num_fields=MAX_FORM_FIELDS)
+        except ValueError:  # more fields than any of our forms has
+            return render("error.html", 403, message=FORBIDDEN)
+        token = (fields.get(CSRF_FIELD) or [None])[0]
+        if not csrf.valid(device, token):
+            return render("error.html", 403, message=FORBIDDEN)
+        return None
+
+    @app.exception_handler(Exception)
+    async def server_error(request: Request, exc: Exception) -> Response:
+        """An unexpected error: a plain page with the same headers as every other (DD-104)."""
+        logger.error("unhandled error: %s", type(exc).__name__)  # no message: it may hold data
+        return secure(request, render("error.html", 500, message=SERVER_ERROR))
 
     def page(request: Request, name: str, status_code: int = 200, **context: object) -> Response:
         """Render a template with this device's anti-forgery token for its forms."""
@@ -317,7 +359,7 @@ def create_app(
         options = options_from(result.tool_outcomes)
         if options is not None:  # a new search replaces the previous options
             session.flight_options = options
-        if result.stop_reason is StopReason.ALREADY_STOPPED:
+        if result.stop_reason in (StopReason.ALREADY_STOPPED, StopReason.STILL_ANSWERING):
             return chat_page(request, session, notice=result.text)
         return RedirectResponse("/chat", status_code=303)  # post/redirect/get
 

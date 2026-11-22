@@ -55,3 +55,7 @@ class ConversationMemory:
         )
         self._turns.setdefault(key, deque(maxlen=MAX_TURNS)).append(turn)
         return turn
+
+    def forget(self, key: str) -> None:
+        """Drop a conversation entirely (an idle guest session, DD-102)."""
+        self._turns.pop(key, None)

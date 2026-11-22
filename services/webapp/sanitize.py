@@ -14,7 +14,8 @@ What a reply can contain after sanitizing:
   values are redacted from replies too, so injected "email your card to ..." or
   "call +20 ..." text can't be passed on to the passenger.
 - No invisible characters: bidirectional overrides and zero-width characters, which can
-  disguise text or links, are removed, as are control characters.
+  disguise text or links, are removed, as are control characters. Look-alike characters
+  (a full-width dot or bracket) are NFKC-normalised to their plain forms first (DD-101).
 - At most 2,000 characters.
 
 The result is structured (lines of text and link segments), so templates never need to
@@ -24,6 +25,7 @@ mark anything as safe HTML: Jinja's autoescape stays in force for every characte
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from llm_client.redaction import Redacted, redact_text
@@ -49,8 +51,10 @@ _HTML_IMG = re.compile(r"<\s*img\b[^>\n]{0,2000}>", re.IGNORECASE)
 _HTML_TAG = re.compile(r"</?\s*[A-Za-z!][^>\n]{0,2000}>")
 # One pass finds Markdown links [label](target), URLs with a scheme or "www.", and bare
 # domains or IPv4 addresses with no scheme at all ("evil.example/x", "192.0.2.7/x"), DD-82.
+# The link's target and optional title are possessive ("++"): they never give characters
+# back, so a long run of "[a](" can't make the matcher retry every split (DD-101).
 _LINKISH = re.compile(
-    r"\[(?P<label>[^\]\n]{1,200})\]\((?P<target>[^)\s]{1,2000})[^)\n]{0,200}\)"
+    r"\[(?P<label>[^\]\n]{1,200})\]\((?P<target>[^)\s]{1,2000}+)[^)\n]{0,200}+\)"
     r"|(?P<url>(?:[A-Za-z][A-Za-z0-9+.-]{1,20}:(?://)?|www\.)[^\s<>\"'()\[\]]{1,2000})"
     r"|(?P<domain>(?<![\w@.-])"
     r"(?:(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.){1,10}[A-Za-z]{2,24}"
@@ -79,7 +83,7 @@ def allowed_href(target: str) -> str | None:
 
 def sanitize_reply(text: str, known: dict[str, Redacted] | None = None) -> list[list[Segment]]:
     """Untrusted model text -> lines of plain-text and allow-listed link segments."""
-    text = _INVISIBLE.sub("", text)
+    text = unicodedata.normalize("NFKC", _INVISIBLE.sub("", text))
     text = _CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
     text = _MD_IMAGE.sub(IMAGE_REMOVED, text)
     text = _HTML_IMG.sub(IMAGE_REMOVED, text)
@@ -93,20 +97,30 @@ def sanitize_reply(text: str, known: dict[str, Redacted] | None = None) -> list[
 
 def _segments(line: str) -> list[Segment]:
     out: list[Segment] = []
-    position = 0
-    for match in _LINKISH.finditer(line):
-        if match.group("url") and not _looks_like_url(match.group("url")):
-            continue  # e.g. "Note: ..." is a word and a colon, not a URL
+    position = search_from = 0
+    while (match := _LINKISH.search(line, search_from)) is not None:
+        url = match.group("url")
+        if url and not _looks_like_url(url):
+            # e.g. "Note: ..." is a word and a colon, not a URL. Search again just after
+            # the colon, so a real URL or domain inside the rest is still found (DD-101).
+            search_from = match.start() + url.index(":") + 1
+            continue
         out.append(Segment(line[position : match.start()]))
         if match.group("label") is not None:
             href = allowed_href(match.group("target"))
-            out.append(Segment(match.group("label"), href))
+            # The label is shown as text, so it gets the same link removal (DD-101).
+            out.append(Segment(_plain(match.group("label")), href))
         else:
-            href = allowed_href(match.group("url") or match.group("domain"))
+            href = allowed_href(url or match.group("domain"))
             out.append(Segment(HELP_PAGES[href], href) if href else Segment(LINK_REMOVED))
-        position = match.end()
+        position = search_from = match.end()
     out.append(Segment(line[position:]))
     return [s for s in out if s.text]
+
+
+def _plain(text: str) -> str:
+    """Text with every URL and domain inside it removed, as plain text (no links)."""
+    return "".join(segment.text for segment in _segments(text))
 
 
 def _looks_like_url(candidate: str) -> bool:

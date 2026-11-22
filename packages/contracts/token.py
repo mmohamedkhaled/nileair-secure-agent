@@ -73,7 +73,12 @@ def _b64e(raw: bytes) -> str:
 
 
 def _b64d(text: str) -> bytes:
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    """Strict decoding: any character outside the alphabet, or a non-canonical encoding, is
+    an error. One token therefore has exactly one string form (DD-105)."""
+    raw = base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True)
+    if _b64e(raw) != text:
+        raise ValueError("non-canonical base64")
+    return raw
 
 
 def issue(

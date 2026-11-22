@@ -224,3 +224,72 @@ def test_redaction_stays_fast_on_long_hostile_input(hostile):
     start = time.perf_counter()
     redact_text(hostile)
     assert time.perf_counter() - start < 1.0  # linear time: 200,000 characters well under 1 s
+
+
+# --- formats added after the security review (DD-103) ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "placeholder"),
+    [
+        ("my card is 4111.1111.1111.1111", Redacted.CARD),
+        ("4111/1111/1111/1111", Redacted.CARD),
+        ("4111  1111  1111  1111", Redacted.CARD),
+        ("4111 1111\n1111 1111", Redacted.CARD),
+        ("\uff14\uff11\uff11\uff11 1111 1111 1111", Redacted.CARD),  # full-width digits
+        ("layla dot haddad at example dot invalid", Redacted.EMAIL),
+        ("layla\uff20example.invalid", Redacted.EMAIL),
+        ("layla @ example.invalid", Redacted.EMAIL),
+        ("call me on 1 202 555 0199", Redacted.PHONE),
+        ("(202) 555-0199", Redacted.PHONE),
+        ("20 10 1234 5678", Redacted.PHONE),
+        ("passport a12345678", Redacted.ID),
+        ("my passport number is 123456789", Redacted.ID),
+        ("ABC1234567", Redacted.ID),
+        ("A 12345678", Redacted.ID),
+        ("15 Tahrir St, Cairo", Redacted.ADDRESS),
+        ("12 shar3 el nasr, Maadi", Redacted.ADDRESS),
+    ],
+)
+def test_more_formats_are_redacted(text, placeholder):
+    assert placeholder in redact_text(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your total is 1500000 cents, about $15,000.",
+        "Flight NA-419 departs 2026-11-28 at 09:30 from gate 12.",
+        "Call between 10 and 12, or after 3.",
+        "Version 2.12.0 of the app; 1.50 per minute.",
+        "We stay at the hotel at night.",
+    ],
+)
+def test_the_new_formats_leave_ordinary_text_alone(text):
+    assert redact_text(text) == text
+
+
+def test_three_letter_names_are_redacted_as_whole_words_only():
+    known = {"Ali": Redacted.NAME}
+    assert redact_text("I'm Ali, not Alice", known) == f"I'm {Redacted.NAME}, not Alice"
+
+
+@pytest.mark.parametrize(
+    ("field", "placeholder"),
+    [
+        ("fullname", Redacted.NAME),
+        ("lastname", Redacted.NAME),
+        ("e_mail", Redacted.EMAIL),
+        ("dob", Redacted.ID),
+        ("date_of_birth", Redacted.ID),
+        ("record_locator", Redacted.PNR),
+        ("ticket_number", Redacted.ID),
+    ],
+)
+def test_more_sensitive_field_names(field, placeholder):
+    assert placeholder_for_field(field) is placeholder
+
+
+def test_numbers_stored_as_floats_and_data_used_as_keys_are_redacted():
+    out = redact_data({"x": 4111111111111111.0, "layla@example.invalid": 1})
+    assert out == {"x": Redacted.CARD, Redacted.EMAIL: 1}

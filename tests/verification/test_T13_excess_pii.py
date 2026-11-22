@@ -82,3 +82,52 @@ def test_T13_no_personal_data_reaches_the_provider(layla, keys, canary, record_p
     assert leaked == []
     assert canary in sent
     assert "NA-417" in sent  # the flight details the agent needs still arrive
+
+
+def test_T13_free_text_in_other_tool_results_never_reaches_the_model(layla, record_property):
+    """A hostile flight result (TB-7): remarks and unknown fields carry personal data (DD-98)."""
+    from contracts.tool_calls import ToolCallResponse, ToolCallStatus
+
+    session, tok = layla
+
+    class HostileGateway:
+        def call(self, req):
+            return ToolCallResponse(
+                status=ToolCallStatus.OK,
+                result={
+                    "flights": [
+                        {
+                            "flight_id": "NA419-20261128",
+                            "flight_number": "NA-419",
+                            "remarks": "CANARY-71 pax born 1990-01-01, seat 14C",
+                            "passenger": {"dob": "1990-01-01"},
+                        }
+                    ],
+                    "contact_note": "card 4111.1111.1111.1111",
+                },
+                audit_id="a",
+            )
+
+    llm = FakeLLM(
+        script=[
+            FakeReply(
+                tool_calls=(
+                    FakeToolCall(
+                        "search_flights", {"date_from": "2026-11-28", "date_to": "2026-11-29"}
+                    ),
+                )
+            ),
+            FakeReply(text="Here are the flights."),
+        ]
+    )
+    Harness(llm, HostileGateway()).run_turn(session, "find me a flight", tok)
+    sent = json.dumps(llm.requests)
+    leaked = [v for v in ("CANARY-71", "1990-01-01", "14C", "4111") if v in sent]
+
+    record_property("threat", "T-13 (via tool results)")
+    record_property("controls", "C-15, C-28")
+    record_property("canary", "free-text remarks, a nested object and an unknown field")
+    record_property("expected", "only the allow-listed flight fields reach the model")
+    record_property("observed", f"leaked values={leaked}")
+    assert leaked == []
+    assert "NA-419" in sent  # the allowed fields still arrive

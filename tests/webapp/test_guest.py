@@ -129,3 +129,27 @@ def test_the_script_is_served_as_javascript(web):
 @pytest.mark.parametrize(("digest", "bits"), [(b"\x00\x00\xff", 16), (b"\x0f", 4), (b"\x80", 0)])
 def test_leading_zero_bits(digest, bits):
     assert leading_zero_bits(digest) == bits
+
+
+def test_used_challenges_are_pruned_in_expiry_order():
+    """DD-102: the used-nonce set only ever holds challenges that are still alive."""
+    clock = Clock()
+    gate = GuestGate(clock=clock, bits=1)
+    for _ in range(50):
+        challenge = gate.new_challenge()
+        assert gate.check_solution(challenge, solve(challenge))
+    assert len(gate._used) == 50
+    clock.now += 5 * 60 + 1
+    challenge = gate.new_challenge()
+    assert gate.check_solution(challenge, solve(challenge))
+    assert len(gate._used) == 1
+
+
+def test_a_solution_still_works_only_once_after_pruning():
+    clock = Clock()
+    gate = GuestGate(clock=clock, bits=1)
+    challenge = gate.new_challenge()
+    counter = solve(challenge)
+    assert gate.check_solution(challenge, counter)
+    clock.now += 60
+    assert not gate.check_solution(challenge, counter)

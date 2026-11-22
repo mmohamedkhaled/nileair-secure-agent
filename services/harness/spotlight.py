@@ -10,6 +10,8 @@ Why the blocks can't be forged:
   its own block early.
 - Inside content, every run of three or more "<" or ">" is broken up, and any copy of the
   boundary is removed, so text that merely looks like a tag can't pass for one either.
+  Look-alike brackets (full-width, small or angle forms) are first NFKC-normalised to plain
+  ones, and invisible characters that could split a run are removed (DD-106).
 
 Spotlighting is a model-level control: it lowers the chance that the model follows an
 injected instruction, but it is never relied on alone. The gateway's checks (C-1, C-2,
@@ -20,11 +22,14 @@ from __future__ import annotations
 
 import re
 import secrets
+import unicodedata
 from enum import StrEnum
 
 OPEN_TAG = "<<<untrusted"
 END_TAG = "<<<end"
 PARTNER_NOTE = "partner-provided, not policy"
+# Zero-width and bidirectional-control characters: invisible, so they could hide inside "<<<".
+_INVISIBLE = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
 
 
 class Source(StrEnum):
@@ -42,6 +47,7 @@ def new_boundary() -> str:
 
 def neutralise(text: str, boundary: str) -> str:
     """Make content unable to look like, or close, a block."""
+    text = _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
     text = text.replace(boundary, "[boundary removed]")
     return re.sub(r"<{3,}|>{3,}", lambda m: " ".join(m.group()), text)
 

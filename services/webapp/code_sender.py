@@ -8,13 +8,17 @@ holds the code and no link, so it can't be turned into a phishing template.
 
 from __future__ import annotations
 
+import logging
 import os
 import smtplib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Protocol
 
 from contracts.runtime import Env
+
+logger = logging.getLogger(__name__)
 
 SENDER = "NileAir <no-reply@nileair.example>"
 SUBJECT = "Your NileAir login code"
@@ -57,3 +61,26 @@ class SmtpCodeSender:
         message.set_content(BODY.format(code=code))
         with smtplib.SMTP(self.host, self.port, timeout=10) as smtp:
             smtp.send_message(message)
+
+
+class BackgroundCodeSender:
+    """Sends codes from one background thread, so the request returns at once (DD-107).
+
+    Without it, a code request for an existing PNR waits for SMTP while one for an unknown
+    PNR returns immediately, and the response time tells an attacker which PNRs exist.
+    The trade-off: a delivery failure is only logged, and the new code still replaces the
+    old one. Wrap the real sender with this in production; tests use the fake directly.
+    """
+
+    def __init__(self, inner: CodeSender) -> None:
+        self.inner = inner
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="code-sender")
+
+    def send_code(self, email: str, code: str) -> None:
+        self._pool.submit(self._send, email, code)
+
+    def _send(self, email: str, code: str) -> None:
+        try:
+            self.inner.send_code(email, code)
+        except Exception:
+            logger.warning("login code delivery failed")  # no address, no code, no PNR

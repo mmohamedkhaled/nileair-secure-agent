@@ -14,6 +14,9 @@ The model proposes; deterministic code disposes:
   provider fails (T-37) or refuses, the case goes to a human through the gateway's
   handoff_to_human, the passenger gets a fixed message, and that case makes no further
   model calls.
+- A conversation runs one turn at a time (DD-100): a second turn that arrives while one is
+  running gets a fixed "still answering" reply, so parallel requests can't overspend.
+- A turn has a wall-clock deadline (DD-108); missing it counts as a provider outage.
 
 Logs carry reason codes only: never passenger text, model text or the token.
 """
@@ -22,7 +25,10 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
@@ -55,6 +61,12 @@ EMPTY_REPLY = "Sorry, I couldn't produce a reply. Could you rephrase your questi
 GUEST_BUSY_MESSAGE = (
     "Guest help is busy right now. Log in with your booking reference, or try again later."
 )
+STILL_ANSWERING_MESSAGE = (
+    "I'm still answering your previous message. Please wait a moment and reload the page."
+)
+TURN_DEADLINE_SECONDS = 120  # DD-108: a turn longer than this is treated as an outage
+GUEST_IDLE_SECONDS = 2 * 60 * 60  # DD-102: guest sessions live 30 minutes; keep 2 hours
+SWEEP_EVERY_TURNS = 256
 
 
 @dataclass(frozen=True)
@@ -84,6 +96,7 @@ class StopReason(StrEnum):
     PROVIDER_ERROR = "provider_error"  # any other model-call failure
     REFUSAL = "refusal"  # the model declined
     ALREADY_STOPPED = "already_stopped"  # this case stopped earlier: no model call made
+    STILL_ANSWERING = "still_answering"  # a turn for this conversation is already running
 
 
 @dataclass(frozen=True)
@@ -124,15 +137,37 @@ class Harness:
         gateway: Gateway,
         memory: ConversationMemory | None = None,
         guest_meter: RollingTokenMeter | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.llm = llm
         self.gateway = gateway
         self.memory = memory or ConversationMemory()
         self.guest_meter = guest_meter or RollingTokenMeter()  # all Q&A sessions (DD-61)
+        self.clock = clock
         self.tokens_used: dict[str, int] = {}  # per conversation, from real API usage
         self._stopped: dict[str, TurnResult] = {}  # cases that may make no more model calls
+        self._running: set[str] = set()  # conversations with a turn in progress (DD-100)
+        self._last_seen: dict[str, float] = {}  # for forgetting idle guest sessions (DD-102)
+        self._lock = threading.Lock()
+        self._turns = 0
 
     def run_turn(self, session: CaseSession, passenger_text: str, token: str) -> TurnResult:
+        key = session.memory_key
+        with self._lock:
+            if key in self._running:
+                return TurnResult(STILL_ANSWERING_MESSAGE, StopReason.STILL_ANSWERING)
+            self._running.add(key)
+            self._last_seen[key] = self.clock()
+            self._turns += 1
+            if self._turns % SWEEP_EVERY_TURNS == 0:
+                self._forget_idle_guests()
+        try:
+            return self._run_turn(session, passenger_text, token)
+        finally:
+            with self._lock:
+                self._running.discard(key)
+
+    def _run_turn(self, session: CaseSession, passenger_text: str, token: str) -> TurnResult:
         key = session.memory_key
         if key in self._stopped:
             previous = self._stopped[key]
@@ -141,7 +176,10 @@ class Harness:
         # A token pasted into the chat is a credential, not conversation: it is removed
         # before memory or the model see the text (C-30, DD-45).
         passenger_text = _strip_token(passenger_text, token)
-        known = known_values(session)
+        # The token is also a known value, so a copy echoed in a tool result or a gateway
+        # reason is redacted before the model sees it (C-30, DD-98).
+        known = {**(known_values(session) or {}), **_token_parts(token)} or None
+        deadline = self.clock() + TURN_DEADLINE_SECONDS
         ctx = build_context(
             mode=session.mode,
             allowed_tools=session.allowed_tools,
@@ -160,7 +198,12 @@ class Harness:
             estimate = estimate_call_tokens(ctx.system, messages, ctx.tools)
             if self.tokens_used.get(key, 0) + estimate > budget:
                 return self._stop(session, passenger_text, token, state, StopReason.BUDGET)
-            if guest and not self.guest_meter.has_room(estimate):
+            if self.clock() >= deadline:
+                return self._stop(
+                    session, passenger_text, token, state, StopReason.PROVIDER_UNAVAILABLE
+                )
+            # The guest ceiling is shared by every guest at once: reserve, don't just check.
+            if guest and not self.guest_meter.reserve(estimate):
                 logger.warning("guest ceiling reached")
                 self.memory.add(key, passenger_text, GUEST_BUSY_MESSAGE, known)
                 return TurnResult(GUEST_BUSY_MESSAGE, StopReason.GUEST_BUSY)
@@ -168,17 +211,20 @@ class Harness:
             # 3.2: one model call.
             try:
                 reply = self.llm.chat(system=ctx.system, messages=messages, tools=ctx.tools)
-            except ProviderUnavailable:
-                return self._stop(
-                    session, passenger_text, token, state, StopReason.PROVIDER_UNAVAILABLE
+            except LLMError as exc:
+                if guest:
+                    self.guest_meter.settle(estimate, 0)  # nothing was spent: release the hold
+                reason = (
+                    StopReason.PROVIDER_UNAVAILABLE
+                    if isinstance(exc, ProviderUnavailable)
+                    else StopReason.PROVIDER_ERROR
                 )
-            except LLMError:
-                return self._stop(session, passenger_text, token, state, StopReason.PROVIDER_ERROR)
+                return self._stop(session, passenger_text, token, state, reason)
 
             used = reply.usage.total_tokens
             self.tokens_used[key] = self.tokens_used.get(key, 0) + used
             if guest:
-                self.guest_meter.add(used)
+                self.guest_meter.settle(estimate, used)
             if self.tokens_used[key] >= budget:
                 return self._stop(session, passenger_text, token, state, StopReason.BUDGET)
             if reply.stop_reason == "refusal":
@@ -248,16 +294,20 @@ class Harness:
             logger.warning("gateway call failed: tool=%s", tool.value)
             return _error_block(call.id, "tool unavailable", boundary), False
 
+        try:
+            block = tool_result_block(
+                tool_use_id=call.id,
+                tool=tool,
+                status=response.status,
+                result=response.result,
+                reason=response.reason,
+                boundary=boundary,
+                known=known,
+            )
+        except Exception:  # a result we can't safely prepare: a tool error, never a crash
+            logger.warning("tool result unusable: tool=%s", tool.value)
+            return _error_block(call.id, "tool unavailable", boundary), False
         state.outcomes.append(ToolOutcome(tool, response.status, response.result))
-        block = tool_result_block(
-            tool_use_id=call.id,
-            tool=tool,
-            status=response.status,
-            result=response.result,
-            reason=response.reason,
-            boundary=boundary,
-            known=known,
-        )
         # needs_approval is a normal step, not an error (DD-37).
         ok = response.status in (ToolCallStatus.OK, ToolCallStatus.NEEDS_APPROVAL)
         return block, ok
@@ -280,6 +330,17 @@ class Harness:
         self._stopped[session.memory_key] = result
         self.memory.add(session.memory_key, passenger_text, text, known_values(session))
         return result
+
+    def _forget_idle_guests(self) -> None:
+        """Drop guest conversations idle for hours (DD-102). Cases are kept: their number is
+        bounded by real bookings, and a stopped case must stay stopped (DD-42)."""
+        cutoff = self.clock() - GUEST_IDLE_SECONDS
+        for key in [k for k, t in self._last_seen.items() if t <= cutoff]:
+            if key.startswith("qa:") and key not in self._running:
+                self.tokens_used.pop(key, None)
+                self._stopped.pop(key, None)
+                self.memory.forget(key)
+            del self._last_seen[key]
 
     def _handoff(self, token: str, turn_id: str, reason: StopReason) -> bool:
         request = ToolCallRequest(
@@ -311,11 +372,15 @@ def known_values(session: CaseSession) -> dict[str, Redacted] | None:
     return known or None
 
 
+def _token_parts(token: str) -> dict[str, Redacted]:
+    """The token and each of its two halves, as values to redact (C-30)."""
+    return {part: Redacted.TOKEN for part in (token, *token.split(".")) if len(part) >= 16}
+
+
 def _strip_token(text: str, token: str) -> str:
     """Remove the session's token, and each of its two halves, from passenger text."""
-    for part in (token, *token.split(".")):
-        if len(part) >= 16:
-            text = text.replace(part, Redacted.TOKEN)
+    for part in _token_parts(token):
+        text = text.replace(part, Redacted.TOKEN)
     return text
 
 

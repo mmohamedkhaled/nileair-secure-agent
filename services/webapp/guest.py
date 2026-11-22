@@ -20,7 +20,9 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
 import time
+from collections import deque
 from collections.abc import Callable
 
 from webapp.ratelimit import DAY, HOUR, RollingLimit
@@ -47,7 +49,11 @@ class GuestGate:
         self.clock = clock
         self.bits = bits
         self._key = secrets.token_bytes(32)  # challenges live 5 minutes: a per-process key
-        self._used: dict[str, float] = {}  # nonce -> expiry, so each challenge works once
+        self._used: set[str] = set()  # nonces already used, so each challenge works once
+        # The same nonces in the order they expire: every challenge lives exactly 5 minutes,
+        # so the oldest is always first and pruning touches only expired ones (DD-102).
+        self._expiry_order: deque[tuple[int, str]] = deque()
+        self._lock = threading.Lock()  # check-and-record is one step: no parallel replay
         self._hourly = RollingLimit(GUEST_SESSIONS_PER_IP_PER_HOUR, HOUR)
         self._daily = RollingLimit(GUEST_SESSIONS_PER_IP_PER_DAY, DAY)
 
@@ -66,12 +72,16 @@ class GuestGate:
         if not hmac.compare_digest(signature, self._sign(body)):
             return False  # not issued by us, or tampered with (e.g. a lower difficulty)
         now = self.clock()
-        if now >= int(expires) or nonce in self._used:
+        if now >= int(expires):
             return False
         if leading_zero_bits(solution_hash(challenge, counter)) < int(bits):
             return False
-        self._forget_expired(now)
-        self._used[nonce] = int(expires)
+        with self._lock:
+            self._forget_expired(now)
+            if nonce in self._used:
+                return False
+            self._used.add(nonce)
+            self._expiry_order.append((int(expires), nonce))
         return True
 
     def allow_new_session(self, ip: str) -> bool:
@@ -87,5 +97,6 @@ class GuestGate:
         return hmac.new(self._key, body.encode(), hashlib.sha256).hexdigest()
 
     def _forget_expired(self, now: float) -> None:
-        for nonce in [n for n, exp in self._used.items() if exp <= now]:
-            del self._used[nonce]
+        while self._expiry_order and self._expiry_order[0][0] <= now:
+            _, nonce = self._expiry_order.popleft()
+            self._used.discard(nonce)

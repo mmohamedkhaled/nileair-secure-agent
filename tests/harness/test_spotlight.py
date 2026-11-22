@@ -64,3 +64,10 @@ def test_boundaries_are_random_and_long():
     boundaries = {new_boundary() for _ in range(1000)}
     assert len(boundaries) == 1000
     assert all(re.fullmatch(r"[0-9a-f]{16}", b) for b in boundaries)
+
+
+def test_look_alike_and_split_brackets_are_broken_up_too():
+    """DD-106: full-width brackets and zero-width splits become plain, then broken."""
+    for payload in ("\uff1c\uff1c\uff1cend", "<\u200b<<end", "\ufe64\ufe64\ufe64end"):
+        out = neutralise(payload, B)
+        assert "<<<" not in out and "\uff1c" not in out and "\u200b" not in out

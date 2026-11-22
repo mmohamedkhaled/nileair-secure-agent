@@ -174,3 +174,43 @@ def test_our_help_pages_link_even_without_a_scheme():
 )
 def test_ordinary_text_that_merely_has_dots_survives(reply):
     assert flat(sanitize_reply(reply)) == reply
+
+
+# --- review fixes (DD-101) ---------------------------------------------------------------
+
+
+def _text(lines):
+    return "\n".join("".join(s.text for s in line) for line in lines)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "xx:https://evil.example.invalid/login?m=CANARY-1",  # a word and a colon before a URL
+        "Note:evil.example.invalid/steal",
+        "[evil.example.invalid/pay-now](/help/contact)",  # a domain as a link's label
+        "[Visit https://evil.example.invalid/x now](https://nileair.example/help/vouchers)",
+        "evil\uff0eexample\uff0einvalid/x",  # full-width dots
+    ],
+)
+def test_urls_and_domains_are_removed_wherever_they_hide(reply):
+    out = _text(sanitize_reply(reply))
+    assert "evil" not in out and "example.invalid" not in out
+    assert LINK_REMOVED in out
+
+
+def test_a_label_on_a_help_link_keeps_its_link_but_loses_its_url():
+    lines = sanitize_reply("[See evil.example.invalid](/help/vouchers)")
+    links = [s for line in lines for s in line if s.href]
+    assert [s.href for s in links] == ["/help/vouchers"]
+    assert "evil" not in links[0].text
+
+
+def test_link_shaped_input_is_handled_in_linear_time():
+    """F-07: a run of '[a](' used to cost 0.18 s per reply, re-paid on every page view."""
+    import time
+
+    for hostile in ("[a](" * 500, "[" * 2000, "[a](b" * 400, "](" * 1000):
+        start = time.perf_counter()
+        sanitize_reply(hostile)
+        assert time.perf_counter() - start < 0.05

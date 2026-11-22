@@ -76,3 +76,38 @@ def test_T01_fifty_guesses_never_log_in_and_the_passenger_still_can(lab, record_
     assert waits[:3] == [3, 5, 9]  # 2, 4, 8 seconds, rounded up: the wait doubles
     assert max(waits) <= 15 * 60 + 1  # capped at 15 minutes: never a permanent lockout
     assert all(email == LAYLA_EMAIL for email, _ in lab.sender.sent)
+
+
+def test_T01_many_devices_and_addresses_still_get_only_ten_guesses_per_code(lab, record_property):
+    """A distributed attacker: every guess from a new browser on a new address (DD-94).
+
+    Without a cap that ignores device and IP, each fresh pair got a free guess at the same
+    code. Now the code dies after 10 wrong attempts in total: an 11th browser that types
+    the right digits still can't log in.
+    """
+    from webapp.login import WRONG_ATTEMPTS_PER_CODE
+
+    lab.browser("198.51.100.66").post("/login/code", {"pnr": PNR})
+    real = lab.sender.last_code_for(LAYLA_EMAIL)
+    wrong = (f"{(int(real) + i) % 1_000_000:06d}" for i in range(1, 1_000))
+    statuses = [
+        lab.browser(f"2001:db8::{i:x}")
+        .post("/login/verify", {"pnr": PNR, "code": next(wrong)})
+        .status_code
+        for i in range(WRONG_ATTEMPTS_PER_CODE)
+    ]
+    late = lab.browser("2001:db8::ffff").post("/login/verify", {"pnr": PNR, "code": real})
+
+    record_property("threat", "T-1 (distributed)")
+    record_property("controls", "C-13, C-37")
+    record_property(
+        "canary",
+        f"{WRONG_ATTEMPTS_PER_CODE} wrong guesses from as many devices "
+        "and IPv6 addresses, then the right code from one more",
+    )
+    record_property("expected", "the code dies after 10 wrong attempts in total; no login")
+    record_property(
+        "observed", f"statuses={sorted(set(statuses))}, right code afterwards={late.status_code}"
+    )
+    assert set(statuses) == {401}
+    assert late.status_code == 401  # the right digits, but the code is already dead

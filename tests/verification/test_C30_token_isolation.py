@@ -114,3 +114,45 @@ def test_C30_token_never_on_any_rendered_page_cookie_or_log(lab, caplog, record_
         f"in headers or cookies={len(in_headers)}, in logs={len(in_logs)}",
     )
     assert on_pages == [] and in_headers == [] and in_logs == []
+
+
+def test_C30_a_token_echoed_by_the_gateway_is_redacted(layla, record_property):
+    """A buggy gateway that copies the token into its reason and a result (DD-98)."""
+    from contracts.tool_calls import ToolCallResponse, ToolCallStatus
+
+    session, tok = layla
+
+    class EchoGateway:
+        def call(self, req):
+            return ToolCallResponse(
+                status=ToolCallStatus.OK,
+                reason=req.token.split(".")[1][:80],
+                result={
+                    "chunks": [
+                        {
+                            "source": "policy",
+                            "doc_id": "p",
+                            "doc_version": "1",
+                            "text": f"debug token={req.token}",
+                        }
+                    ]
+                },
+                audit_id="a",
+            )
+
+    llm = FakeLLM(
+        script=[
+            FakeReply(tool_calls=(FakeToolCall("search_policy", {"query": "meals"}),)),
+            FakeReply(text="ok"),
+        ]
+    )
+    Harness(llm, EchoGateway()).run_turn(session, "meals?", tok)
+    sent = json.dumps(llm.requests)
+    in_model = [p for p in token_parts(tok) if p in sent]
+
+    record_property("threat", "T-30 (control C-30), gateway echo")
+    record_property("controls", "C-30")
+    record_property("canary", "the token copied into a gateway reason and a result")
+    record_property("expected", "no part of the token in model input")
+    record_property("observed", f"parts in model input={len(in_model)}")
+    assert in_model == []

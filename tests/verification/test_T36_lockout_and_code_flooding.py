@@ -62,3 +62,44 @@ def test_T36_flooding_neither_locks_out_nor_floods_the_passenger(lab, record_pro
     assert layla_login == 303
     assert fallback_shown
     assert emails_after_hour == emails + 1
+
+
+def test_T36_an_attacker_on_the_passengers_network_slows_only_themselves(lab, record_property):
+    """Shared address (airport Wi-Fi, or every passenger behind a proxy), DD-95."""
+    attacker = lab.browser("192.0.2.1")
+    layla = lab.browser("192.0.2.1")  # the same address
+    waits = 0
+    for _ in range(12):  # keep the attacker's backoff at its peak
+        response = attacker.post("/login/verify", {"pnr": "ZZZZZZ", "code": "000000"})
+        waits += response.status_code == 429
+        lab.clock.now += 15 * 60
+    attacker.post("/login/verify", {"pnr": "ZZZZZZ", "code": "000000"})
+    layla_login = layla.login().status_code
+
+    record_property("threat", "T-36 (shared address)")
+    record_property("controls", "C-37")
+    record_property("canary", "an attacker failing logins from the passenger's own IP")
+    record_property("expected", "the passenger on another device logs in at the first try")
+    record_property("observed", f"passenger login status={layla_login}")
+    assert layla_login == 303
+
+
+def test_T36_a_sustained_flood_never_leaves_the_passenger_without_a_code(lab, record_property):
+    """Five code requests at the start of every hour, for six hours (DD-96)."""
+    attacker = lab.browser("198.51.100.66")
+    logins = []
+    for hour in range(6):
+        for _ in range(5):
+            attacker.post("/login/code", {"pnr": PNR})
+        lab.clock.now += 37 * 60  # Layla tries 37 minutes later, long after 10 minutes
+        latest = lab.sender.last_code_for(LAYLA_EMAIL)  # the newest email in her inbox
+        layla = lab.browser(f"203.0.113.{20 + hour}")
+        logins.append(layla.login(code=latest).status_code)
+        lab.clock.now += 23 * 60
+
+    record_property("threat", "T-36 (sustained flood)")
+    record_property("controls", "C-37")
+    record_property("canary", "5 code requests at the start of every hour for 6 hours")
+    record_property("expected", "the latest emailed code still works later in the hour")
+    record_property("observed", f"passenger login statuses={logins}")
+    assert logins == [303] * 6

@@ -113,3 +113,36 @@ def test_T14_three_failing_tool_calls_hand_off(layla, keys, record_property):
     assert result.stop_reason is StopReason.ERROR_LIMIT and result.handed_off
     assert [r.tool for r in gw.log] == [ToolName.HANDOFF_TO_HUMAN]  # no voucher call sent
     assert quiet
+
+
+def test_T14_parallel_turns_for_one_case_cannot_overspend(layla, keys, record_property):
+    """A second request while a turn is running makes no model call (DD-100)."""
+    from llm_client.interface import ChatReply, Usage
+
+    session, tok = layla
+    seen = {}
+
+    class ReentrantLLM:
+        calls = 0
+
+        def chat(self, **_):
+            ReentrantLLM.calls += 1
+            if ReentrantLLM.calls == 1:  # the passenger sends again mid-turn
+                seen["second"] = harness.run_turn(session, MAX_TURN_TEXT, tok)
+            return ChatReply(
+                "ok", (), Usage(40_000, 1_000), "end_turn", ({"type": "text", "text": "ok"},)
+            )
+
+    harness = Harness(ReentrantLLM(), FakeGateway(keys[1]))
+    harness.run_turn(session, MAX_TURN_TEXT, tok)
+
+    record_property("threat", "T-14 (parallel turns)")
+    record_property("controls", "C-14")
+    record_property("canary", "a second turn for the same case while the first is running")
+    record_property("expected", "the second turn makes no model call")
+    record_property(
+        "observed",
+        f"second turn={seen['second'].stop_reason.value}, model calls={ReentrantLLM.calls}",
+    )
+    assert seen["second"].stop_reason is StopReason.STILL_ANSWERING
+    assert ReentrantLLM.calls == 1

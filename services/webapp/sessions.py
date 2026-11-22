@@ -59,6 +59,7 @@ class SessionStore:
     def __init__(self, clock: Callable[[], float] = time.time) -> None:
         self.clock = clock
         self._sessions: dict[str, Session] = {}
+        self._created = 0
 
     def create(
         self,
@@ -71,6 +72,11 @@ class SessionStore:
         passenger_name: str | None = None,
     ) -> Session:
         """Create a session; ``mint(session_id)`` returns its K1 token."""
+        self._created += 1
+        if self._created % 256 == 0:  # forget expired sessions now and then (DD-102)
+            now = self.clock()
+            for sid in [s for s, rec in self._sessions.items() if now >= rec.expires_at]:
+                self._sessions.pop(sid, None)
         session_id = new_id()
         session = Session(
             session_id=session_id,

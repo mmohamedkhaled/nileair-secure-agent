@@ -82,3 +82,15 @@ def test_action_token_needs_case_and_pnr(keys):
     priv, _ = keys
     with pytest.raises(ValueError):
         k1.issue(priv, sid="s", mode=Mode.ACTION, allowed_tools=set(), now=NOW)
+
+
+@pytest.mark.parametrize("junk", ["!!", "\n", "==", " "])
+def test_a_token_has_exactly_one_string_form(keys, junk):
+    """DD-105: characters outside the alphabet are rejected, not silently dropped."""
+    priv, pub = keys
+    tok = _action_token(priv)
+    claims, signature = tok.split(".")
+    altered = f"{claims[:10]}{junk}{claims[10:]}.{signature}"
+    with pytest.raises(k1.TokenError):
+        k1.verify(pub, altered, now=NOW)
+    assert k1.verify(pub, tok, now=NOW).sid == "s1"

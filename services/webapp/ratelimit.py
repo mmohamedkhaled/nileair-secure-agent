@@ -3,10 +3,15 @@
 - ``RollingLimit``: at most N events per key in any rolling window (an hour, a day).
 - ``TurnLimiter``: the limit on every chat turn: at most 1,000 characters, one turn every
   3 seconds, and 30 turns per session per hour.
+
+Both are safe to call from several request threads at once, and both forget keys that
+have been idle for a whole window, so a stream of new keys (random IPs or session IDs)
+can't grow memory without bound (DD-102).
 """
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 from collections.abc import Callable
@@ -20,6 +25,8 @@ MAX_MESSAGE_CHARS = 1_000
 MIN_SECONDS_BETWEEN_TURNS = 3
 TURNS_PER_SESSION_PER_HOUR = 30
 
+SWEEP_EVERY = 1_024  # calls between sweeps of idle keys
+
 
 class RollingLimit:
     """At most ``limit`` events per key in any rolling ``window_seconds``."""
@@ -28,22 +35,51 @@ class RollingLimit:
         self.limit = limit
         self.window_seconds = window_seconds
         self._events: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+        self._calls = 0
 
     def has_room(self, key: str, now: float) -> bool:
-        events = self._events.setdefault(key, deque())
-        while events and events[0] <= now - self.window_seconds:
-            events.popleft()
-        return len(events) < self.limit
+        with self._lock:
+            return self._count(key, now) < self.limit
 
     def record(self, key: str, now: float) -> None:
-        self._events.setdefault(key, deque()).append(now)
+        with self._lock:
+            self._events.setdefault(key, deque()).append(now)
 
     def allow(self, key: str, now: float) -> bool:
-        """Check and, if there is room, count one event."""
-        if not self.has_room(key, now):
-            return False
-        self.record(key, now)
-        return True
+        """Check and, if there is room, count one event. Atomic."""
+        with self._lock:
+            if self._count(key, now) >= self.limit:
+                return False
+            self._events.setdefault(key, deque()).append(now)
+            return True
+
+    def free_at(self, key: str, now: float) -> float:
+        """When the key next has room: ``now`` if it has room already."""
+        with self._lock:
+            if self._count(key, now) < self.limit:
+                return now
+            return self._events[key][0] + self.window_seconds
+
+    def _count(self, key: str, now: float) -> int:
+        """Events for ``key`` still inside the window. Never creates a key (DD-102)."""
+        self._calls += 1
+        if self._calls % SWEEP_EVERY == 0:
+            self._sweep(now)
+        events = self._events.get(key)
+        if events is None:
+            return 0
+        while events and events[0] <= now - self.window_seconds:
+            events.popleft()
+        if not events:
+            del self._events[key]
+            return 0
+        return len(events)
+
+    def _sweep(self, now: float) -> None:
+        cutoff = now - self.window_seconds
+        for key in [k for k, ev in self._events.items() if not ev or ev[-1] <= cutoff]:
+            del self._events[key]
 
 
 class TurnRefusal(StrEnum):
@@ -69,15 +105,22 @@ class TurnLimiter:
         self.clock = clock
         self._last: dict[str, float] = {}
         self._hourly = RollingLimit(TURNS_PER_SESSION_PER_HOUR, HOUR)
+        self._lock = threading.Lock()
+        self._calls = 0
 
     def check(self, session_id: str, text: str) -> TurnCheck:
         now = self.clock()
         if len(text) > MAX_MESSAGE_CHARS:
             return TurnCheck(TurnRefusal.TOO_LONG)
-        since = now - self._last.get(session_id, float("-inf"))
-        if since < MIN_SECONDS_BETWEEN_TURNS:
-            return TurnCheck(TurnRefusal.TOO_FAST, int(MIN_SECONDS_BETWEEN_TURNS - since) + 1)
-        if not self._hourly.allow(session_id, now):
-            return TurnCheck(TurnRefusal.TOO_MANY, HOUR)
-        self._last[session_id] = now
-        return TurnCheck()
+        with self._lock:  # check and record in one step, so two requests can't both pass
+            self._calls += 1
+            if self._calls % SWEEP_EVERY == 0:
+                for sid in [s for s, t in self._last.items() if t <= now - HOUR]:
+                    del self._last[sid]
+            since = now - self._last.get(session_id, float("-inf"))
+            if since < MIN_SECONDS_BETWEEN_TURNS:
+                return TurnCheck(TurnRefusal.TOO_FAST, int(MIN_SECONDS_BETWEEN_TURNS - since) + 1)
+            if not self._hourly.allow(session_id, now):
+                return TurnCheck(TurnRefusal.TOO_MANY, HOUR)
+            self._last[session_id] = now
+            return TurnCheck()
