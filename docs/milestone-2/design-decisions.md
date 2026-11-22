@@ -18,7 +18,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-02 | Thinking off for both models | Khaled |
 | DD-03 | Effort: `medium` for the agent, `low` for the extractor | Khaled |
 | DD-04 | No refusal fallback to another model | Khaled |
-| DD-05 | No automatic retries; 30-second timeout | Proposed, accepted (implements M1, T-37) |
+| DD-05 | No automatic retries; 30-second timeout (**amended by DD-108**) | Proposed, accepted (implements M1, T-37) |
 | DD-06 | API key read only from `ANTHROPIC_API_KEY` | Proposed, accepted |
 | DD-07 | At most one tool call per model step | Proposed, accepted |
 | DD-08 | Two error types, both handed to a human | Proposed, accepted |
@@ -29,7 +29,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-13 | The PNR and the passenger's name never reach the model | Khaled |
 | DD-14 | Minimisation by allow-list first, redaction second | Proposed, accepted |
 | DD-15 | Booking allow-list: six flight fields per segment | Proposed, accepted |
-| DD-16 | Text redaction patterns, including street addresses | Khaled (addresses); patterns proposed |
+| DD-16 | Text redaction patterns, including street addresses (**amended by DD-103**) | Khaled (addresses); patterns proposed |
 | DD-17 | Field-name redaction for structured data | Khaled |
 | DD-18 | Typed placeholders such as `[REDACTED-CARD]` | Khaled |
 | DD-19 | Exact-value redaction of values already known to be sensitive | Proposed, for review |
@@ -60,11 +60,11 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-44 | The passenger's name is redacted from free text | Proposed, for review (found by T-13) |
 | DD-45 | A token pasted into the chat is stripped on arrival | Proposed, for review (found by C-30 test) |
 | DD-46 | Token isolation gets its own verification file | Proposed, accepted |
-| DD-47 | 3 attempts per code are counted per device (**narrows C-13's wording**) | Khaled |
+| DD-47 | 3 attempts per code are counted per device (**narrows C-13's wording**; bounded by DD-94) | Khaled |
 | DD-48 | Codes: 6 digits, 10 minutes, single use, stored as an HMAC | Proposed, accepted |
-| DD-49 | Backoff: 2 seconds doubling to 15 minutes, per device and per IP; no lockout | Proposed, accepted |
-| DD-50 | Request limits: 5 code emails per PNR and 20 requests per IP, per hour | Proposed, for review |
-| DD-51 | The same answer for every PNR | Proposed, for review |
+| DD-49 | Backoff: 2 seconds doubling to 15 minutes, per device and per IP; no lockout (**superseded by DD-95**) | Proposed, accepted |
+| DD-50 | Request limits: 5 code emails per PNR and 20 requests per IP, per hour (**amended by DD-97**) | Proposed, for review |
+| DD-51 | The same answer for every PNR (**amended by DD-107**) | Proposed, for review |
 | DD-52 | Device ID in a random HttpOnly cookie | Proposed, accepted |
 | DD-53 | Code delivery behind a `CodeSender` interface; the email has no link | Proposed, accepted |
 | DD-54 | Strict security headers on every page; no script; no API explorer | Proposed, for review |
@@ -72,7 +72,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-56 | Server-side sessions with random IDs and a 30-minute life | Proposed, accepted |
 | DD-57 | Five web dependencies admitted under C-27 | Proposed, accepted |
 | DD-58 | Q&A sessions get a 50,000-token budget | Khaled |
-| DD-59 | Budgets are hard ceilings: a check before every model call | Khaled |
+| DD-59 | Budgets are hard ceilings: a check before every model call (**amended by DD-100**) | Khaled |
 | DD-60 | Guest sessions: 5 per IP per hour and 20 per IP per day | Khaled |
 | DD-61 | All Q&A sessions together: at most 1,000,000 tokens per hour | Khaled |
 | DD-62 | Guest challenge: proof-of-work, one self-hosted script on one page | Khaled |
@@ -95,7 +95,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-79 | One passenger can never reach another's data: the analysis | Khaled asked for it |
 | DD-80 | A fixed note: amounts are confirmed only in the entitlement panel | Proposed, accepted |
 | DD-81 | Chat turns are checked before the model; post/redirect/get | Proposed, accepted |
-| DD-82 | Bare domains and IP addresses are removed from replies too | Khaled |
+| DD-82 | Bare domains and IP addresses are removed from replies too (**amended by DD-101**) | Khaled |
 | DD-83 | Confirm buttons come only from the structured search_flights result | Khaled |
 | DD-84 | The entitlement panel reads the ledger through a local interface | Khaled |
 | DD-85 | The click only records the confirmation; the gateway does the rest | Khaled |
@@ -106,7 +106,23 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-90 | The entitlement panel: amounts from integer cents, action mode only | Proposed, accepted |
 | DD-91 | Web verification tests run through the real pages, with a simulated clock | Proposed, accepted |
 | DD-92 | T-1's attacker is as patient as possible | Proposed, accepted |
-| DD-93 | T-36 residual: flooding can slow a login for up to an hour, never lock it | Proposed, for review |
+| DD-93 | T-36 residual: flooding can slow a login for up to an hour, never lock it (**superseded by DD-96**) | Proposed, for review |
+| DD-94 | Each code accepts at most 10 wrong attempts in total, from all devices | Khaled (asked for the best option) |
+| DD-95 | The backoff is per device on each IP address, never per address alone | Khaled (asked for the best option) |
+| DD-96 | While the email cap holds, the latest code stays valid (up to an hour) | Khaled (asked for the best option) |
+| DD-97 | Code requests: 100 per IP address per hour | Khaled (asked for the best option) |
+| DD-98 | Every tool's result is allow-listed, and the token is redacted from results too | Khaled (asked for the best option) |
+| DD-99 | Request size is limited before anything is read | Khaled (asked for the best option) |
+| DD-100 | One turn at a time per conversation; guest budget reserved before each call | Khaled (asked for the best option) |
+| DD-101 | Sanitizer: linear-time link matching, nothing hides a URL, look-alikes normalised | Khaled (asked for the best option) |
+| DD-102 | In-process state is bounded | Khaled (asked for the best option) |
+| DD-103 | Redaction covers more formats | Khaled (asked for the best option) |
+| DD-104 | A result that can't be prepared is a tool error; a 500 keeps the headers | Khaled (asked for the best option) |
+| DD-105 | K1 accepts only canonical base64 | Khaled (asked for the best option) |
+| DD-106 | Spotlighting normalises look-alikes before breaking up tags | Khaled (asked for the best option) |
+| DD-107 | Login codes can be sent from a background thread | Khaled (asked for the best option) |
+| DD-108 | A passenger turn has a 120-second deadline | Khaled (asked for the best option) |
+| DD-109 | Each review attack becomes a verification test | Proposed, accepted |
 
 ---
 
@@ -141,6 +157,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Why:** M1 (T-37) sends timeouts, 429s and 5xx errors to a human, not into retry loops. The SDK retries twice by default.
 - **Controls:** T-37, C-14.
 - **Decided:** Proposed, accepted. Implements M1 as written.
+- **Amended by DD-108:** the 30 seconds applies to each phase of a request, so each passenger turn also has a 120-second deadline.
 
 ### DD-06 · API key read only from `ANTHROPIC_API_KEY`
 - **Decision:** The client reads the key from that one variable and passes it to the SDK explicitly. Our code never stores, logs or prints it.
@@ -223,6 +240,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
   - addresses typed all in lower case;
   - phone numbers in unusual layouts.
 - **Decided:** Khaled (addresses included); the patterns were proposed.
+- **Amended by DD-103:** more card, email, phone, passport, address and field-name formats; look-alike characters normalised first.
 
 ### DD-17 · Field-name redaction for structured data
 - **Decision:** In tool results, a field whose name contains a sensitive word is replaced whole, whatever it holds: a string, a number or a nested object.
@@ -430,6 +448,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
   That locks Layla out for an hour. Counting per device keeps Layla's code alive. An attacker rotating devices still gets only 3 guesses per device, against a growing per-IP wait (DD-49) and a million possible codes.
 - **Rejected:** 3 attempts per code in total, which allows exactly the lockout T-36 describes.
 - **To do:** Khaled to confirm with Khalil (Security Architect), since it narrows the wording of an M1 control without weakening it.
+- **Amended by DD-94:** per-device counting alone left the total number of guesses at one code unbounded for an attacker with many addresses. Each code now also dies after 10 wrong attempts in total.
 - **Controls:** C-13, C-37, T-1, T-36.
 - **Decided:** Khaled.
 
@@ -447,11 +466,12 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Why:** C-37 asks for backoff per device or IP instead of locking the PNR, so an attacker can slow only themselves.
 - **Residual risk:** A passenger sharing an IP address with an attacker (the same Wi-Fi) is slowed too, but never locked out, and the staff route stays open.
 - **Decided:** Proposed, accepted.
+- **Superseded by DD-95:** the per-IP backoff let one attacker on a shared address block every passenger there (and, behind a proxy, the whole site). The backoff is now per device on each address.
 
 ### DD-50 · Request limits: 5 code emails per PNR and 20 requests per IP, per hour
 - **Decision:**
   - At most 5 code emails per PNR in any rolling hour (C-37, as in M1).
-  - At most 20 code requests per IP address per hour, counting requests for unknown PNRs too.
+  - At most 20 code requests per IP address per hour, counting requests for unknown PNRs too. (**Amended by DD-97:** now 100.)
 - **Why:** The per-PNR cap stops code flooding (T-36). The per-IP cap is C-13's "rate limit per IP", and stops one client scanning many PNRs.
 - **Decided:** Proposed, for Khaled's review (the per-IP number).
 
@@ -459,6 +479,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Decision:** Requesting a code always shows "If that booking reference exists, we've sent a login code ...", whether the PNR exists, a limit was reached, or delivery failed.
 - **Why:** The login form can't be used to find out which PNRs exist.
 - **Residual risk:** Response timing may differ slightly when an email is actually sent.
+- **Amended by DD-107:** a background sender removes the timing difference once it is wired in.
 - **Decided:** Proposed, for Khaled's review.
 
 ### DD-52 · Device ID in a random HttpOnly cookie
@@ -519,6 +540,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-59 · Budgets are hard ceilings: a check before every model call
 - **Decision:** Before every model call the harness estimates the request at 2 characters per token and adds the 1,024-token output cap. If that could take the conversation past its budget, the call isn't made and the case stops as over budget. The check after each call, on real usage, stays.
 - **Why:** Checking only after a call let one large call overshoot by up to about 55,000 tokens (DD-63), so a "50,000" budget really meant about 105,000. Real text runs at about 4 characters per token, so the estimate errs high: a conversation may stop slightly early on its last call, never late.
+- **Amended by DD-100:** parallel turns each passed the check on their own, and non-ASCII text could be under-estimated. A conversation now runs one turn at a time, the guest meter reserves before each call, and non-ASCII bytes count as whole tokens.
 - **Controls:** C-14, T-14.
 - **Decided:** Khaled.
 
@@ -692,6 +714,7 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 - **Why:** DD-72 first left these as plain text because they aren't clickable. Khaled asked for them to be stopped too: a passenger can still copy one into a browser, and it is a phishing or exfiltration channel all the same.
 - **Trade-off:** A word joined to another by a dot with no space (`Mr.Smith`) or a file name (`receipt.pdf`) is removed too. Ordinary text with dots survives: "e.g.", "i.e.", "U.S.A.", "NA-419.", times, prices like 1.50, and version numbers like 2.12 (all tested).
 - **Residual risk:** Deliberately broken-up addresses such as "evil [dot] example" stay as text. They aren't clickable, and the model never holds the PNR or other personal data to put in them (DD-13, DD-74).
+- **Amended by DD-101:** a URL after a "word:" prefix, a domain used as a link's label, and full-width look-alike dots also survived; all are now removed.
 - **Controls:** C-9, T-8.
 - **Decided:** Khaled.
 
@@ -775,4 +798,169 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 - **Decision:** Record the residual T-36 shows. An attacker who uses the PNR's 5 code emails within an hour sends each code to Layla, and she can log in with the latest one from her own device, which the test proves. But if she tries only after that code has expired (10 minutes), she can't get a new code until the hour rolls over. Meanwhile the attacker sees the customer-service fallback, and so does Layla.
 - **Why it is accepted:** It matches M1's T-36 residual ("attacker can slow one passenger's login; staff route stays open"). Removing it would mean more code emails per hour, which is what C-37 limits.
 - **Possible tightening, for the team:** a longer code life only while the cap is reached, or letting staff send a code from the dashboard.
+- **Superseded by DD-96:** the first suggestion is now in code. Against a patient attacker the residual was not "up to an hour" but 50 of every 60 minutes, indefinitely. Letting staff send a code is RQ-27.
 - **Decided:** Proposed, for Khaled's review.
+
+---
+
+## Task 11: fixes from the security review (22 Nov 2026)
+
+An independent review of the slice (a fresh session working from a review brief, its findings kept locally) found two High, six Medium and seven Low issues, each backed by a proof of concept. Khaled asked for every one to be fixed with the best option, and for the decisions to be recorded. DD-94 to DD-109 are the result.
+
+Every fix has a test that fails if the fix is removed; this was checked by removing each fix in turn and re-running the suite.
+
+### DD-94 · Each code accepts at most 10 wrong attempts in total, from all devices
+- **Decision:** On top of the 3 attempts per device (DD-47), a code now dies after 10 wrong attempts counted across every device and IP address together. After that, even the right digits are refused, and the passenger requests a new code.
+- **Why:** Counting attempts only per device, and waits only per device or IP, meant every new device-and-address pair got a fresh guess at the same code. An attacker with many addresses (an IPv6 block, a botnet) could therefore guess without limit. The review's proof of concept logged in after about 440,000 guesses at one code without ever being told to wait. A cap that doesn't depend on anything the attacker can change bounds guessing however many addresses they hold. With 5 codes an hour (DD-50), that is at most 50 guesses per PNR per hour, about a 0.1% chance per day.
+- **Rejected:**
+  - **M1's literal 3 attempts per code in total:** a stranger could then kill a passenger's code with 3 guesses (the reason for DD-47).
+  - **A per-PNR hourly failure limit:** it bounds guessing the same way, but anyone could also trigger it to block a passenger for an hour.
+- **Residual risk:** An attacker who makes 10 wrong guesses kills the current code. Combined with the email cap, that can still slow one passenger's login (see DD-96), which matches M1's accepted T-36 residual.
+- **Controls:** C-13, C-37; T-1.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-95 · The backoff is per device on each IP address, never per address alone
+- **Decision:** After a failed attempt, only that device on that address waits (2 seconds, doubling to 15 minutes). Other devices on the same address are not slowed. This replaces DD-49's separate per-IP backoff.
+- **Why:** With a backoff on the address alone, one bad attempt every 15 minutes from anyone on an airport Wi-Fi network blocked every passenger there from logging in. In the review's 6-hour test, the real passenger succeeded 0 times in 72 tries. Behind a reverse proxy (RQ-24), every passenger shares one address, so it would have blocked the whole site. With DD-94 in place the per-address backoff no longer adds protection: the global guess limit sits on the code, where the attacker can't multiply it.
+- **Rejected:** Keeping a per-IP backoff with a higher threshold. It is still something an attacker on a shared network can trigger for everyone.
+- **Controls:** C-37, C-13; T-36, T-1.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-96 · While the email cap holds, the latest code stays valid (up to an hour)
+- **Decision:** A code normally expires after 10 minutes. But while the PNR's 5-emails-per-hour cap is reached, so no new code can be sent, the latest code stays valid. It never lives longer than an hour after it was sent. This replaces DD-93's accepted residual.
+- **Why:** An attacker sending 5 code requests at the start of every hour used to leave the passenger without a working code for 50 of every 60 minutes, and the passenger's own requests were silently not sent (1,200 of 1,440 minutes without a usable code in the review's 24-hour test). Now the passenger always holds a working code: the newest email in their inbox. In the same test there are no minutes without a usable code.
+- **Rejected:**
+  - Raising the email cap, which is what C-37 limits.
+  - Resending the same code instead of a new one: it doesn't help once the cap is reached.
+  - Telling the passenger that the cap was reached: that tells an attacker which PNRs exist.
+- **Residual risk:** Guessing stays bounded by DD-94. An attacker who also kills the latest code with 10 wrong guesses can still leave the passenger waiting until the hour rolls over; the staff route (RQ-27) remains the fallback.
+- **Controls:** C-37; T-36.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-97 · Code requests: 100 per IP address per hour
+- **Decision:** The per-IP limit on code requests rises from 20 to 100 an hour. The per-PNR limit (5 emails an hour) is unchanged.
+- **Why:** Many passengers share one airport address during a mass disruption, and 20 requests an hour for a whole airport is too few. The per-IP limit only has to stop one client scanning many PNRs. Each PNR is still protected by its own email cap and by DD-94.
+- **Residual risk:** Someone on a shared address can still use up its hourly allowance. Behind a proxy this needs RQ-24 done.
+- **Controls:** C-13, C-37; T-36.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-98 · Every tool's result is allow-listed, and the token is redacted from results too
+- **Decision:** `harness/minimise.py` now keeps an allow-list for every tool, not only for the booking:
+  - **Policy search:** each chunk's source, document ID, version and text.
+  - **Flight search:** the six option fields.
+  - **Case facts:** type, amount, currency, date and flags.
+  - **Vouchers:** kind, type, partner, amount, the case total and whether approval is needed.
+  - **Rebooking:** whether it worked, and the new flight.
+  - **Email, approval and handoff:** nothing; the model sees only the gateway's status and reason.
+
+  A kept field must hold a plain value (text, number, true/false), so a nested object can't hide in it. The session's token and both halves of it are now known values (DD-19), so a copy in any tool result or gateway reason is redacted.
+- **Why:** M1's C-28 requires free-text remarks to be dropped from tool results, and C-30 requires the token never to be in the model's context. Both depended on the gateway alone. The review showed a flight result's `remarks` field, a date of birth in an unknown field, and an echoed token all reaching the model. Flight results come from the third-party MCP server, so this is a real path.
+- **Rejected:** Relying on the gateway (RQ-02) or on pattern redaction to catch free text. An allow-list also drops fields no one has thought of yet (DD-14).
+- **Assumption:** The result shapes follow RQ-02 and the K3, K4 and K5 models. Case facts are assumed to arrive as `{"facts": [...]}` (added to RQ-02). A different shape gives the model an empty result, never extra data.
+- **Controls:** C-15, C-28, C-30; T-13, T-26, T-30.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-99 · Request size is limited before anything is read
+- **Decision:** For every POST, in this order:
+  1. A request without the device cookie gets 403 before its body is read.
+  2. A request without a declared length gets 411, and one over 16 KB gets 413, also unread.
+  3. Form parsing stops at 20 fields.
+- **Why:** The anti-forgery check used to read the whole body into memory first, and anyone could send one. A 64 MB request with no cookies used about 200 MB of memory before being refused. The largest real form, a 4,000-character chat message, is about 12 KB once encoded, and browsers always send the length of a form.
+- **Controls:** C-14 (web side), C-32; T-14.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-100 · One turn at a time per conversation; guest budget reserved before each call
+- **Decision:**
+  - A conversation (a case, or a guest session) runs one turn at a time. A message that arrives while a turn is running gets a fixed reply ("I'm still answering your previous message…") with no model call.
+  - The all-guests hourly meter reserves each call's estimate before the call and settles it with real usage afterwards.
+  - The pre-call estimate counts every byte of a non-ASCII character as a whole token.
+- **Why:** With the real model, a turn takes longer than the 3 seconds between messages, so turns from one session overlapped and each passed the budget check on its own. Five parallel turns spent 155,000 tokens against a 50,000 budget. Characters such as emoji can cost several tokens each, so a per-character estimate could be far too low.
+- **This corrects DD-59:** budgets are hard ceilings except for the estimate's own error on deliberately unusual ASCII text. The check after each call bounds that error to a single call.
+- **Rejected:** A lock that makes the second turn wait: the passenger's browser would hang, and an attacker could queue many waiting requests.
+- **Controls:** C-14; T-14.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-101 · Sanitizer: linear-time link matching, nothing hides a URL, look-alikes normalised
+- **Decision:**
+  - The Markdown-link pattern uses possessive quantifiers, so it never retries every split of a long input.
+  - When a "word:" match turns out not to be a URL, the search continues just after the colon instead of skipping the rest of the line.
+  - A link's label gets the same URL and domain removal as other text.
+  - Replies are NFKC-normalised first, so look-alike characters such as a full-width dot don't slip past.
+- **Why:**
+  - A reply of repeated `[a](` took 0.18 s to sanitize, re-paid on every page view; ten such replies made one page cost 1.8 s of CPU. It now takes about 2 ms.
+  - Text such as `xx:https://…`, or a domain used as a link's label, survived as plain text, contrary to DD-82.
+  - No reply could ever produce a link other than the three help pages, before or after (fuzzed).
+- **Controls:** C-9, C-14; T-8, T-14.
+- **Decided:** Khaled asked for the best option; this is it. Extends DD-69 (linear time) to the sanitizer and closes the DD-82 gaps.
+
+### DD-102 · In-process state is bounded
+- **Decision:**
+  - Every store that grows with new keys forgets idle ones: rate limits, the per-turn limiter, the login backoff, sessions, the guest used-challenge set (now pruned in expiry order, not scanned in full), and idle guest conversations in the harness (after 2 hours). Cases are kept.
+  - Device IDs must have the exact shape the server issues; any other value counts as a new browser.
+  - Checks and their counting are now atomic in the rate limits, the turn limiter, login and the guest gate.
+- **Why:** The review filled 121 MB with backoff entries from 20,000 requests carrying 3 KB device cookies, and showed the challenge check slowing as its set grew. Parallel requests could also both pass a check-then-count step. Cases are bounded by real bookings, and a stopped case must stay stopped (DD-42), so case entries are not swept.
+- **Residual risk:** All of this still lives in one process. With several workers, every limit is multiplied by the number of workers, and a restart resets everything. Until the stores move to Postgres (RQ-22), the web app must run as a single worker (RQ-28).
+- **Controls:** C-14, C-37; T-14.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-103 · Redaction covers more formats
+- **Decision:**
+  - Text is NFKC-normalised first (full-width "@" and digits).
+  - Card numbers may use one or two spaces, dashes, dots, slashes or a line break between groups; Luhn is still the gate.
+  - Emails written as "name at domain dot com", or with spaces around "@", are caught.
+  - Phones without "+" or a leading 0 count when grouped and 10-15 digits long ("(202) 555-0199", "1 202 555 0199").
+  - Passport-like IDs may have 1-3 letters, a space, or lower case, and any 6-9 digit number shortly after "passport" counts.
+  - Addresses also match "St" and "Rd" without a dot, and common Arabic street words.
+  - Names are matched as whole words, so 3-letter names are caught without touching longer words.
+  - New field words: fullname, firstname, lastname, forename, givenname, mail, dob, birth, locator and ticket.
+  - Long numbers stored as floats, and personal data used as a dictionary key, are redacted.
+- **Why:** The review found each of these passing through unchanged. Tests keep dates, times, prices, flight numbers, version numbers and amounts intact.
+- **Residual risk (DD-16, updated):** addresses typed all in lower case, free-form addresses with no street word, and numbers spelled out in words.
+- **Controls:** C-15; T-13.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-104 · A result that can't be prepared is a tool error; a 500 keeps the headers
+- **Decision:**
+  - If preparing a gateway result fails for any reason, the call counts as a tool error ("tool unavailable") and the turn goes on.
+  - An unexpected error anywhere in the web app gives a plain 500 page with the same security headers as every other page. The log line names only the error type, not its message.
+- **Why:** A deeply nested result used to crash the turn: a 500 with no handoff (contrary to DD-43) and with no CSP or framing refusal, because the framework builds error pages outside the app's middleware.
+- **Controls:** C-32, C-14; T-37 handling.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-105 · K1 accepts only canonical base64
+- **Decision:** Token decoding is strict. A character outside the base64url alphabet, or any non-canonical encoding, makes the token malformed.
+- **Why:** The decoder silently dropped characters it didn't recognise, so one token had many valid string forms. That matters if anything (a cache, a log, a replay check) compares tokens as strings. Valid tokens are unaffected.
+- **Controls:** C-30; T-30. Khalil to key replay checks on `jti` (RQ-25).
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-106 · Spotlighting normalises look-alikes before breaking up tags
+- **Decision:** Before the `<<<` rule (DD-28) runs, content is NFKC-normalised (full-width, small and other look-alike brackets become plain ones), and zero-width and bidirectional characters are removed.
+- **Why:** A full-width or zero-width-split `<<<end …>>>` passed through unchanged. No forged block can carry the real boundary anyway, so this is model-level hardening only.
+- **Controls:** C-23; T-2, T-4.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-107 · Login codes can be sent from a background thread
+- **Decision:** `BackgroundCodeSender` wraps the SMTP sender and returns at once, sending from one background thread. Production wiring should use `BackgroundCodeSender(SmtpCodeSender())`; tests keep the fake.
+- **Why:** With SMTP inside the request, a code request for an existing PNR took longer than one for an unknown PNR, so the response time told an attacker which PNRs exist (DD-51's residual).
+- **Trade-off:** A delivery failure is now only logged, and the new code still replaces the old one.
+- **Controls:** C-13; T-1.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-108 · A passenger turn has a 120-second deadline
+- **Decision:** Before every model call, the harness checks how long the turn has run. Past 120 seconds the turn stops as a provider outage (T-37 handling: handoff in action mode, a fixed message in Q&A).
+- **Why:** The SDK's 30-second timeout (DD-05) applies to each phase of a request (connecting, sending, each wait for data), not to the request as a whole. A turn of several calls could therefore hold a web worker for minutes.
+- **Residual risk:** A single slow call can still take longer than 30 seconds; the deadline caps the turn, not the call.
+- **Controls:** C-14; T-37.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-109 · Each review attack becomes a verification test
+- **Decision:** The verification files gain one test per attack the review proved:
+  - **T-1:** ten devices on ten addresses, then the right code from an eleventh, which still fails.
+  - **T-36:** an attacker on the passenger's own address; and a 6-hour hourly flood, after which the passenger still logs in every time.
+  - **T-13:** a hostile flight result with free text and personal data.
+  - **T-14:** a second turn during the first.
+  - **C-30:** a gateway that echoes the token.
+
+  The unit tests also cover three controls that the review's mutation check showed no test caught: the final redaction pass (DD-21), session expiry (DD-56) and backoff isolation between devices (DD-95).
+- **Why:** The earlier tests checked each control's easy case. For example, the T-1 attacker used one device on one address, which can't show a limit that depends on the device or the address.
+- **Decided:** Proposed, accepted.

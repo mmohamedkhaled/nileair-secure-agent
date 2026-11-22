@@ -36,7 +36,7 @@ Model IDs are configuration, not code (K8), and are pinned (M1, R7). There is no
 |---|---|---|
 | API key | `ANTHROPIC_API_KEY` only | Read from the environment and passed to the SDK explicitly, so the SDK never falls back to credential files on disk. Never stored in our objects, logged or printed |
 | Retries (`max_retries`) | 0 | T-37: a timeout, 429 or 5xx goes to a human straight away, not into a retry loop. The SDK retries twice by default |
-| Timeout | 30 seconds per request | A hung request becomes an outage (T-37) instead of a stuck passenger |
+| Timeout | 30 seconds per request, plus a 120-second deadline per passenger turn | A hung request becomes an outage (T-37) instead of a stuck passenger. The SDK's 30 seconds applies to each phase (connecting, sending, each wait for data), not to the request as a whole, so the harness also stops any turn that runs past 120 seconds and treats it as an outage (DD-108) |
 | API version | `2026-10-21` | The default of SDK 2.x |
 | Streaming | off | Replies are capped at 1,024 tokens, so a plain request is quick enough. The chat sanitizer (C-9) needs the complete reply before anything is rendered |
 | SDK | `anthropic>=2.8,<3` (2.12.0 installed) | Official SDK. Licence Apache-2.0. Brings in `httpx2` (BSD-3-Clause) |
@@ -84,8 +84,8 @@ The assistant's content blocks are kept exactly as returned and appended to the 
 
 Every request crosses TB-11 to the provider. C-15 limits what crosses, in two layers:
 
-1. **Minimisation:** only allow-listed fields reach the model. For the booking that means six flight fields per segment, with no PNR, name, email, ticketing or payment data ([`harness/minimise.py`](../../services/harness/minimise.py)).
-2. **Redaction:** emails, Luhn-valid card numbers, phone numbers, passport-like and national IDs, and street addresses are replaced in text. Fields whose names mark them as personal data are replaced whole, and the session's known PNR is replaced wherever it appears ([`llm_client/redaction.py`](../../packages/llm_client/redaction.py)).
+1. **Minimisation:** only allow-listed fields reach the model, for every tool. For the booking that means six flight fields per segment, with no PNR, name, email, ticketing or payment data. Flight results keep the six option fields, with no free-text remarks; tools whose results the model doesn't need return only the gateway's status ([`harness/minimise.py`](../../services/harness/minimise.py), DD-98).
+2. **Redaction:** emails, Luhn-valid card numbers, phone numbers, passport-like and national IDs, and street addresses are replaced in text, after look-alike characters are normalised (DD-103). Fields whose names mark them as personal data are replaced whole, and the session's known PNR, the passenger's name and the session's token are replaced wherever they appear ([`llm_client/redaction.py`](../../packages/llm_client/redaction.py)).
 
 The decisions behind both layers are DD-13 to DD-22 in [design-decisions.md](design-decisions.md). The provider's retention terms are recorded in M1, R7. All data in this project is synthetic.
 
