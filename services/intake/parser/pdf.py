@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import logging
 from typing import Any
 
 import pdfplumber
@@ -16,10 +15,6 @@ from intake.parser.image import preview_png
 from intake.parser.ocr import OcrEngine
 from intake.parser.result import PageText, ParseResult
 from intake.parser.styling import is_hidden_char
-
-# pdfminer (under pdfplumber) logs every token it parses at DEBUG, document text included.
-# Document text must never reach a log, whatever level the service runs at.
-logging.getLogger("pdfminer").setLevel(logging.WARNING)
 
 OCR_SCALE = 300 / 72  # 300 dpi
 PREVIEW_SCALE = 100 / 72

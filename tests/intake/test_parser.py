@@ -159,3 +159,22 @@ def test_a_page_tree_that_lies_about_its_count_is_refused():  # M-1 (review)
     ])  # fmt: skip
     r = parse_document(pdf, UploadKind.PDF, max_pages=3, ocr=None)
     assert not r.ok and r.error in (Reason.UNPARSEABLE, Reason.TOO_MANY_PAGES)
+
+
+def test_parser_libraries_never_log_document_text(caplog):  # I-5 (review)
+    import io as _io
+    import logging
+
+    from PIL import Image
+
+    caplog.set_level(logging.DEBUG)
+    # an attacker-chosen operand: pdfminer warns "Cannot set gray level because b'QZXKV'..."
+    pdf = clean_receipt_pdf().replace(b"0 0 0 rg", b"(QZXKV)g", 1)
+    parse_document(pdf, UploadKind.PDF, max_pages=3, ocr=None)
+    img = Image.new("RGB", (200, 100), "white")
+    exif = Image.Exif()
+    exif[0x010E] = "EXIFQZXKV Layla Haddad card 4111111111111111"  # ImageDescription
+    buf = _io.BytesIO()
+    img.save(buf, "JPEG", exif=exif.tobytes())
+    parse_document(buf.getvalue(), UploadKind.JPEG, max_pages=3, ocr=None)
+    assert "QZXKV" not in caplog.text and "4111" not in caplog.text

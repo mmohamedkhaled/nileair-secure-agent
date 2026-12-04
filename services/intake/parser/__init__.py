@@ -7,9 +7,19 @@ image itself. ``parse_document`` never raises: any failure is ``unparseable``.
 
 from __future__ import annotations
 
+import logging
+
 from intake.models import Reason, UploadKind
 from intake.parser.ocr import OcrEngine
 from intake.parser.result import ParseResult
+
+# The document libraries log document content: pdfminer warns with raw operands an attacker
+# chooses, and Pillow logs EXIF values at DEBUG. Document text must never reach a log, at any
+# level (anti-goal A5, review I-5), so their loggers are switched off entirely.
+for _name in ("pdfminer", "PIL", "pypdfium2"):
+    _quiet = logging.getLogger(_name)
+    _quiet.setLevel(logging.CRITICAL + 1)
+    _quiet.propagate = False
 
 
 def parse_document(
