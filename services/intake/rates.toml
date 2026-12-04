@@ -1,0 +1,16 @@
+# Receipt policy settings for the validator (C-5). Owner: Ganna.
+#
+# SYNTHETIC PLACEHOLDER VALUES (RG-05, RG-06): Mansour confirms or replaces them.
+# Change only through a reviewed pull request, like the policy corpus. Exchange rates are a
+# fixed table on purpose: no outside rate feed can be tampered with, and the same receipt
+# always converts to the same amount.
+
+[usd_per_unit]
+USD = "1"
+EGP = "0.02"  # 1 USD = 50.00 EGP
+EUR = "1.10"  # 1 EUR = 1.10 USD
+
+[caps_usd_cents]
+meal_per_day = 5000  # M1 C-5: $50 a day for meals
+transport_per_day = 4000  # proposed: $40 a day
+other_receipted_per_case = 2500  # proposed: $25 per case for essentials
