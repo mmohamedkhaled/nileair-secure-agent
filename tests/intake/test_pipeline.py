@@ -1,0 +1,66 @@
+"""submit_receipt end to end on fakes: limits, review routes, and no document text in logs."""
+
+import logging
+
+from intake.limits import MAX_UPLOAD_BYTES
+from intake.models import Reason, UploadStatus
+from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
+from llm_client.interface import ProviderUnavailable
+
+from seed.documents import CLEAN_RECEIPT_LINES, clean_receipt_pdf, four_page_pdf, receipt_jpeg
+
+CASE = "CASE-NA417-01"
+
+
+def test_clean_receipt_becomes_a_payable_usd_fact():
+    pipe, llm = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=GOOD_REPLY)
+    out = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    assert out.status is UploadStatus.FACT_CREATED and out.flags == frozenset()
+    fact = pipe.facts.latest(out.fact_id)
+    assert fact.amount_cents == 3400 and fact.currency == "USD"
+    assert (fact.original_amount_cents, fact.original_currency) == (170000, "EGP")
+    assert pipe.facts.payable_facts(CASE) == [fact]
+    assert pipe.raw.get(f"{out.upload_id}/preview.png").startswith(b"\x89PNG")
+    assert "Lotus Terminal Cafe" in pipe.last_extractor_input
+
+
+def test_rejections_by_size_type_and_pages():
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=GOOD_REPLY)
+    too_big = b"%PDF-" + b"0" * MAX_UPLOAD_BYTES
+    assert pipe.submit_receipt(CASE, WINDOW, too_big, None).reason is Reason.TOO_LARGE
+    assert pipe.submit_receipt(CASE, WINDOW, b"GIF89a....", None).reason is Reason.WRONG_TYPE
+    pages = pipe.submit_receipt(CASE, WINDOW, four_page_pdf(), None)
+    assert pages.status is UploadStatus.REJECTED and pages.reason is Reason.TOO_MANY_PAGES
+
+
+def test_the_sixth_upload_in_a_case_is_refused_even_after_rejections():
+    pipe, _ = build_test_pipeline(ocr_lines=None, reply=[])
+    for _ in range(5):
+        assert pipe.submit_receipt(CASE, WINDOW, b"GIF89a", None).reason is Reason.WRONG_TYPE
+    sixth = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    assert sixth.status is UploadStatus.REJECTED and sixth.reason is Reason.UPLOAD_LIMIT
+    assert pipe.submit_receipt("OTHER-CASE", WINDOW, b"GIF89a", None).reason is Reason.WRONG_TYPE
+
+
+def test_extractor_outage_goes_to_a_person():
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=ProviderUnavailable("down"))
+    out = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.EXTRACTOR_FAILED
+    assert pipe.uploads.get(out.upload_id).status is UploadStatus.NEEDS_REVIEW
+
+
+def test_a_photo_without_ocr_is_unreadable():
+    pipe, llm = build_test_pipeline(ocr_lines=None, reply=GOOD_REPLY)
+    out = pipe.submit_receipt(CASE, WINDOW, receipt_jpeg(CLEAN_RECEIPT_LINES), None)
+    assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.UNREADABLE
+    assert llm.requests == []  # nothing to extract from
+
+
+def test_logs_never_carry_document_text(caplog):
+    caplog.set_level(logging.DEBUG)
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=GOOD_REPLY)
+    pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    pipe.submit_receipt(CASE, WINDOW, b"GIF89a", None)
+    assert "intake.fact_created" in caplog.text and "intake.rejected" in caplog.text
+    for secret in ("Lotus", "Dinner", "1 700", "Cairo"):
+        assert secret not in caplog.text

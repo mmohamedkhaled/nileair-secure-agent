@@ -62,7 +62,7 @@ class UploadRecord(BaseModel):
     upload_id: str
     case_id: str
     sha256: str
-    kind: UploadKind
+    kind: UploadKind | None  # None: not a PDF, PNG or JPEG (rejected, but still counted)
     size: int
     pages: int = 0
     received_at: datetime
