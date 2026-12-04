@@ -137,3 +137,15 @@ def test_disruption_window_from_k3():
     calm = FakeCore([segment(FlightStatus.SCHEDULED, date(2026, 11, 6))])
     assert CoreServicesDisruptionWindows(calm).window_for("LAY417") is None
     assert CoreServicesDisruptionWindows(FakeCore(fail=True)).window_for("LAY417") is None
+
+
+def test_anonymous_uploads_are_refused_before_the_body_is_read(web):
+    """I-6 (review): the session check must come before reading and parsing 2 MB."""
+    token = web.csrf_token()  # an anonymous browser can get a device cookie and a token
+    r = web.client.post(
+        f"/receipts?csrf_token={token}",
+        content=b"this is not a multipart body " * 1000,
+        headers={"Content-Type": "multipart/form-data; boundary=nothing"},
+    )
+    assert r.status_code == 403 and shown("login_needed", r.text)
+    assert web.receipts.calls == []

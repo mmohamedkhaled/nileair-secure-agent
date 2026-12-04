@@ -186,6 +186,12 @@ def create_app(
         # (RG-01). Referrer-Policy is no-referrer, and the token only works with the device
         # cookie, which a cross-site request never carries.
         receipt_upload = request.url.path == RECEIPTS_PATH
+        if receipt_upload:  # token and session first: 2 MB is never read for a stranger (I-6)
+            if not csrf.valid(device, request.query_params.get(CSRF_FIELD)):
+                return render("error.html", 403, message=FORBIDDEN)
+            session = current(request)
+            if session is None or session.mode is not Mode.ACTION or session.case_id is None:
+                return render("error.html", 403, message=RECEIPT_MESSAGES["login_needed"])
         limit = MAX_RECEIPT_BODY_BYTES if receipt_upload else MAX_BODY_BYTES
         length = request.headers.get("content-length", "")
         if not length.isdigit():  # browsers always send it for forms; chunked is refused
@@ -196,9 +202,7 @@ def create_app(
         if len(body) > limit:
             return render("error.html", 413, message=TOO_LARGE)
         if receipt_upload:
-            if not csrf.valid(device, request.query_params.get(CSRF_FIELD)):
-                return render("error.html", 403, message=FORBIDDEN)
-            return None
+            return None  # checked above, before the body was read
         try:
             fields = parse_qs(body.decode("utf-8", "replace"), max_num_fields=MAX_FORM_FIELDS)
         except ValueError:  # more fields than any of our forms has
