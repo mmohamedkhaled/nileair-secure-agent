@@ -27,6 +27,14 @@ dependencies = [
     # Seed data (Ganna). Admission check (C-27) 4 Dec 2026: PyPI "Faker" by joke2k
     # (github.com/joke2k/faker), MIT, releases since 0.0.2 to 40.69.0, depends only on tzdata.
     "Faker>=40.69,<41",
+    # Intake parser (Ganna), runs in the parser sandbox (C-29). Admission check (C-27)
+    # 4 Dec 2026, all read from PyPI metadata and the project repos:
+    # pdfplumber by jsvine (github.com/jsvine/pdfplumber), MIT, pulls pdfminer.six (MIT);
+    # pypdfium2 by pypdfium2-team, BSD-3-Clause/Apache-2.0 (bundles PDFium);
+    # Pillow (python-pillow), MIT-CMU. Not PyMuPDF: AGPL-3.0 conflicts with our MIT licence.
+    "pdfplumber>=0.11.11,<0.12",
+    "pypdfium2>=5.15,<6",
+    "Pillow>=13,<14",
 ]
 
 [project.optional-dependencies]
