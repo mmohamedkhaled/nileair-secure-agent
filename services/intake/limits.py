@@ -4,6 +4,7 @@ MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # one receipt
 MAX_PAGES = 3  # per receipt
 MAX_UPLOADS_PER_CASE = 5  # attempts, rejected ones included (T-31)
 MAX_IMAGE_PIXELS = 25_000_000  # decompression-bomb guard
+MAX_RENDER_PIXELS = 25_000_000  # a PDF page at 300 dpi for OCR (Letter is about 8.4 MP)
 MAX_EXTRACTOR_CHARS = 8_000  # text sent to the extractor
 MAX_FACT_USD_CENTS = 1_000_000  # K5 CaseFact.amount_cents maximum ($10,000)
 

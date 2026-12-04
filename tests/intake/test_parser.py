@@ -104,3 +104,58 @@ def test_ocr_engine_reads_each_page():
 
     r = parse_document(clean_receipt_pdf(), UploadKind.PDF, max_pages=3, ocr=CountingOcr())
     assert CountingOcr.calls == 1 and r.pages[0].ocr_text == "Total EGP 1 700.00"
+
+
+def raw_pdf(objects):
+    """A PDF from raw object bodies (object 1 must be the catalog)."""
+    import io as _io
+
+    out = _io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for n, body in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % n + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1))
+    for off in offsets:
+        out.write(b"%010d 00000 n \n" % off)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+              % (len(objects) + 1, xref))  # fmt: skip
+    return out.getvalue()
+
+
+def one_page(media):
+    text = b"BT /F1 11 Tf 20 20 Td (Total EGP 1 700.00) Tj ET"
+    return raw_pdf([
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 4 0 R >>"
+        b" >> /Contents 5 0 R >>" % (media, media),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n" % len(text) + text + b"\nendstream",
+    ])  # fmt: skip
+
+
+def test_a_giant_page_is_refused_before_rendering():  # I-4 (review)
+    import time
+
+    assert parse_document(one_page(600), UploadKind.PDF, max_pages=3, ocr=None).ok
+    start = time.perf_counter()
+    r = parse_document(one_page(4000), UploadKind.PDF, max_pages=3, ocr=None)
+    assert not r.ok and r.error is Reason.UNPARSEABLE and time.perf_counter() - start < 2
+
+
+def test_a_page_tree_that_lies_about_its_count_is_refused():  # M-1 (review)
+    text = b"BT /F1 11 Tf 20 700 Td (Total EGP 1 700.00) Tj ET"
+    pages = [b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font"
+             b" << /F1 3 0 R >> >> /Contents 4 0 R >>"] * 5  # fmt: skip
+    pdf = raw_pdf([
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [5 0 R 6 0 R 7 0 R 8 0 R 9 0 R] /Count 1 >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n" % len(text) + text + b"\nendstream",
+        *pages,
+    ])  # fmt: skip
+    r = parse_document(pdf, UploadKind.PDF, max_pages=3, ocr=None)
+    assert not r.ok and r.error in (Reason.UNPARSEABLE, Reason.TOO_MANY_PAGES)

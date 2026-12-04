@@ -9,6 +9,7 @@ from typing import Any
 import pdfplumber
 import pypdfium2 as pdfium
 
+from intake.limits import MAX_RENDER_PIXELS
 from intake.models import Reason, UploadKind
 from intake.parser.dhash import dhash
 from intake.parser.image import preview_png
@@ -50,8 +51,14 @@ def parse_pdf(content: bytes, *, max_pages: int, ocr: OcrEngine | None) -> Parse
             return ParseResult(
                 ok=False, error=Reason.TOO_MANY_PAGES, kind=UploadKind.PDF, page_count=count
             )
+        for index in range(count):  # refuse pages too large to render, before any rendering
+            width, height = doc[index].get_size()
+            if width * height * OCR_SCALE**2 > MAX_RENDER_PIXELS:
+                return ParseResult(ok=False, error=Reason.UNPARSEABLE, kind=UploadKind.PDF)
         pages = []
         with pdfplumber.open(io.BytesIO(content)) as pdf:
+            if len(pdf.pages) != count:  # a page tree that lies about its size (review M-1)
+                return ParseResult(ok=False, error=Reason.UNPARSEABLE, kind=UploadKind.PDF)
             metadata = pdf.metadata or {}
             for index, page in enumerate(pdf.pages):
                 text_layer, visible, alnum = _page_text(page)

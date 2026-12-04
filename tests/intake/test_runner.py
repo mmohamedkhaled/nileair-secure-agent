@@ -53,3 +53,41 @@ def test_real_tesseract_reads_the_clean_receipt():
     r = InProcessRunner(TesseractOcr()).parse(clean_receipt_pdf(), UploadKind.PDF, 3)
     text = r.pages[0].ocr_text
     assert "1 700.00" in text or "1,700.00" in text or "1700.00" in text
+
+
+def test_posix_children_get_memory_and_cpu_limits():  # I-4 (review)
+    from intake.runner import CHILD_MEMORY_BYTES, resource_limiter
+
+    class FakeResource:
+        RLIMIT_AS, RLIMIT_CPU = "AS", "CPU"
+        calls = []
+
+        def setrlimit(self, which, limits):
+            self.calls.append((which, limits))
+
+    fake = FakeResource()
+    resource_limiter(fake, timeout_s=30.0)()
+    assert ("AS", (CHILD_MEMORY_BYTES, CHILD_MEMORY_BYTES)) in fake.calls
+    assert ("CPU", (31, 31)) in fake.calls
+
+
+def test_the_limiter_is_passed_to_the_child_only_on_posix(monkeypatch):
+    import subprocess
+
+    import intake.runner as runner
+
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(command, 1, b"", b"")
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    monkeypatch.setattr(runner, "_POSIX", True)
+    monkeypatch.setattr(runner, "_resource_module", lambda: object())
+    SubprocessRunner(ocr_mode="off").parse(b"%PDF-", UploadKind.PDF, 3)
+    assert callable(seen.get("preexec_fn"))
+    seen.clear()
+    monkeypatch.setattr(runner, "_POSIX", False)
+    SubprocessRunner(ocr_mode="off").parse(b"%PDF-", UploadKind.PDF, 3)
+    assert seen.get("preexec_fn") is None
