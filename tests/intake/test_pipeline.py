@@ -81,3 +81,19 @@ def test_different_receipts_in_other_cases_are_not_duplicates():
     # the same receipt again, now as a photo, is still caught
     photo = receipt_jpeg(CLEAN_RECEIPT_LINES)
     assert FactFlag.DUPLICATE in pipe.submit_receipt("C4", WINDOW, photo, None).flags
+
+
+def test_a_total_beyond_the_k5_maximum_goes_to_a_person_instead_of_crashing():
+    """I-1 (review): over $10,000 after conversion used to raise out of submit_receipt."""
+    huge_usd = {
+        **GOOD_REPLY,
+        "currency": "USD",
+        "total_cents": 1_000_001,
+        "line_item_cents": [1_000_001],
+    }
+    huge_egp = {**GOOD_REPLY, "total_cents": 60_000_000, "line_item_cents": [60_000_000]}
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=[huge_usd, huge_egp])
+    for case in ("C1", "C2"):
+        out = pipe.submit_receipt(case, WINDOW, clean_receipt_pdf(), None)
+        assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.SCHEMA_INVALID
+        assert pipe.uploads.get(out.upload_id).status is UploadStatus.NEEDS_REVIEW

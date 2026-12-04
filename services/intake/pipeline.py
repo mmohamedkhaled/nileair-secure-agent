@@ -26,7 +26,12 @@ from intake.extractor import extract
 from intake.facts_store import InMemoryCaseFactsStore
 from intake.filetypes import sniff
 from intake.hidden_text import check_hidden_text, visible_text
-from intake.limits import MAX_PAGES, MAX_UPLOAD_BYTES, MAX_UPLOADS_PER_CASE
+from intake.limits import (
+    MAX_FACT_USD_CENTS,
+    MAX_PAGES,
+    MAX_UPLOAD_BYTES,
+    MAX_UPLOADS_PER_CASE,
+)
 from intake.models import (
     DisruptionWindow,
     Reason,
@@ -114,6 +119,8 @@ class ReceiptPipeline:
 
         extraction = outcome.extraction
         checked = validate(extraction, window, self.facts.payable_facts(case_id), self.policy)
+        if checked.usd_cents > MAX_FACT_USD_CENTS:  # beyond K5: never a fact, a person decides
+            return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.SCHEMA_INVALID)
         flags = set(checked.flags) | tamper_flags(
             parsed, record.sha256, self.uploads, upload_id=record.upload_id
         )
