@@ -22,7 +22,7 @@ from intake.models import Reason, UploadStatus
 from intake.rates import ReceiptPolicy
 from intake.schema import Confidence, Currency, ReceiptExtraction
 from intake.store import RawStore, UploadStore
-from intake.validator import validate
+from intake.validator import cap_room, validate
 
 logger = logging.getLogger("intake")
 _STAFF_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -33,6 +33,7 @@ _REASON_CODE = re.compile(r"^[a-z_]{1,40}$")
 class ReviewItem:
     upload_id: str
     case_id: str
+    sha256: str  # the same value on two items means the same file
     fact_id: str | None
     flags: frozenset[FactFlag]
     reason: Reason | None
@@ -80,6 +81,7 @@ class ReceiptReview:
                 ReviewItem(
                     upload_id=record.upload_id,
                     case_id=record.case_id,
+                    sha256=record.sha256,
                     fact_id=record.fact_id,
                     flags=flags,
                     reason=reason,
@@ -101,6 +103,10 @@ class ReceiptReview:
         amount = fact.amount_cents if amount_cents is None else amount_cents
         if not 0 <= amount <= fact.amount_cents:
             raise ValueError("approval can only keep or lower the amount")
+        others = [f for f in self.facts.payable_facts(fact.case_id) if f.fact_id != fact_id]
+        room = cap_room(fact.expense_type, fact.expense_date, others, self.policy)
+        if room is not None and amount > room:  # an approval never takes a day past its cap
+            raise ValueError(f"over the cap: at most {max(room, 0)} cents can be approved")
         return self._decide(fact, staff, frozenset(), amount, "approve", None)
 
     def decline(self, fact_id: str, staff_id: str, reason_code: str) -> CaseFact:
@@ -138,6 +144,12 @@ class ReceiptReview:
         checked = validate(
             extraction, record.window, self.facts.payable_facts(record.case_id), self.policy
         )
+        flags = set(checked.flags)
+        if any(  # the same file already became a fact: never pay it twice (review I-2)
+            other.upload_id != upload_id and other.fact_id and other.sha256 == record.sha256
+            for other in self.uploads.by_sha256(record.sha256)
+        ):
+            flags.add(FactFlag.DUPLICATE)
         fact = CaseFact(
             fact_id=new_fact_id(),
             case_id=record.case_id,
@@ -146,7 +158,7 @@ class ReceiptReview:
             amount_cents=checked.usd_cents,
             currency="USD",
             expense_date=expense_date,
-            flags=checked.flags,
+            flags=frozenset(flags),
             original_amount_cents=amount_cents,
             original_currency=currency.value,
             decided_by=staff,

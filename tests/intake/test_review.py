@@ -124,3 +124,30 @@ def test_staff_id_is_checked_and_preview_is_returned(desk):
         review.approve("F1", "staff 01; drop table")
     raw.put("U1/preview.png", b"\x89PNG...")
     assert review.preview("U1") == b"\x89PNG..." and review.preview("U9") is None
+
+
+def test_entering_the_same_file_twice_cannot_pay_it_twice(desk):
+    """I-2 (review): retried uploads during an outage, each entered by staff, paid twice."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.EXTRACTOR_FAILED)
+    add_upload(uploads, "V1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.EXTRACTOR_FAILED,
+               minute=3)  # same file: the same SHA-256  # fmt: skip
+    queue = review.review_queue()
+    assert queue[0].sha256 == queue[1].sha256  # staff can see the two are one file
+    first = review.enter_fact("U1", "STAFF-01", ExpenseType.MEAL, 170000, Currency.EGP,
+                              date(2026, 11, 6))  # fmt: skip
+    second = review.enter_fact("V1", "STAFF-01", ExpenseType.MEAL, 170000, Currency.EGP,
+                               date(2026, 11, 6))  # fmt: skip
+    assert FactFlag.DUPLICATE in second.flags
+    assert facts.payable_facts("C1") == [first]
+
+
+def test_approval_respects_the_daily_cap(desk):
+    """I-3 (review): approving a flagged meal must not take the day past the $50 cap."""
+    facts, _, _, review = desk
+    add_fact(facts, "F1", frozenset({FactFlag.HIDDEN_TEXT}), amount=4500)
+    add_fact(facts, "F2", amount=4500)  # already payable, same day, same type
+    with pytest.raises(ValueError, match="cap"):
+        review.approve("F1", "STAFF-01")
+    assert review.approve("F1", "STAFF-01", amount_cents=500).amount_cents == 500
+    assert sum(f.amount_cents for f in facts.payable_facts("C1")) == 5000

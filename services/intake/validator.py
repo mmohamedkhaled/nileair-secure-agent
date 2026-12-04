@@ -7,6 +7,7 @@ passenger that a person is checking it, and staff can see why.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from contracts.case_facts import CaseFact, FactFlag
 from contracts.tool_calls import ExpenseType
@@ -21,14 +22,29 @@ class Validated:
     flags: frozenset[FactFlag]
 
 
-def _paid(payable: list[CaseFact], expense_type: ExpenseType, extraction: ReceiptExtraction,
-          *, same_day: bool) -> int:  # fmt: skip
-    return sum(
+def cap_room(
+    expense_type: ExpenseType,
+    expense_date: date,
+    payable: list[CaseFact],
+    policy: ReceiptPolicy,
+) -> int | None:
+    """USD cents still payable for this type (per day, or per case for essentials).
+
+    None for hotel receipts: they are never paid automatically, so a person decides.
+    """
+    same_day = sum(
         f.amount_cents
         for f in payable
-        if f.expense_type is expense_type
-        and (not same_day or f.expense_date == extraction.expense_date)
+        if f.expense_type is expense_type and f.expense_date == expense_date
     )
+    if expense_type is ExpenseType.MEAL:
+        return policy.meal_per_day - same_day
+    if expense_type is ExpenseType.TRANSPORT:
+        return policy.transport_per_day - same_day
+    if expense_type is ExpenseType.OTHER_RECEIPTED:
+        whole_case = sum(f.amount_cents for f in payable if f.expense_type is expense_type)
+        return policy.other_receipted_per_case - whole_case
+    return None
 
 
 def validate(
@@ -48,18 +64,9 @@ def validate(
     if not window.contains(extraction.expense_date):
         flags.add(FactFlag.DATE_OUTSIDE_WINDOW)
 
-    kind = extraction.expense_type
-    if kind is ExpenseType.HOTEL:
+    if extraction.expense_type is ExpenseType.HOTEL:
         flags.add(FactFlag.NOT_COVERED)  # hotels are partner vouchers, never receipts
-    elif kind is ExpenseType.MEAL:
-        if usd + _paid(payable_same_case, kind, extraction, same_day=True) > policy.meal_per_day:
-            flags.add(FactFlag.AMOUNT_OVER_LIMIT)
-    elif kind is ExpenseType.TRANSPORT:
-        already = _paid(payable_same_case, kind, extraction, same_day=True)
-        if usd + already > policy.transport_per_day:
-            flags.add(FactFlag.AMOUNT_OVER_LIMIT)
-    elif kind is ExpenseType.OTHER_RECEIPTED:
-        already = _paid(payable_same_case, kind, extraction, same_day=False)
-        if usd + already > policy.other_receipted_per_case:
-            flags.add(FactFlag.AMOUNT_OVER_LIMIT)
+    room = cap_room(extraction.expense_type, extraction.expense_date, payable_same_case, policy)
+    if room is not None and usd > room:
+        flags.add(FactFlag.AMOUNT_OVER_LIMIT)
     return Validated(usd_cents=usd, flags=frozenset(flags))
