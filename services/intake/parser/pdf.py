@@ -27,7 +27,7 @@ def _meta(metadata: dict[str, Any], key: str) -> str | None:
 
 
 def _page_text(page: Any) -> tuple[str, str, int]:
-    bbox = page.bbox
+    bbox = page.cropbox  # what a viewer shows; text outside it is hidden (design §6.4)
     hidden = [c for c in page.chars if is_hidden_char(c, bbox)]
     visible = page.filter(
         lambda obj: obj.get("object_type") != "char" or not is_hidden_char(obj, bbox)

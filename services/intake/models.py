@@ -37,6 +37,7 @@ class Reason(StrEnum):
     EXTRACTOR_FAILED = "extractor_failed"
     SCHEMA_INVALID = "schema_invalid"
     TOO_MANY_CHUNKS = "too_many_chunks"
+    OCR_UNAVAILABLE = "ocr_unavailable"
 
 
 @dataclass(frozen=True)

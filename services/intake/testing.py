@@ -37,6 +37,7 @@ def build_test_pipeline(
     ocr_lines: list[str] | None,
     reply: dict[str, Any] | Exception | list[dict[str, Any] | Exception],
     rng: Callable[[], float] = lambda: 0.99,
+    require_ocr: bool = True,
 ) -> tuple[ReceiptPipeline, FakeLLM]:
     """A pipeline on fakes. ``ocr_lines`` is what OCR "sees" (None: OCR off); ``reply`` is the
     extractor's scripted answer, or a list of answers for several uploads."""
@@ -52,5 +53,6 @@ def build_test_pipeline(
         raw=RawStore(),
         policy=ReceiptPolicy.load(),
         rng=rng,
+        require_ocr=require_ocr,
     )
     return pipeline, llm

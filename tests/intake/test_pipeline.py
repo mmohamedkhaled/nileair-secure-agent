@@ -97,3 +97,13 @@ def test_a_total_beyond_the_k5_maximum_goes_to_a_person_instead_of_crashing():
         out = pipe.submit_receipt(case, WINDOW, clean_receipt_pdf(), None)
         assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.SCHEMA_INVALID
         assert pipe.uploads.get(out.upload_id).status is UploadStatus.NEEDS_REVIEW
+
+
+def test_a_pdf_that_was_not_ocrd_goes_to_a_person():
+    """I-7 (review): without OCR only the styling check guards hidden text, so no auto-pay."""
+    pipe, llm = build_test_pipeline(ocr_lines=None, reply=GOOD_REPLY)
+    out = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.OCR_UNAVAILABLE
+    assert llm.requests == []
+    demo, _ = build_test_pipeline(ocr_lines=None, reply=GOOD_REPLY, require_ocr=False)
+    assert demo.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None).fact_id  # demo only

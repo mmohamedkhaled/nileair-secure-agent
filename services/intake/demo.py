@@ -67,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         uploads=UploadStore(),
         raw=RawStore(),
         policy=ReceiptPolicy.load(),
+        require_ocr=runner.ocr is not None,  # demo only: production always requires OCR
     )
 
     _heading(1, "What the receipt contains (every character a machine reads)")

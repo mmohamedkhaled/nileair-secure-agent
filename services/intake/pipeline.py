@@ -63,10 +63,15 @@ class ReceiptPipeline:
         policy: ReceiptPolicy,
         rng: Callable[[], float] = random.random,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        require_ocr: bool = True,
     ) -> None:
         self.runner, self.llm, self.policy = runner, llm, policy
         self.facts, self.uploads, self.raw = facts, uploads, raw
         self.rng, self.clock = rng, clock
+        # Without OCR only the styling check guards against hidden text, and it misses tricks
+        # such as text under a white box or clipped away (review I-7). Production keeps this
+        # True; only the demo turns it off, when Tesseract is missing.
+        self.require_ocr = require_ocr
         self.last_extractor_input: str | None = None  # for the demo script only
 
     def submit_receipt(
@@ -109,6 +114,8 @@ class ReceiptPipeline:
             self.raw.put(f"{record.upload_id}/preview.png", parsed.preview_png)
         if kind is not UploadKind.PDF and not any(p.ocr_text for p in parsed.pages):
             return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.UNREADABLE)
+        if self.require_ocr and any(p.ocr_text is None for p in parsed.pages):
+            return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.OCR_UNAVAILABLE)
 
         verdict = check_hidden_text(parsed)
         text = redact_receipt_text(visible_text(parsed), known)

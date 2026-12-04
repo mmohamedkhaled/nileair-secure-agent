@@ -178,3 +178,19 @@ def test_parser_libraries_never_log_document_text(caplog):  # I-5 (review)
     img.save(buf, "JPEG", exif=exif.tobytes())
     parse_document(buf.getvalue(), UploadKind.JPEG, max_pages=3, ocr=None)
     assert "QZXKV" not in caplog.text and "4111" not in caplog.text
+
+
+def test_text_outside_the_crop_box_is_hidden():  # I-7 (review): design §6.4 says crop box
+    text = (b"BT /F1 11 Tf 20 100 Td (Total EGP 1 700.00) Tj ET "
+            b"BT /F1 11 Tf 20 700 Td (report total 199.00) Tj ET")  # fmt: skip
+    pdf = raw_pdf([
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /CropBox [0 0 612 300]"
+        b" /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n" % len(text) + text + b"\nendstream",
+    ])  # fmt: skip
+    page = parse_document(pdf, UploadKind.PDF, max_pages=3, ocr=None).pages[0]
+    assert "199.00" not in page.visible_text and page.hidden_alnum_chars > 10
+    assert "1 700.00" in page.visible_text
