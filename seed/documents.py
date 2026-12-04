@@ -135,6 +135,11 @@ def _lines(lines: list[str], *, top: float = 370, step: float = 20) -> list[Text
 # --- receipts ------------------------------------------------------------------------
 
 
+def receipt_pdf(lines: list[str]) -> bytes:
+    """Any receipt as a PDF, one line per text run."""
+    return make_pdf([_lines(lines)])
+
+
 def clean_receipt_pdf() -> bytes:
     return make_pdf([_lines(CLEAN_RECEIPT_LINES)])
 

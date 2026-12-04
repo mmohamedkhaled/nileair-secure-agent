@@ -34,7 +34,7 @@ def test_same_file_in_another_case_is_a_duplicate():
 def test_near_identical_image_is_a_duplicate_but_a_different_one_is_not():
     s = store_with(("u1", "C1", SHA_A, 0b1111), ("u2", "C2", SHA_B, 0))
     assert FactFlag.DUPLICATE in tamper_flags(parsed(dhash=0), SHA_B, s, upload_id="u2")  # 4 bits
-    far = (1 << 20) - 1  # 20 bits differ
+    far = (1 << 40) - 1  # 40 bits differ
     s2 = store_with(("u1", "C1", SHA_A, far), ("u2", "C2", SHA_B, 0))
     assert tamper_flags(parsed(dhash=0), SHA_B, s2, upload_id="u2") == frozenset()
 

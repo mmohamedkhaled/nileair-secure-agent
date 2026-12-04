@@ -11,5 +11,5 @@ PARTNER_MAX_PAGES = 10
 PARTNER_MAX_CSV_ROWS = 2_000
 PARTNER_MAX_CHUNKS = 20  # per upload, and so per partner (an upload replaces all its chunks)
 
-DHASH_MAX_DISTANCE = 6  # Hamming distance at which two images count as the same receipt
+DHASH_MAX_DISTANCE = 24  # of 256 bits: the same receipt re-saved or re-photographed (dhash.py)
 REVIEW_SAMPLE_RATE = 20  # 1 in 20 payable facts is shown to staff after the fact

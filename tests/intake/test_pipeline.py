@@ -64,3 +64,20 @@ def test_logs_never_carry_document_text(caplog):
     assert "intake.fact_created" in caplog.text and "intake.rejected" in caplog.text
     for secret in ("Lotus", "Dinner", "1 700", "Cairo"):
         assert secret not in caplog.text
+
+
+def test_different_receipts_in_other_cases_are_not_duplicates():
+    """C-1 (review): an almost-blank-page hash made every receipt look like every other."""
+    from contracts.case_facts import FactFlag
+    from seed.documents import receipt_pdf
+
+    pharmacy = receipt_pdf(["Nile Pharmacy", "Terminal 2", "Date: 2026-11-06 22:40",
+                            "Charger 450.00", "Total EGP 450.00"])  # fmt: skip
+    taxi = receipt_jpeg(["Cairo Taxi Co", "Airport to Heliopolis", "Fare 300.00"])
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=[GOOD_REPLY] * 4)
+    pipe.submit_receipt("C1", WINDOW, clean_receipt_pdf(), None)
+    assert FactFlag.DUPLICATE not in pipe.submit_receipt("C2", WINDOW, pharmacy, None).flags
+    assert FactFlag.DUPLICATE not in pipe.submit_receipt("C3", WINDOW, taxi, None).flags
+    # the same receipt again, now as a photo, is still caught
+    photo = receipt_jpeg(CLEAN_RECEIPT_LINES)
+    assert FactFlag.DUPLICATE in pipe.submit_receipt("C4", WINDOW, photo, None).flags
