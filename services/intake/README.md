@@ -42,7 +42,14 @@ web app (session's case + window) ─► submit_receipt
 
 ```bash
 pytest tests/intake tests/verification   # no network, API key or Tesseract needed
-python -m intake.demo                    # the dual-LLM receipt canary (demo segment)
+
+# The dual-LLM receipt canary (demo segment), from the repo root.
+# Windows (PowerShell or Git Bash):
+PYTHONPATH="packages;services;." python -m intake.demo   # add --live for the real extractor
+# Linux or macOS:
+PYTHONPATH=packages:services:. python -m intake.demo
 ```
+
+In PowerShell, set the variable first: `$env:PYTHONPATH="packages;services;."`.
 
 Real OCR needs Tesseract installed, with English and Arabic data. The parser command refuses to run in Tesseract mode without it.
