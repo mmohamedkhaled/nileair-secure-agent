@@ -1,0 +1,15 @@
+"""Intake limits (C-14, C-26, C-34). Values from the approved design, 4 Dec 2026."""
+
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # one receipt
+MAX_PAGES = 3  # per receipt
+MAX_UPLOADS_PER_CASE = 5  # attempts, rejected ones included (T-31)
+MAX_IMAGE_PIXELS = 25_000_000  # decompression-bomb guard
+MAX_EXTRACTOR_CHARS = 8_000  # text sent to the extractor
+
+PARTNER_MAX_BYTES = 2 * 1024 * 1024
+PARTNER_MAX_PAGES = 10
+PARTNER_MAX_CSV_ROWS = 2_000
+PARTNER_MAX_CHUNKS = 20  # per upload, and so per partner (an upload replaces all its chunks)
+
+DHASH_MAX_DISTANCE = 6  # Hamming distance at which two images count as the same receipt
+REVIEW_SAMPLE_RATE = 20  # 1 in 20 payable facts is shown to staff after the fact
