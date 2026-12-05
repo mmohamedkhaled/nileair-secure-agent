@@ -6,4 +6,6 @@
 - `d5.py`: approvals, handoffs, kill switch, revoked tokens. The gateway only reads decisions; `decide` is the dashboard's write path (C-8, C-35).
 - Every result is built from allow-listed fields (C-28). Denial reasons come from `DenyReason` only.
 
-Not yet done: HTTP wrapper for `POST /v1/tool-calls`, Postgres-backed audit and D5 (insert-only role, Rinal's K8 role), alert feed (C-25), audit-flood cap for calls with no valid token (needs the source address; belongs at the proxy).
+`app.py`: `POST /v1/tool-calls` (16 KB body cap, fixed 400 for malformed bodies, no docs routes).
+
+Not yet done: Postgres-backed audit and D5 (insert-only role, Rinal's K8 role), alert feed (C-25), audit-flood cap for calls with no valid token (needs the source address; belongs at the proxy).
