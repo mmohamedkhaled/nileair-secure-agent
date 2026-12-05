@@ -61,8 +61,8 @@ _IATA = re.compile(r"^[A-Z]{3}$")
 _CABIN = re.compile(r"^[a-z_]{3,20}$")
 
 
-class FactsStore(Protocol):  # K5
-    def facts_for(self, case_id: str) -> list[CaseFact]: ...
+class FactsStore(Protocol):  # K5 CaseFactsStore; flagged facts are shown, never paid
+    def all_facts_for_display(self, case_id: str) -> list[CaseFact]: ...
 
 
 class FlightsClient(Protocol):  # the MCP flight server (4.2)
@@ -193,7 +193,7 @@ class Gateway:
                 segs = [s.model_dump(mode="json") for s in booking.segments]
                 return ok, {"segments": segs}
             case ToolName.GET_CASE_FACTS:
-                facts = self.facts.facts_for(case.case_id)
+                facts = self.facts.all_facts_for_display(case.case_id)
                 keep = {"expense_type", "amount_cents", "currency", "expense_date", "flags"}
                 return ok, {
                     "facts": [

@@ -142,3 +142,24 @@ def test_approval_is_used_once():
     assert lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["transport"]}).status is (
         ToolCallStatus.NEEDS_APPROVAL
     )
+
+
+def test_case_facts_show_flagged_facts_with_their_flags_and_only_allow_listed_fields():
+    from datetime import date
+
+    from contracts.case_facts import CaseFact, FactFlag
+    from contracts.tool_calls import ExpenseType
+
+    fact = CaseFact(
+        fact_id="F-1",
+        case_id="CASE-NA417-01",
+        upload_sha256="a" * 64,
+        expense_type=ExpenseType.MEAL,
+        amount_cents=1200,
+        currency="USD",
+        expense_date=date(2026, 12, 1),
+        flags=frozenset({FactFlag.DUPLICATE}),
+    )
+    r = GatewayLab(facts=[fact]).call(ToolName.GET_CASE_FACTS)
+    (got,) = r.result["facts"]
+    assert got["flags"] == ["duplicate"] and "fact_id" not in got and "upload_sha256" not in got

@@ -53,7 +53,7 @@ class FakeFacts:
     def __init__(self, facts=()):
         self.facts = list(facts)
 
-    def facts_for(self, case_id):
+    def all_facts_for_display(self, case_id):
         return [f for f in self.facts if f.case_id == case_id]
 
 
