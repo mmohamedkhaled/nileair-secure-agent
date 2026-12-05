@@ -30,7 +30,7 @@ Result for all of them reads "Pass on fakes (6 Dec 2026); real-service run pendi
 ## Changes from M1 to carry into the report
 
 1. **C-13 wording (Khaled, DD-47, DD-94).** "3 attempts per code" becomes "3 attempts per device, and at most 10 wrong attempts per code in total". The T-1 and T-36 rows need the new wording. I approved this in `khalil-review-of-khaled-requests.md`.
-2. **Temperature removed (Khaled, DD-01).** M1 says the agent runs at temperature 0.2 and the extractor at 0. The code sends none. The Section 5 model settings and the T-4/T-26 notes that mention a temperature need updating.
+2. **Temperature removed (Khaled, DD-01).** M1 says the agent runs at temperature 0.2 and the extractor at 0. The code sends none. Update every place M1 mentions a temperature (I checked only the model-settings paragraph).
 3. **C-17 enforcement moved to the gateway (DD-85).** The passenger's click only records the confirmation; the gateway checks it (single use, same session, 10 minutes, same flight, offered by a fresh search). This is stricter than M1 and the C-17 row should say so.
 4. **K3 additions (Mansour to confirm).** `RebookConfirmation`, `get_rebook_confirmation`, `session_id` on `record_rebook_confirmation`, `approved` flag on `issue_vouchers`. The `approved` flag is what lets C-8 hold: only the gateway sets it, from D5.
 5. **`jti` is not single-use (RQ-25).** M1 and K1 say "replay check on the token ID". One token serves a whole session, so `jti` is used for revocation, audit linkage and counters. Replay is limited by the session binding, the 30-minute expiry and the network rule that only the harness reaches the gateway.
