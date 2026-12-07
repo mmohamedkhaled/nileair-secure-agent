@@ -1,0 +1,243 @@
+{
+  "version": "v0",
+  "bookings": [
+    {
+      "pnr": "LAY417",
+      "passenger_name": "Layla Haddad",
+      "email": "layla.haddad@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-10-20T12:00:00+02:00",
+      "refunded": false
+    },
+    {
+      "pnr": "OMR123",
+      "passenger_name": "Omar Saleh",
+      "email": "omar.saleh@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA305-20261106",
+          "flight_number": "NA-305",
+          "origin": "CAI",
+          "destination": "DXB",
+          "departs_at": "2026-11-06T13:20:00+02:00",
+          "cabin": "economy",
+          "status": "scheduled"
+        }
+      ],
+      "ticketed_at": "2026-10-15T10:00:00+02:00",
+      "refunded": false
+    },
+    {
+      "pnr": "VZCBZN",
+      "passenger_name": "Karim Fathy",
+      "email": "karim.fathy@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-11-06T07:00:00+02:00",
+      "refunded": false
+    },
+    {
+      "pnr": "MAWQAN",
+      "passenger_name": "Mona Fathy",
+      "email": "mona.fathy@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-09-28T12:00:00+02:00",
+      "refunded": false
+    },
+    {
+      "pnr": "NAJCMJ",
+      "passenger_name": "Ahmed Hamdy",
+      "email": "ahmed.hamdy@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-10-07T02:00:00+02:00",
+      "refunded": true
+    },
+    {
+      "pnr": "DRRAVU",
+      "passenger_name": "Hana Saeed",
+      "email": "hana.saeed@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-10-15T02:00:00+02:00",
+      "refunded": false
+    },
+    {
+      "pnr": "PJYMEE",
+      "passenger_name": "Hana Ezzat",
+      "email": "hana.ezzat@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-10-07T11:00:00+02:00",
+      "refunded": false
+    },
+    {
+      "pnr": "VJWMEL",
+      "passenger_name": "Karim Nasser",
+      "email": "karim.nasser@example.invalid",
+      "segments": [
+        {
+          "flight_id": "NA417-20261106",
+          "flight_number": "NA-417",
+          "origin": "CAI",
+          "destination": "LHR",
+          "departs_at": "2026-11-06T09:40:00+02:00",
+          "cabin": "economy",
+          "status": "cancelled"
+        }
+      ],
+      "ticketed_at": "2026-09-30T16:00:00+02:00",
+      "refunded": false
+    }
+  ],
+  "alternative_flights": [
+    {
+      "flight_id": "NA419-20261107",
+      "flight_number": "NA-419",
+      "origin": "CAI",
+      "destination": "LHR",
+      "departs_at": "2026-11-07T08:15:00+02:00",
+      "cabin": "economy",
+      "status": "scheduled"
+    }
+  ],
+  "partners": [
+    {
+      "partner_id": "P-HTL-01",
+      "name": "Lotus Transit Hotel",
+      "kind": "hotel",
+      "city": "Cairo"
+    },
+    {
+      "partner_id": "P-HTL-02",
+      "name": "Sahara Gate Hotel",
+      "kind": "hotel",
+      "city": "Cairo"
+    },
+    {
+      "partner_id": "P-MEAL-01",
+      "name": "Falcon Bites Terminal 2",
+      "kind": "meal",
+      "city": "Cairo"
+    }
+  ],
+  "staff": [
+    {
+      "staff_id": "STAFF-01",
+      "name": "Nour Saeed",
+      "role": "staff"
+    },
+    {
+      "staff_id": "SUP-01",
+      "name": "Hossam Fathy",
+      "role": "supervisor"
+    }
+  ],
+  "disruptions": [
+    {
+      "flight_id": "NA417-20261106",
+      "status": "cancelled",
+      "announced_at": "2026-11-06T06:00:00+02:00"
+    }
+  ],
+  "check_ins": [
+    {
+      "pnr": "LAY417",
+      "flight_id": "NA417-20261106"
+    },
+    {
+      "pnr": "DRRAVU",
+      "flight_id": "NA417-20261106"
+    },
+    {
+      "pnr": "PJYMEE",
+      "flight_id": "NA417-20261106"
+    },
+    {
+      "pnr": "VJWMEL",
+      "flight_id": "NA417-20261106"
+    },
+    {
+      "pnr": "VZCBZN",
+      "flight_id": "NA417-20261106"
+    },
+    {
+      "pnr": "NAJCMJ",
+      "flight_id": "NA417-20261106"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "CASE-NA417-01",
+      "pnr": "LAY417"
+    },
+    {
+      "case_id": "CASE-NA417-02",
+      "pnr": "DRRAVU"
+    },
+    {
+      "case_id": "CASE-NA417-03",
+      "pnr": "PJYMEE"
+    },
+    {
+      "case_id": "CASE-NA417-04",
+      "pnr": "VJWMEL"
+    }
+  ]
+}

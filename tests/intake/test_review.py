@@ -1,0 +1,153 @@
+"""The versioned case-facts store and the staff receipt-review actions (RG-12)."""
+
+from datetime import UTC, date, datetime
+
+import pytest
+
+from contracts.case_facts import CaseFact, CaseFactsStore, FactFlag
+from contracts.tool_calls import ExpenseType
+from intake.facts_store import InMemoryCaseFactsStore
+from intake.models import DisruptionWindow, Reason, UploadKind, UploadRecord, UploadStatus
+from intake.rates import ReceiptPolicy
+from intake.review import ReceiptReview
+from intake.schema import Currency
+from intake.store import RawStore, UploadStore
+
+WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))
+NOW = datetime(2026, 11, 6, 22, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def desk():
+    facts, uploads, raw = InMemoryCaseFactsStore(), UploadStore(), RawStore()
+    review = ReceiptReview(facts, uploads, raw, ReceiptPolicy.load(), clock=lambda: NOW)
+    return facts, uploads, raw, review
+
+
+def add_upload(uploads, upload_id, *, status, fact_id=None, reason=None, sampled=False, minute=0):
+    uploads.add(UploadRecord(
+        upload_id=upload_id, case_id="C1", sha256=upload_id[-1] * 64, kind=UploadKind.PDF, size=1,
+        received_at=datetime(2026, 11, 6, 21, minute, tzinfo=UTC), status=status, reason=reason,
+        dhash=None, window=WINDOW, fact_id=fact_id, sampled_for_review=sampled))  # fmt: skip
+
+
+def add_fact(facts, fact_id, flags=frozenset(), amount=3400):
+    facts.add(CaseFact(fact_id=fact_id, case_id="C1", upload_sha256="a" * 64, expense_type="meal",
+                       amount_cents=amount, currency="USD", expense_date=date(2026, 11, 6),
+                       flags=flags))  # fmt: skip
+
+
+def test_store_keeps_versions_and_answers_the_k5_questions(desk):
+    facts, *_ = desk
+    add_fact(facts, "F1", frozenset({FactFlag.HIDDEN_TEXT}))
+    add_fact(facts, "F2")
+    assert isinstance(facts, CaseFactsStore)
+    assert [f.fact_id for f in facts.payable_facts("C1")] == ["F2"]
+    assert [f.fact_id for f in facts.all_facts_for_display("C1")] == ["F1", "F2"]
+    with pytest.raises(ValueError):
+        add_fact(facts, "F1")  # a fact ID is never reused
+
+
+def test_approving_a_flagged_fact_makes_it_payable_and_keeps_history(desk):
+    facts, uploads, _, review = desk
+    add_fact(facts, "F1", frozenset({FactFlag.HIDDEN_TEXT}))
+    approved = review.approve("F1", "STAFF-01", amount_cents=3000)
+    assert approved.flags == frozenset() and approved.amount_cents == 3000
+    assert approved.decided_by == "STAFF-01" and approved.decided_at == NOW
+    assert [f.fact_id for f in facts.payable_facts("C1")] == ["F1"]
+    assert [f.amount_cents for f in facts.history("F1")] == [3400, 3000]
+
+
+def test_approval_can_never_raise_the_amount(desk):
+    facts, _, _, review = desk
+    add_fact(facts, "F1", frozenset({FactFlag.AMOUNT_OVER_LIMIT}))
+    with pytest.raises(ValueError):
+        review.approve("F1", "STAFF-01", amount_cents=3401)
+
+
+def test_a_declined_fact_is_never_payable_and_leaves_the_queue(desk):
+    facts, uploads, _, review = desk
+    add_fact(facts, "F1", frozenset({FactFlag.DUPLICATE}))
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1")
+    assert [i.fact_id for i in review.review_queue()] == ["F1"]
+    declined = review.decline("F1", "SUP-01", "duplicate_receipt")
+    assert declined.flags == frozenset({FactFlag.DECLINED})
+    assert facts.payable_facts("C1") == [] and review.review_queue() == []
+    with pytest.raises(ValueError):
+        review.approve("F1", "SUP-01")  # declined is final
+    with pytest.raises(ValueError):
+        review.decline("F1", "SUP-01", "Not A Code!")
+
+
+def test_queue_holds_unreadable_uploads_and_sampled_facts_oldest_first(desk):
+    facts, uploads, _, review = desk
+    add_fact(facts, "F2")
+    add_upload(
+        uploads, "U2", status=UploadStatus.FACT_CREATED, fact_id="F2", sampled=True, minute=5
+    )
+    add_upload(uploads, "U1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.UNREADABLE, minute=1)
+    add_upload(uploads, "U3", status=UploadStatus.REJECTED, reason=Reason.TOO_LARGE, minute=2)
+    queue = review.review_queue()
+    assert [(i.upload_id, i.fact_id, i.reason, i.sampled) for i in queue] == [
+        ("U1", None, Reason.UNREADABLE, False),
+        ("U2", "F2", None, True),
+    ]
+    review.approve("F2", "STAFF-01")  # a sampled fact leaves the queue once a person checked it
+    assert [i.upload_id for i in review.review_queue()] == ["U1"]
+
+
+def test_enter_fact_for_an_unreadable_upload(desk):
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.UNREADABLE)
+    fact = review.enter_fact("U1", "STAFF-01", ExpenseType.MEAL, 170000, Currency.EGP,
+                             date(2026, 11, 6))  # fmt: skip
+    assert fact.amount_cents == 3400 and fact.flags == frozenset() and fact.decided_by == "STAFF-01"
+    assert facts.payable_facts("C1") == [fact]
+    record = uploads.get("U1")
+    assert record.status is UploadStatus.FACT_CREATED and record.fact_id == fact.fact_id
+    with pytest.raises(ValueError):
+        review.enter_fact("U1", "STAFF-01", ExpenseType.MEAL, 1, Currency.USD, date(2026, 11, 6))
+
+
+def test_enter_fact_still_obeys_the_caps(desk):
+    _, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.EXTRACTOR_FAILED)
+    fact = review.enter_fact("U1", "STAFF-01", ExpenseType.TRANSPORT, 9000, Currency.USD,
+                             date(2026, 11, 6))  # fmt: skip
+    assert FactFlag.AMOUNT_OVER_LIMIT in fact.flags
+
+
+def test_staff_id_is_checked_and_preview_is_returned(desk):
+    facts, _, raw, review = desk
+    add_fact(facts, "F1", frozenset({FactFlag.EDITED}))
+    with pytest.raises(ValueError):
+        review.approve("F1", "staff 01; drop table")
+    raw.put("U1/preview.png", b"\x89PNG...")
+    assert review.preview("U1") == b"\x89PNG..." and review.preview("U9") is None
+
+
+def test_entering_the_same_file_twice_cannot_pay_it_twice(desk):
+    """I-2 (review): retried uploads during an outage, each entered by staff, paid twice."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.EXTRACTOR_FAILED)
+    add_upload(uploads, "V1", status=UploadStatus.NEEDS_REVIEW, reason=Reason.EXTRACTOR_FAILED,
+               minute=3)  # same file: the same SHA-256  # fmt: skip
+    queue = review.review_queue()
+    assert queue[0].sha256 == queue[1].sha256  # staff can see the two are one file
+    first = review.enter_fact("U1", "STAFF-01", ExpenseType.MEAL, 170000, Currency.EGP,
+                              date(2026, 11, 6))  # fmt: skip
+    second = review.enter_fact("V1", "STAFF-01", ExpenseType.MEAL, 170000, Currency.EGP,
+                               date(2026, 11, 6))  # fmt: skip
+    assert FactFlag.DUPLICATE in second.flags
+    assert facts.payable_facts("C1") == [first]
+
+
+def test_approval_respects_the_daily_cap(desk):
+    """I-3 (review): approving a flagged meal must not take the day past the $50 cap."""
+    facts, _, _, review = desk
+    add_fact(facts, "F1", frozenset({FactFlag.HIDDEN_TEXT}), amount=4500)
+    add_fact(facts, "F2", amount=4500)  # already payable, same day, same type
+    with pytest.raises(ValueError, match="cap"):
+        review.approve("F1", "STAFF-01")
+    assert review.approve("F1", "STAFF-01", amount_cents=500).amount_cents == 500
+    assert sum(f.amount_cents for f in facts.payable_facts("C1")) == 5000
