@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block main %}
+<h1>Audit log</h1>
+<p>Newest first. Hash chain: {% if chain_ok is none %}not checked{% elif chain_ok %}intact{% else %}<strong>BROKEN: report to the Security Architect</strong>{% endif %}. Passenger details are {{ "shown" if show_pii else "masked" }}.</p>
+{% if me.supervisor and not show_pii %}
+<form method="post" action="/audit/unmask">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <label>Reason to see passenger details for 15 minutes (logged) <input name="reason" minlength="10" maxlength="200" required size="50"></label>
+  <button type="submit">Show details</button>
+</form>
+{% endif %}
+<table>
+  <tr><th>#</th><th>Time (UTC)</th><th>Actor</th><th>Case</th><th>Tool</th><th>Status</th><th>Detail</th><th>Arguments (as written, unverified)</th><th>Hash</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.e.seq }}</td><td>{{ r.e.at.strftime("%Y-%m-%d %H:%M:%S") }}</td><td>{{ r.e.actor.value }}</td><td>{{ r.e.case_id or "" }}</td>
+    <td>{{ r.e.tool.value if r.e.tool else "" }}</td><td>{{ r.e.status.value if r.e.status else "" }}</td>
+    <td class="text">{{ r.detail }}</td><td class="text">{{ r.args }}</td><td>{{ r.e.hash[:12] }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

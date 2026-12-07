@@ -1,7 +1,7 @@
 from gateway_lab import GatewayLab, flight
 
 from contracts.audit import Decision
-from contracts.core_services import CaseState
+from contracts.core_services import CaseState, LimitReached
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import DenyReason, ToolCallStatus
 
@@ -93,6 +93,43 @@ def test_handoff_makes_the_token_useless_and_second_handoff_is_refused():
     assert lab.call(ToolName.HANDOFF_TO_HUMAN, {"reason": "help"}, tok).status is OK
     assert lab.call(ToolName.GET_BOOKING, token=tok).reason == DenyReason.HANDED_OFF
     assert lab.call(ToolName.GET_BOOKING).reason == DenyReason.HANDED_OFF  # a fresh token too
+
+
+def test_handoff_reaches_k3_and_is_listed():
+    lab = GatewayLab()
+    assert lab.call(ToolName.HANDOFF_TO_HUMAN, {"reason": "help"}).status is OK
+    assert lab.core.get_case("CASE-NA417-01").state is CaseState.HANDED_OFF
+    assert lab.d5.handoff_cases() == ["CASE-NA417-01"]
+
+
+def test_agent_stays_off_the_case_when_k3_fails_the_handoff(monkeypatch):
+    lab = GatewayLab()
+
+    def down(case_id):
+        raise RuntimeError("K3 down")
+
+    monkeypatch.setattr(lab.core, "hand_off", down)
+    r = lab.call(ToolName.HANDOFF_TO_HUMAN, {"reason": "help"})
+    assert r.reason == DenyReason.INTERNAL_ERROR
+    assert lab.call(ToolName.GET_BOOKING).reason == DenyReason.HANDED_OFF
+
+
+def test_vouchers_before_the_flight_choice_do_not_lose_the_rebooking():
+    lab = GatewayLab()
+    assert lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["meal"]}).status is OK
+    r = lab.call(ToolName.REBOOK_PASSENGER, {"flight_id": "NA-419"})
+    assert r.reason == DenyReason.NEEDS_CONFIRMATION  # past the step gate, click still needed
+
+
+def test_a_hard_k3_limit_is_reported_as_a_limit(monkeypatch):
+    lab = GatewayLab()
+
+    def capped(*args, **kwargs):
+        raise LimitReached("daily voucher cap")
+
+    monkeypatch.setattr(lab.core, "issue_vouchers", capped)
+    r = lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["meal"]})
+    assert r.status is ToolCallStatus.DENIED and r.reason == DenyReason.LIMIT_REACHED
 
 
 def test_kill_switch_stops_everything_then_resumes():

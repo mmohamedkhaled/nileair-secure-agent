@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NileAir staff{% endblock %}</title>
+  <link rel="stylesheet" href="/static/staff.css">
+</head>
+<body>
+  {% if kill and kill.engaged %}<div class="kill" role="alert">Kill switch engaged by {{ kill.changed_by }} at {{ kill.changed_at.strftime("%Y-%m-%d %H:%M UTC") }}: every agent action is stopped. Reason: {{ kill.reason }}</div>{% endif %}
+  <header>
+    <strong>NileAir staff</strong>
+    {% if me %}
+      <a href="/cases">Cases</a>
+      {% if me.supervisor %}<a href="/approvals">Approvals</a><a href="/kill">Kill switch</a>{% endif %}
+      <a href="/audit">Audit log</a>
+      <a href="/ops">Flight-ops events</a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        {{ me.name }} ({{ me.staff_id }}, {{ "supervisor" if me.supervisor else "CS staff" }})
+        <button type="submit">Sign out</button>
+      </form>
+    {% endif %}
+  </header>
+  <main>{% block main %}{% endblock %}</main>
+</body>
+</html>

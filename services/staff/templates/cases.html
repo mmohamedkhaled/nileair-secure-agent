@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Cases{% endblock %}
+{% block main %}
+<h1>{{ "All cases" if me.supervisor else "Your cases" }}</h1>
+{% if not me.supervisor %}<p class="note">You see the cases a supervisor has assigned to you.</p>{% else %}<p class="note">Passenger details are masked until you give a reason on the case page. Every view is logged.</p>{% endif %}
+<table>
+  <tr><th>Case</th><th>Passenger</th><th>Disrupted flight</th><th>State</th><th>Vouchers</th><th>Handed off</th><th>Pending approvals</th><th>Assigned to</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="/cases/{{ r.case.case_id }}">{{ r.case.case_id }}</a></td>
+    <td>{{ r.passenger }}</td>
+    <td>{{ r.flight }}</td>
+    <td>{{ r.case.state.value }}</td>
+    <td>{{ r.case.total_issued_cents | money }}</td>
+    <td>{{ "yes" if r.handoff else "" }}</td>
+    <td>{{ r.pending or "" }}</td>
+    <td>{{ r.assignee or "" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8">No cases.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
