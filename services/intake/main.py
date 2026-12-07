@@ -62,16 +62,11 @@ def sweep(folder: Path) -> int:
 
 def load_partner_embedder() -> Embedder | None:
     """The real model through the checksum loader, or None if it cannot be loaded here."""
+    from retrieval.embedder import BgeEmbedder
+    from supplychain.models import ModelIntegrityError
+
     try:
-        from retrieval.embedder import BgeEmbedder
-        from supplychain.models import EMBEDDER, ModelIntegrityError, load_model
-
-        cache = os.environ.get(Env.MODEL_CACHE_DIR) or None
-
-        def load(repo_id: str, revision: str, sha256: str) -> str:
-            return str(load_model(repo_id, revision, sha256, cache_dir=cache))
-
-        return BgeEmbedder(load, EMBEDDER.revision, EMBEDDER.sha256)
+        return BgeEmbedder.from_checked_model(os.environ.get(Env.MODEL_CACHE_DIR) or None)
     except ImportError:
         logger.warning("intake.partner_uploads_off cause=no_model_library")
     except (OSError, ModelIntegrityError):

@@ -66,6 +66,19 @@ class BgeEmbedder:
         self.dim = DIM
         self._model = SentenceTransformer(load_model(self.REPO_ID, revision, sha256), device="cpu")
 
+    @classmethod
+    def from_checked_model(cls, cache_dir: str | None = None) -> BgeEmbedder:
+        """The pinned model (``supplychain.models.EMBEDDER``), verified by Rinal's checksum
+        loader before it is loaded (C-20, RG-22). Raises ImportError without the
+        ``embeddings`` extra, before anything is downloaded, and ``ModelIntegrityError`` if a
+        check fails."""
+        from supplychain.models import EMBEDDER, load_model
+
+        def load(repo_id: str, revision: str, sha256: str) -> str:
+            return str(load_model(repo_id, revision, sha256, cache_dir=cache_dir))
+
+        return cls(load, EMBEDDER.revision, EMBEDDER.sha256)
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         vectors = self._model.encode(texts, normalize_embeddings=True)
         return [[float(x) for x in v] for v in vectors]
