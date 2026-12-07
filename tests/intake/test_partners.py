@@ -98,6 +98,30 @@ def test_issue_key_command_prints_the_key_once_and_stores_its_hash(tmp_path, cap
     assert main(["issue-key", "bad id!", "--store", str(store)]) == 2
 
 
+class CountingEmbedder(HashingEmbedder):
+    def __init__(self) -> None:
+        super().__init__()
+        self.embedded = 0
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.embedded += len(texts)
+        return super().embed_documents(texts)
+
+
+def test_a_flood_is_refused_before_any_chunk_is_embedded():
+    """Khalil's review of #4 (T-22): the cap ran after every chunk was embedded and compared
+    with every kept one, so a sheet inside the size and row limits cost seconds of CPU."""
+    embedder = CountingEmbedder()
+    service = PartnerUploads(runner=InProcessRunner(), embedder=embedder,
+                             index=InMemoryVectorIndex(), partner_ids=PARTNERS)  # fmt: skip
+    rows = ["partner,offer,details"] + [
+        f"Lotus,room {i}," + " ".join(f"word{i}x{j}" for j in range(30)) for i in range(1999)
+    ]
+    out = service.upload("P-HTL-01", ("\n".join(rows) + "\n").encode(), UploadKind.CSV)
+    assert not out.accepted and out.reason is Reason.TOO_MANY_CHUNKS
+    assert embedder.embedded == 0
+
+
 def test_more_than_twenty_distinct_chunks_is_refused_and_keeps_the_old_ones(uploads):
     service, index = uploads
     service.upload("P-HTL-01", clean_rate_sheet_csv("Lotus Transit Hotel"), UploadKind.CSV)

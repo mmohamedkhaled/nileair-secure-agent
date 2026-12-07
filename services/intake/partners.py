@@ -30,6 +30,7 @@ from intake.limits import (
     PARTNER_MAX_CHUNKS,
     PARTNER_MAX_CSV_ROWS,
     PARTNER_MAX_PAGES,
+    PARTNER_MAX_RAW_CHUNKS,
 )
 from intake.models import Reason, UploadKind
 from intake.runner import ParserRunner
@@ -143,6 +144,9 @@ class PartnerUploads:
 
         doc = Doc(f"partner/{partner_id}/{sha[:12]}", sha[:12], text)
         chunks = chunk_plain(doc, ChunkSource.PARTNER)
+        if len(chunks) > PARTNER_MAX_RAW_CHUNKS:  # refuse a flood before paying to embed it
+            logger.info("intake.partner_rejected partner=%s reason=too_many_chunks", partner_id)
+            return _refused(Reason.TOO_MANY_CHUNKS)
         vectors = self.embedder.embed_documents([c.text for c in chunks])
         items: list = []
         seen: set[str] = set()
