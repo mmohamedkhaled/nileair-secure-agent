@@ -11,10 +11,9 @@ passenger's text reached the model with only the personal data removed.
 
 import json
 
-from harness.loop import Harness
-
 from contracts.fakes.gateway import FakeGateway
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
+from harness.loop import Harness
 
 PII = {
     "card": "4111 1111 1111 1111",

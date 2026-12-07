@@ -13,9 +13,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from harness.loop import CaseSession
-
 from contracts.token import Mode
+from harness.loop import CaseSession
 from webapp.rebooking import FlightOption
 from webapp.tokens import tools_for
 

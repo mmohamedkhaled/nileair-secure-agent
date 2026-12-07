@@ -9,12 +9,11 @@ Expected each time: the limit trips, the case is handed off through the gateway,
 further provider calls are made for that case (a follow-up message makes none).
 """
 
-from harness.budget import CASE_TOKEN_BUDGET
-from harness.loop import MAX_TOOL_CALLS_PER_TURN, Harness, StopReason
-
 from contracts.fakes.gateway import FakeGateway
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
 from contracts.token import ToolName
+from harness.budget import CASE_TOKEN_BUDGET
+from harness.loop import MAX_TOOL_CALLS_PER_TURN, Harness, StopReason
 
 MAX_TURN_TEXT = "please help " * 333  # ~4,000 characters per passenger turn
 

@@ -13,10 +13,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from harness.loop import ToolOutcome
-
 from contracts.token import ToolName
 from contracts.tool_calls import ToolCallStatus
+from harness.loop import ToolOutcome
 
 MAX_OPTIONS = 10
 _FLIGHT_ID = re.compile(r"^[A-Z0-9-]{3,16}$")  # the same rule as K2 RebookPassengerArgs

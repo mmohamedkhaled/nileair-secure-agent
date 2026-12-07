@@ -33,8 +33,6 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
 
-from llm_client.interface import LLMClient, LLMError, ProviderUnavailable, ToolCall
-from llm_client.redaction import Redacted, redact_messages
 from pydantic import ValidationError
 
 from contracts.token import Mode, ToolName
@@ -43,6 +41,8 @@ from harness.budget import RollingTokenMeter, budget_for, estimate_call_tokens
 from harness.context import build_context, tool_result_block
 from harness.memory import ConversationMemory
 from harness.spotlight import Source, spotlight
+from llm_client.interface import LLMClient, LLMError, ProviderUnavailable, ToolCall
+from llm_client.redaction import Redacted, redact_messages
 
 logger = logging.getLogger(__name__)
 

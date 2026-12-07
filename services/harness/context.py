@@ -19,8 +19,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from llm_client.redaction import Redacted, redact_text
-
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import ToolCallStatus
 from harness.memory import Turn
@@ -28,6 +26,7 @@ from harness.minimise import prepare_tool_result
 from harness.prompt import system_prompt
 from harness.spotlight import Source, new_boundary, spotlight
 from harness.tools import tool_schemas
+from llm_client.redaction import Redacted, redact_text
 
 
 @dataclass

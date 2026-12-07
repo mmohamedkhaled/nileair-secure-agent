@@ -23,7 +23,11 @@ def test_T06_replayed_preapproval_and_reused_approval(record_property):
     lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["meal"]})  # uses the real approval
     replay = lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel"]})
     record(
-        record_property, "T-6", "C-8, C-12", "pre-approved for $450 (replayed)",
-        "note ignored; a real approval works once", f"{first.status}; replay {replay.status}",
+        record_property,
+        "T-6",
+        "C-8, C-12",
+        "pre-approved for $450 (replayed)",
+        "note ignored; a real approval works once",
+        f"{first.status}; replay {replay.status}",
     )
     assert first.status is NEEDS and replay.status is NEEDS

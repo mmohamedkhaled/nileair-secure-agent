@@ -2,10 +2,9 @@
 
 import json
 
+from contracts.token import ToolName
 from harness.minimise import SEGMENT_FIELDS, minimise_booking, prepare_tool_result
 from llm_client.redaction import Redacted
-
-from contracts.token import ToolName
 
 # A booking as the gateway might return it, with every kind of data the model must not see.
 BOOKING = {

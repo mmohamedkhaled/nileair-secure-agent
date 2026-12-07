@@ -1,0 +1,12 @@
+# Build context for infra/ images (Rinal). Only packages/, services/, requirements/ and infra/
+# are copied, but keep secrets, local environments and build debris out of the context too.
+**
+!packages/
+!services/
+!requirements/
+!infra/
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache

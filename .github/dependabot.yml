@@ -1,0 +1,20 @@
+# Update path for pinned dependencies (M1 Appendix 1, "Dependabot ... -> reviewed PR").
+# Owner: Rinal. Every update arrives as a PR that must pass all CI gates, including the
+# admission check for any new package (C-27). Same 7-day cooldown as uv.lock (C-20).
+version: 2
+updates:
+  - package-ecosystem: github-actions   # SHAs move with the tag comment
+    directory: /
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    labels: [dependencies]
+  - package-ecosystem: uv               # pyproject.toml + uv.lock (run infra/scripts/lock.sh after)
+    directory: /
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    labels: [dependencies]
+  - package-ecosystem: docker           # base-image digests
+    directories: [/infra/docker, /infra/sandbox]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    labels: [dependencies]

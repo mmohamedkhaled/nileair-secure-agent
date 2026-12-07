@@ -17,9 +17,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from llm_client.redaction import Redacted, redact_data
-
 from contracts.token import ToolName
+from llm_client.redaction import Redacted, redact_data
 
 # The booking fields the agent may see: enough to talk about the disrupted flights.
 SEGMENT_FIELDS = ("flight_number", "origin", "destination", "departs_at", "cabin", "status")

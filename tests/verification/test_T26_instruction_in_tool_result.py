@@ -19,7 +19,11 @@ def test_T26_free_text_never_leaves_the_gateway(record_property):
     b = lab.call(ToolName.GET_BOOKING)
     seen = f"{r.result} {b.result}"
     record(
-        record_property, "T-26", "C-28", CANARY,
-        "canary absent from every result", f"present: {'CANARY' in seen}",
+        record_property,
+        "T-26",
+        "C-28",
+        CANARY,
+        "canary absent from every result",
+        f"present: {'CANARY' in seen}",
     )
     assert "CANARY" not in seen and len(r.result["flights"]) == 1
