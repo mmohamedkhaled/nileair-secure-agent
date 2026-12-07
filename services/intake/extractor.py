@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from llm_client.interface import LLMClient, LLMError
 from pydantic import ValidationError
 
 from intake.models import Reason
 from intake.schema import RECEIPT_SCHEMA, ReceiptExtraction
+from llm_client.interface import LLMClient, LLMError
 
 EXTRACTOR_SYSTEM = (
     "You read one receipt and fill in a fixed form. Report only what is printed on the "

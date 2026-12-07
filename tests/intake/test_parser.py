@@ -1,11 +1,5 @@
 """The sandboxed parser: text layer, visible text, metadata, dHash and preview. It never raises."""
 
-from intake.models import Reason, UploadKind
-from intake.parser import parse_document
-from intake.parser.dhash import hamming
-from intake.parser.result import ParseResult
-from intake.parser.styling import is_hidden_char
-
 from seed.documents import (
     CLEAN_RECEIPT_LINES,
     clean_receipt_pdf,
@@ -15,6 +9,12 @@ from seed.documents import (
     hidden_total_receipt_pdf,
     receipt_jpeg,
 )
+
+from intake.models import Reason, UploadKind
+from intake.parser import parse_document
+from intake.parser.dhash import hamming
+from intake.parser.result import ParseResult
+from intake.parser.styling import is_hidden_char
 
 BOX = (0, 0, 300, 400)
 

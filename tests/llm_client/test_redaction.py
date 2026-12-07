@@ -5,6 +5,7 @@ addresses, and email addresses on example.invalid.
 """
 
 import pytest
+
 from llm_client.redaction import (
     Redacted,
     luhn_ok,

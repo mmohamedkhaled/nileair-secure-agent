@@ -1,0 +1,44 @@
+# Who must review a change, by directory (work plan: "Stay in your directories").
+# With "require review from Code Owners" on main, a PR touching someone else's slice needs
+# that owner's approval. The last matching line wins.
+#   Mohamed Khaled  @mmohamedkhaled   Omar Khalil   @omarramy22   Omar Ganna  @Kancipher
+#   Mohamed Mansour @Hamdy1337        Rinal Mohamed @Rinal-M
+# (Hamdy1337 = Mansour inferred from the collaborator list; Mansour, please confirm.)
+
+*                         @mmohamedkhaled
+
+/services/webapp/         @mmohamedkhaled
+/services/harness/        @mmohamedkhaled
+/packages/llm_client/     @mmohamedkhaled
+
+/services/gateway/        @omarramy22
+/services/mcp_flights/    @omarramy22
+
+/services/intake/         @Kancipher
+/services/retrieval/      @Kancipher
+/seed/                    @Kancipher
+
+/services/booking/        @Hamdy1337
+/services/notifier/       @Hamdy1337
+/services/staff/          @Hamdy1337
+/services/opsfeed/        @Hamdy1337
+
+# C-19: policy text needs two named reviewers; the policy-review check enforces two approvals.
+/policy/                  @Hamdy1337 @omarramy22
+
+# Contracts: Khalil merges; a change also needs every consumer (work plan).
+/packages/contracts/      @omarramy22
+/packages/contracts/runtime.py  @Rinal-M @omarramy22
+
+# Platform, CI and supply chain.
+/infra/                   @Rinal-M
+/.github/                 @Rinal-M
+/packages/supplychain/    @Rinal-M
+/services/alerts/         @Rinal-M
+/requirements/            @Rinal-M
+/uv.lock                  @Rinal-M
+/pyproject.toml           @Rinal-M @mmohamedkhaled
+/.gitleaks.toml           @Rinal-M
+/.dockerignore            @Rinal-M
+/tests/verification/      @omarramy22
+/docs/milestone-2/        @Hamdy1337

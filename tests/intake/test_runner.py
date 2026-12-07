@@ -1,11 +1,11 @@
 """OCR engines, the parser CLI and the runners. The child process never sees our secrets."""
 
 import pytest
+from seed.documents import CLEAN_RECEIPT_LINES, clean_receipt_pdf
+
 from intake.models import Reason, UploadKind
 from intake.parser.ocr import FakeOcr, tesseract_available
 from intake.runner import InProcessRunner, SubprocessRunner, child_env
-
-from seed.documents import CLEAN_RECEIPT_LINES, clean_receipt_pdf
 
 
 def test_fake_ocr_returns_texts_in_order_then_repeats_the_last():

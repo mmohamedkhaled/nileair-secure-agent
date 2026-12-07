@@ -18,9 +18,6 @@ import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from llm_client.interface import LLMClient
-from llm_client.redaction import Redacted
-
 from contracts.case_facts import CaseFact, FactFlag
 from intake.extractor import extract
 from intake.facts_store import InMemoryCaseFactsStore
@@ -47,6 +44,8 @@ from intake.runner import ParserRunner
 from intake.store import RawStore, UploadStore
 from intake.tamper import sampled, tamper_flags
 from intake.validator import validate
+from llm_client.interface import LLMClient
+from llm_client.redaction import Redacted
 
 logger = logging.getLogger("intake")
 

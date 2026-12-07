@@ -18,7 +18,9 @@ from datetime import date, datetime
 from contracts.case_facts import CaseFact, FactFlag
 from contracts.tool_calls import ExpenseType
 from intake.facts_store import InMemoryCaseFactsStore
+from intake.limits import DHASH_MAX_DISTANCE
 from intake.models import Reason, UploadStatus
+from intake.parser.dhash import hamming
 from intake.rates import ReceiptPolicy
 from intake.schema import Confidence, Currency, ReceiptExtraction
 from intake.store import RawStore, UploadStore
@@ -107,7 +109,27 @@ class ReceiptReview:
         room = cap_room(fact.expense_type, fact.expense_date, others, self.policy)
         if room is not None and amount > room:  # an approval never takes a day past its cap
             raise ValueError(f"over the cap: at most {max(room, 0)} cents can be approved")
+        if self._copy_is_payable(fact):
+            raise ValueError("a copy of this receipt is already payable: decline that one first")
         return self._decide(fact, staff, frozenset(), amount, "approve", None)
+
+    def _copy_is_payable(self, fact: CaseFact) -> bool:
+        """The same receipt, by the duplicate check's rule (same file, or a near-identical
+        image), is already payable in any case. One receipt is paid once (Khalil, PR #2)."""
+        mine = next((r for r in self.uploads.all() if r.fact_id == fact.fact_id), None)
+        for other in self.uploads.all():
+            if other.fact_id is None or other.fact_id == fact.fact_id:
+                continue
+            same_image = (
+                mine is not None
+                and mine.dhash is not None
+                and other.dhash is not None
+                and hamming(mine.dhash, other.dhash) <= DHASH_MAX_DISTANCE
+            )
+            same_receipt = other.sha256 == fact.upload_sha256 or same_image
+            if same_receipt and not self.facts.latest(other.fact_id).flags:
+                return True
+        return False
 
     def decline(self, fact_id: str, staff_id: str, reason_code: str) -> CaseFact:
         staff = _staff(staff_id)

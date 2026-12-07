@@ -2,14 +2,13 @@
 
 import json
 
+from contracts.token import Mode, ToolName
+from contracts.tool_calls import ToolCallStatus
 from harness.context import build_context, tool_result_block
 from harness.memory import ConversationMemory
 from harness.prompt import system_prompt
 from harness.spotlight import OPEN_TAG, PARTNER_NOTE
 from llm_client.redaction import Redacted
-
-from contracts.token import Mode, ToolName
-from contracts.tool_calls import ToolCallStatus
 
 B = "0f1e2d3c4b5a6978"
 ACTION_TOOLS = set(ToolName)

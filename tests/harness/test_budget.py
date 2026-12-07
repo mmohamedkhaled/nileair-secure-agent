@@ -1,5 +1,9 @@
 """C-14 budgets: per-mode budgets, the pre-call check, and the all-guests hourly ceiling."""
 
+from contracts import token as k1
+from contracts.fakes.gateway import FakeGateway
+from contracts.fakes.llm import FakeLLM, FakeReply
+from contracts.token import Mode, ToolName
 from harness.budget import (
     CASE_TOKEN_BUDGET,
     GUEST_TOKEN_BUDGET,
@@ -9,11 +13,6 @@ from harness.budget import (
     estimate_call_tokens,
 )
 from harness.loop import GUEST_BUSY_MESSAGE, CaseSession, Harness, StopReason
-
-from contracts import token as k1
-from contracts.fakes.gateway import FakeGateway
-from contracts.fakes.llm import FakeLLM, FakeReply
-from contracts.token import Mode, ToolName
 
 QA_TOOLS = frozenset({ToolName.SEARCH_POLICY})
 

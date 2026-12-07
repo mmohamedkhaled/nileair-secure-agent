@@ -1,0 +1,283 @@
+# NileAir platform (K8). Owner: Rinal. See infra/README.md.
+#
+#   infra/scripts/make-secrets.sh                               # once: ./secrets (gitignored)
+#   docker compose -f infra/compose.yaml up -d                  # platform: DB, mail, sandbox
+#   docker compose -f infra/compose.yaml --profile app up -d    # plus the services
+#
+# Rules this file follows, checked by tests/infra/test_compose.py:
+# - every image pinned by digest (C-20, T-24); services build from infra/docker/;
+# - each secret mounted only into the services K8 SECRET_MOUNTS lists (C-38);
+# - every service non-root, read-only root filesystem, no capabilities, no-new-privileges,
+#   memory/CPU/process limits;
+# - the parser sandbox has no network, no secret and no database role (C-29);
+# - only the proxy (8080) is published to the network; mail UI and staff dashboard on
+#   127.0.0.1 only; Postgres is not published at all;
+# - only the gateway shares a network with the MCP server (C-16);
+# - only svc-webapp (the harness inside it) and svc-intake (the extractor) can reach the
+#   internet, for the Anthropic API.
+
+name: nileair
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,noexec,nosuid,nodev
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  user: "10001:10001"
+  pids_limit: 256
+  mem_limit: 512m
+  cpus: 1.0
+  restart: unless-stopped
+
+x-service: &service
+  <<: *hardening
+  profiles: ["app"]
+  environment: &env
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: nileair
+    MAILPIT_SMTP_HOST: mailpit
+    MAILPIT_SMTP_PORT: "1025"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+# K8 convention for the app profile: each service exposes an ASGI app at <package>.main:app
+# (see infra/README.md); run as ONE uvicorn worker until rate-limit state moves to Postgres
+# (RQ-28).
+services:
+  # --- platform ------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: nileair
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_superuser_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    secrets:
+      - postgres_superuser_password
+      - db_svc_webapp
+      - db_svc_harness
+      - db_svc_gateway
+      - db_svc_mcp
+      - db_svc_intake
+      - db_svc_retrieval
+      - db_svc_booking
+      - db_svc_staff
+      - db_svc_alerts
+      - db_ci_pipeline
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 128m
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nileair"]  # TCP: no peer-auth noise
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    <<: *hardening
+    user: "1000:1000"
+    environment:
+      MP_MAX_MESSAGES: "5000"
+      MP_SMTP_REQUIRE_TLS: "false"
+    ports:
+      - "127.0.0.1:8025:8025"   # web UI, this machine only; SMTP 1025 stays internal
+    networks: [mail]
+
+  parser-sandbox:   # C-29: svc-parser-sandbox
+    build:
+      context: ..
+      dockerfile: infra/sandbox/Dockerfile
+    <<: *hardening
+    network_mode: none
+    mem_limit: 1536m
+    cpus: 1.0
+    pids_limit: 64
+    ulimits:
+      nofile: {soft: 256, hard: 256}
+      core: {soft: 0, hard: 0}
+    volumes:
+      - sandbox_inbox:/inbox:ro
+      - sandbox_outbox:/outbox
+
+  # --- services (profile "app") ------------------------------------------------------------
+  proxy:
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    <<: *hardening
+    profiles: ["app"]
+    user: "101:101"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:8080"
+    networks:
+      edge:
+        ipv4_address: 172.30.0.10
+    depends_on: [svc-webapp]
+
+  svc-webapp:   # web app with the agent harness in process (RQ-28)
+    <<: *service
+    build: &build
+      context: ..
+      dockerfile: infra/docker/Dockerfile.service
+      args: {SERVICE: svc-webapp}
+    command: ["uvicorn", "webapp.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "172.30.0.10"]
+    environment:
+      <<: *env
+      NILEAIR_TOKEN_PRIVATE_KEY_FILE: /run/secrets/token_signing.key
+      ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_agent_api_key
+      NILEAIR_AGENT_MODEL: claude-sonnet-5-5
+    secrets: [token_signing.key, anthropic_agent_api_key, db_svc_webapp, db_svc_harness]
+    networks: [edge, backend, data, mail]
+
+  svc-gateway:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-gateway}
+    command: ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      <<: *env
+      NILEAIR_TOKEN_PUBLIC_KEY_FILE: /run/secrets/token_signing.pub
+      NILEAIR_MCP_IDENTITY_FILE: /run/secrets/mcp_gateway_identity
+    secrets: [token_signing.pub, mcp_gateway_identity, db_svc_gateway]
+    networks: [backend, mcp, data]
+
+  svc-mcp:   # reachable from the gateway only (C-16)
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-mcp}
+    command: ["uvicorn", "mcp_flights.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      <<: *env
+      NILEAIR_MCP_IDENTITY_FILE: /run/secrets/mcp_gateway_identity
+    secrets: [mcp_gateway_identity, db_svc_mcp]
+    networks: [mcp, data]
+
+  svc-intake:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-intake}
+    command: ["uvicorn", "intake.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      <<: *env
+      ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_extractor_api_key
+      NILEAIR_EXTRACTOR_MODEL: claude-haiku-5-5
+      NILEAIR_SANDBOX_INBOX: /inbox
+      NILEAIR_SANDBOX_OUTBOX: /outbox
+    secrets: [anthropic_extractor_api_key, db_svc_intake]
+    volumes:
+      - sandbox_inbox:/inbox
+      - sandbox_outbox:/outbox
+    networks: [backend, data, egress]
+
+  svc-retrieval:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-retrieval}
+    command: ["uvicorn", "retrieval.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      <<: *env
+      NILEAIR_MODEL_CACHE_DIR: /models
+      HF_HUB_OFFLINE: "1"   # models come only from the checked cache (supplychain.models)
+    secrets: [db_svc_retrieval]
+    volumes:
+      - models:/models:ro
+    networks: [backend, data]
+
+  svc-booking:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-booking}
+    command: ["uvicorn", "booking.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    secrets: [db_svc_booking]
+    networks: [backend, data]
+
+  svc-notify:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-notify}
+    command: ["uvicorn", "notifier.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    networks: [backend, mail]
+
+  svc-staff:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-staff}
+    command: ["uvicorn", "staff.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    secrets: [db_svc_staff]
+    ports:
+      - "127.0.0.1:8081:8000"   # staff-only port (M1 Section 2)
+    networks: [backend, data]
+
+  svc-opsfeed:
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-opsfeed}
+    command: ["python", "-m", "opsfeed.main"]
+    networks: [backend]
+
+  svc-alerts:   # C-25 alerts and audit-head export
+    <<: *service
+    build:
+      <<: *build
+      args: {SERVICE: svc-alerts}
+    command: ["python", "-m", "alerts.runner"]
+    environment:
+      <<: *env
+      NILEAIR_ALERT_SMTP_TO: supervisors@nileair.example.invalid
+    secrets: [db_svc_alerts]
+    networks: [data, mail]
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  backend: {internal: true}
+  mcp: {internal: true}
+  data: {internal: true}
+  mail: {internal: true}
+  egress: {}
+
+volumes:
+  pgdata:
+  sandbox_inbox:
+  sandbox_outbox:
+  models:
+
+secrets:
+  postgres_superuser_password: {file: ../secrets/postgres_superuser_password}
+  token_signing.key: {file: ../secrets/token_signing.key}
+  token_signing.pub: {file: ../secrets/token_signing.pub}
+  anthropic_agent_api_key: {file: ../secrets/anthropic_agent_api_key}
+  anthropic_extractor_api_key: {file: ../secrets/anthropic_extractor_api_key}
+  mcp_gateway_identity: {file: ../secrets/mcp_gateway_identity}
+  db_svc_webapp: {file: ../secrets/db_svc_webapp}
+  db_svc_harness: {file: ../secrets/db_svc_harness}
+  db_svc_gateway: {file: ../secrets/db_svc_gateway}
+  db_svc_mcp: {file: ../secrets/db_svc_mcp}
+  db_svc_intake: {file: ../secrets/db_svc_intake}
+  db_svc_retrieval: {file: ../secrets/db_svc_retrieval}
+  db_svc_booking: {file: ../secrets/db_svc_booking}
+  db_svc_staff: {file: ../secrets/db_svc_staff}
+  db_svc_alerts: {file: ../secrets/db_svc_alerts}
+  db_ci_pipeline: {file: ../secrets/db_ci_pipeline}

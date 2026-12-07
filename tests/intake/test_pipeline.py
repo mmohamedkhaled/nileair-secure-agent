@@ -2,12 +2,12 @@
 
 import logging
 
+from seed.documents import CLEAN_RECEIPT_LINES, clean_receipt_pdf, four_page_pdf, receipt_jpeg
+
 from intake.limits import MAX_UPLOAD_BYTES
 from intake.models import Reason, UploadStatus
 from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
 from llm_client.interface import ProviderUnavailable
-
-from seed.documents import CLEAN_RECEIPT_LINES, clean_receipt_pdf, four_page_pdf, receipt_jpeg
 
 CASE = "CASE-NA417-01"
 
@@ -68,8 +68,9 @@ def test_logs_never_carry_document_text(caplog):
 
 def test_different_receipts_in_other_cases_are_not_duplicates():
     """C-1 (review): an almost-blank-page hash made every receipt look like every other."""
-    from contracts.case_facts import FactFlag
     from seed.documents import receipt_pdf
+
+    from contracts.case_facts import FactFlag
 
     pharmacy = receipt_pdf(["Nile Pharmacy", "Terminal 2", "Date: 2026-11-06 22:40",
                             "Charger 450.00", "Total EGP 450.00"])  # fmt: skip

@@ -1,34 +1,256 @@
-# Starter CI. Rinal owns this file and extends it with the M2 security gates
-# (dependency audit, SBOM/AI-BOM, Trivy, ModelScan, policy ingest checks).
-# TODO(Rinal): pin every action to a full commit SHA (supply-chain control).
+# CI security gates (C-20, C-27, C-38, C-29; report section 5). Owner: Rinal.
+#
+# Every job must pass before a PR merges (branch protection: infra/github/protect-main.sh).
+#
+# Supply-chain rules this file follows (and the pin check enforces):
+# - every action pinned to a full commit SHA, with the tag in a comment (T-24);
+# - Python tools installed from hash-pinned requirements; scanner binaries from pinned
+#   versions verified by SHA-256 (infra/ci/install-tool.sh);
+# - read-only token; no job gets a secret; checkout does not keep credentials.
 name: ci
 
 on:
-  push:
-    branches: [main]
+  push:            # every branch: the work plan's "gitleaks runs on every push"
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-test:
-    runs-on: ubuntu-latest
+    name: lint and tests
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[dev]"
-      - run: ruff check .
-      - run: pytest
+      - name: Install the locked dependencies (every hash required)
+        run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      - name: Lint (ruff check)
+        run: ruff check .
+      - name: Format (ruff format --check, RQ-20)
+        run: ruff format --check .
+      - name: Tests, with verification evidence in JUnit XML (RQ-21)
+        run: pytest --junitxml=build/junit.xml
+      - name: Verification evidence to the job summary
+        if: always()
+        run: python infra/ci/junit_summary.py build/junit.xml >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: junit-verification-evidence
+          path: build/junit.xml
+          retention-days: 90
+
+  supply-chain:
+    name: pins, lockfile, admission and OSV-Scanner
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # the admission check diffs against the base branch
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install CI tools (hash-pinned)
+        run: python -m pip install --require-hashes --no-deps -r requirements/ci-tools.txt
+      - name: "Pin check (T-24): actions by SHA, images by digest"
+        run: PYTHONPATH=packages python -m supplychain.pins .
+      - name: Lockfile is in sync with pyproject.toml (C-20)
+        run: infra/scripts/lock.sh --check
+      - name: Admission check for new dependencies (C-27, T-23)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: PYTHONPATH=packages python -m supplychain.admission --base "origin/${BASE_REF}"
+      - name: Install OSV-Scanner (pinned, checksum verified)
+        run: infra/ci/install-tool.sh osv-scanner "$RUNNER_TEMP/bin"
+      - name: OSV-Scanner on every locked package (T-20)
+        run: >
+          "$RUNNER_TEMP/bin/osv-scanner" scan source
+          -L uv.lock -L requirements.txt:requirements/ci-tools.txt
+
+  sbom:
+    name: SBOM, AI-BOM and licence report
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install CI tools (hash-pinned)
+        run: python -m pip install --require-hashes --no-deps -r requirements/ci-tools.txt
+      - name: Runtime environment exactly as the services install it
+        run: |
+          python -m venv "$RUNNER_TEMP/runtime"
+          "$RUNNER_TEMP/runtime/bin/pip" install --require-hashes --no-deps -r requirements/runtime.txt
+      - name: Python SBOM (CycloneDX 1.6, with hashes and licences)
+        run: |
+          mkdir -p build/bom
+          cyclonedx-py environment "$RUNNER_TEMP/runtime/bin/python" \
+            --of JSON --spec-version 1.6 -o build/bom/sbom.cdx.json
+      - name: AI-BOM and image BOM
+        run: PYTHONPATH=packages python -m supplychain.bom --out build/bom
+      - name: Validate all three against the CycloneDX 1.6 schema
+        run: |
+          python - <<'EOF'
+          import pathlib, sys
+          from cyclonedx.schema import SchemaVersion
+          from cyclonedx.validation.json import JsonStrictValidator
+          v = JsonStrictValidator(SchemaVersion.V1_6)
+          bad = 0
+          for f in sorted(pathlib.Path("build/bom").glob("*.cdx.json")):
+              err = v.validate_str(f.read_text())
+              print(f, "valid" if err is None else err)
+              bad += err is not None
+          sys.exit(bad)
+          EOF
+      - name: Licence report (fails on GPL/AGPL in a runtime dependency)
+        run: PYTHONPATH=packages python -m supplychain.licenses build/bom/sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sbom-aibom
+          path: build/bom/
+          retention-days: 90
 
   secrets-scan:
-    runs-on: ubuntu-latest
+    name: gitleaks (whole history)
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+      # The binary instead of gitleaks-action: it needs no GitHub API access, so the
+      # pull-requests permission (RG-27) is not needed and the 403 on PRs is gone.
+      - name: Install gitleaks (pinned, checksum verified)
+        run: infra/ci/install-tool.sh gitleaks "$RUNNER_TEMP/bin"
+      - name: Scan every commit
+        run: '"$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --config .gitleaks.toml .'
+
+  containers:
+    name: Trivy and the parser sandbox (C-29)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy (pinned, checksum verified)
+        run: infra/ci/install-tool.sh trivy "$RUNNER_TEMP/bin"
+      - name: Trivy on the repository (vulnerabilities, misconfigurations, secrets)
+        run: >
+          "$RUNNER_TEMP/bin/trivy" fs --scanners vuln,misconfig,secret
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-dirs .git .
+      - name: Build the parser sandbox and a service image
+        run: |
+          docker build -f infra/sandbox/Dockerfile -t nileair/parser-sandbox:ci .
+          docker build -f infra/sandbox/Dockerfile --target verify -t nileair/parser-sandbox:verify .
+          docker build -f infra/docker/Dockerfile.service --build-arg SERVICE=svc-gateway \
+            -t nileair/service:ci .
+      # Image scans look for vulnerabilities only: secret rules give false positives on
+      # SDK docstrings (remediation log RL-04); our own files are secret-scanned above.
+      - name: Trivy on the images (fails on fixable HIGH/CRITICAL)
+        run: |
+          for img in nileair/parser-sandbox:ci nileair/service:ci; do
+            "$RUNNER_TEMP/bin/trivy" image --scanners vuln --severity HIGH,CRITICAL \
+              --ignore-unfixed --exit-code 1 "$img"
+          done
+      - name: Sandbox isolation (C-29), run exactly as Compose runs it
+        run: |
+          docker run --rm -i --network none --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 10001:10001 \
+            nileair/parser-sandbox:ci python - <<'EOF'
+          import os, socket, sys
+          def reach(host, port):
+              try:
+                  socket.create_connection((host, port), timeout=2)
+                  return True
+              except OSError:
+                  return False
+          checks = {
+              "no internet": not reach("1.1.1.1", 53),
+              "no database": not reach("postgres", 5432),
+              "read-only root": not os.access("/app", os.W_OK),
+              "no secrets": not os.path.exists("/run/secrets"),
+              "no capabilities": "CapEff:\t0000000000000000" in open("/proc/self/status").read(),
+          }
+          for name, ok in checks.items():
+              print(("PASS " if ok else "FAIL ") + name)
+          sys.exit(0 if all(checks.values()) else 1)
+          EOF
+      - name: T-29 canary inside the sandbox (runs only once intake's test exists)
+        if: hashFiles('tests/verification/test_T29_parser_sandbox.py') != ''
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 10001:10001 \
+            -v "$PWD/tests:/app/tests:ro" -v "$PWD/pyproject.toml:/app/pyproject.toml:ro" \
+            nileair/parser-sandbox:verify \
+            python -m pytest -p no:cacheprovider tests/verification/test_T29_parser_sandbox.py -v
+
+  model-integrity:
+    name: model checksum and ModelScan (T-20, T-25)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install CI tools (hash-pinned)
+        run: python -m pip install --require-hashes --no-deps -r requirements/ci-tools.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/nileair-models
+          key: models-${{ hashFiles('packages/supplychain/models.py') }}
+      - name: Fetch the pinned models through the checksum loader (refuses any mismatch)
+        run: PYTHONPATH=packages python -m supplychain.models --cache-dir ~/.cache/nileair-models
+      - name: ModelScan on the verified models
+        run: |
+          set +e
+          modelscan -p ~/.cache/nileair-models; code=$?
+          # 0 = scanned, clean; 3 = nothing pickle-like to scan (safetensors only). Else fail.
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+      - name: ModelScan self-test on a harmless canary pickle (must be caught)
+        run: |
+          python - <<'EOF'
+          import os, pickle
+          class Canary:
+              def __reduce__(self):
+                  return (os.system, ("echo CANARY-modelscan",))
+          open(os.path.join(os.environ["RUNNER_TEMP"], "canary.pkl"), "wb").write(
+              pickle.dumps(Canary()))  # written, never loaded
+          EOF
+          set +e
+          modelscan -p "$RUNNER_TEMP/canary.pkl"; code=$?
+          [ "$code" -eq 1 ] || { echo "::error::ModelScan missed the canary pickle"; exit 1; }
+
+  policy-ingest:
+    name: policy ingest check (C-19, RG-21)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the locked dependencies
+        if: hashFiles('services/retrieval/ingest.py') != ''
+        run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      # Check mode: chunk, hash and validate. Writing D4 (ci_pipeline role) waits for the
+      # pgvector index; until then the ingest refuses to write (Ganna's design).
+      - name: Validate the policy corpus (runs once retrieval's ingest exists)
+        if: hashFiles('services/retrieval/ingest.py') != ''
+        run: PYTHONPATH=packages:services python -m retrieval.ingest policy/ --check

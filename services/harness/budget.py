@@ -22,9 +22,8 @@ from collections import deque
 from collections.abc import Callable
 from typing import Any
 
-from llm_client.settings import AGENT_MAX_TOKENS
-
 from contracts.token import Mode
+from llm_client.settings import AGENT_MAX_TOKENS
 
 CASE_TOKEN_BUDGET = 150_000  # logged-in action-mode case (DD-35)
 GUEST_TOKEN_BUDGET = 50_000  # Q&A session, guest or logged-in but not eligible (DD-58)
