@@ -5,8 +5,9 @@
     Content-Type: application/pdf | text/csv
     <the file as the raw body>
 
-Checks, cheapest first: too many failed keys from this address (429), the key (401, no hint),
-the declared size before anything is read (413), the type (415). Then the partner pipeline
+Checks, cheapest first: the key (401, no hint; 429 instead once this address has sent 10 wrong
+keys in 10 minutes, but a valid key always passes, since partners may share an address), the
+declared size before anything is read (413), the type (415). Then the partner pipeline
 replaces that partner's chunks (200), or refuses with a reason code (422).
 """
 
@@ -50,12 +51,12 @@ def create_partner_app(*, uploads: PartnerUploads, keys: PartnerKeyStore,
     @app.post("/v1/partner-uploads")
     async def partner_upload(request: Request) -> Response:
         ip = request.client.host if request.client else "unknown"
-        if locked(ip):
-            return reply(429, {"error": "too_many_attempts"})
         auth = request.headers.get("authorization", "")
         key = auth[7:] if auth.startswith("Bearer ") else ""
-        partner_id = keys.partner_for(key)
+        partner_id = keys.partner_for(key)  # first: a valid key is never locked out
         if partner_id is None:
+            if locked(ip):
+                return reply(429, {"error": "too_many_attempts"})
             failures[ip].append(clock())
             return reply(401, {"error": "unauthorized"})
         length = request.headers.get("content-length", "")

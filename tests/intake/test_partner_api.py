@@ -59,14 +59,17 @@ def test_missing_or_wrong_key_is_401_with_no_hint(api):
     assert index.count_owner("P-HTL-01") == 0
 
 
-def test_ten_failures_lock_the_address_for_ten_minutes(api):
+def test_ten_failures_lock_out_wrong_keys_but_never_a_valid_one(api):
+    """Khalil's review of #4: behind the proxy many partners share one address, so a script
+    sending wrong keys must not lock the real partners out (the flaw fixed in DD-95)."""
     client, key, _, clock = api
     for _ in range(10):
         assert post(client, b"a,b\nc,d\n", "wrong").status_code == 401
     assert post(client, b"a,b\nc,d\n", "wrong").status_code == 429
-    assert post(client, clean_rate_sheet_csv("Lotus"), key).status_code == 429  # even a good key
+    assert post(client, clean_rate_sheet_csv("Lotus"), key).status_code == 200  # same address
+    assert post(client, b"a,b\nc,d\n", "wrong").status_code == 429  # still locked for guesses
     clock.now += 601
-    assert post(client, clean_rate_sheet_csv("Lotus"), key).status_code == 200
+    assert post(client, b"a,b\nc,d\n", "wrong").status_code == 401
 
 
 def test_size_and_type_checks(api):
