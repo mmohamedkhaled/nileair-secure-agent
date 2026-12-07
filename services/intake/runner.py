@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import secrets
+import stat
 import subprocess  # noqa: S404 - runs our own parser module, never a shell
 import sys
 import time
@@ -116,6 +117,26 @@ class SubprocessRunner:
         return result if result.kind is kind else failed
 
 
+def _read_plain_file(path: Path, limit: int) -> bytes:
+    """At most ``limit`` bytes of a regular file, or ``b""`` for anything else. The outbox is
+    writable from inside the sandbox, so an exploited parser could leave a named pipe there
+    (a plain open would block forever), a folder, or a link; none of them is an answer."""
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags | getattr(os, "O_BINARY", 0))
+    except OSError:
+        return b""
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return b""
+        with os.fdopen(fd, "rb", closefd=False) as f:
+            return f.read(limit)
+    except OSError:
+        return b""
+    finally:
+        os.close(fd)
+
+
 def _write_atomically(folder: Path, name: str, data: bytes) -> None:
     """Write under a temporary name, then rename: the other side never sees half a file."""
     tmp = folder / f".{name}.tmp"
@@ -178,8 +199,7 @@ class SandboxRunner:
         deadline = time.monotonic() + self.timeout_s
         while True:
             if result.exists():  # renamed into place whole, so never half written
-                with result.open("rb") as f:
-                    return f.read(SANDBOX_MAX_RESULT_BYTES + 1)
+                return _read_plain_file(result, SANDBOX_MAX_RESULT_BYTES + 1)
             if failed.exists():
                 return b""
             if time.monotonic() >= deadline:
