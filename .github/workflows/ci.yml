@@ -96,9 +96,10 @@ jobs:
           python -m venv "$RUNNER_TEMP/runtime"
           "$RUNNER_TEMP/runtime/bin/pip" install --require-hashes --no-deps -r requirements/runtime.txt
       - name: Python SBOM (CycloneDX 1.6, with hashes and licences)
-        run: >
-          cyclonedx-py environment "$RUNNER_TEMP/runtime/bin/python"
-          --of JSON --spec-version 1.6 -o build/bom/sbom.cdx.json
+        run: |
+          mkdir -p build/bom
+          cyclonedx-py environment "$RUNNER_TEMP/runtime/bin/python" \
+            --of JSON --spec-version 1.6 -o build/bom/sbom.cdx.json
       - name: AI-BOM and image BOM
         run: PYTHONPATH=packages python -m supplychain.bom --out build/bom
       - name: Validate all three against the CycloneDX 1.6 schema
