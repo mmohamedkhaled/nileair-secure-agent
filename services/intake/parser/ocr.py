@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import subprocess  # noqa: S404 - runs the Tesseract program, never a shell
 from typing import Any, Protocol
 
 from PIL import Image
@@ -29,9 +31,19 @@ class TesseractOcr:
         self.langs = langs
 
     def read(self, image: Image.Image) -> str:
-        import pytesseract
+        """Through pipes only: the image goes to Tesseract on stdin and the text comes back on
+        stdout. The sandbox caps the size of any file the parser writes at 2 MiB, and
+        pytesseract would write the page as a temporary image far larger than that (a phone
+        photo is several MB as PNG), so honest photos would fail (review of R-05)."""
+        import pytesseract  # for the configured program path only
 
-        return pytesseract.image_to_string(image, lang=self.langs)
+        page = io.BytesIO()
+        image.save(page, format="PNG")
+        command = [pytesseract.pytesseract.tesseract_cmd, "stdin", "stdout", "-l", self.langs]
+        done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            command, input=page.getvalue(), capture_output=True, check=True
+        )
+        return done.stdout.decode("utf-8", errors="replace")
 
 
 class FakeOcr:
