@@ -1,9 +1,8 @@
 """SearchService: the C-7 merge of the policy and partner indexes."""
 
+from contracts.retrieval import ChunkSource, SearchResult
 from retrieval.search import SearchService
 from retrieval.testing import partner_items, policy_index
-
-from contracts.retrieval import ChunkSource, SearchResult
 
 QUERY = "I need a hotel near the airport tonight"
 

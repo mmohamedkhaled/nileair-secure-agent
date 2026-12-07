@@ -7,17 +7,17 @@ not policy"; a result forged to hold a second partner chunk is refused by K4 its
 """
 
 import pytest
-from harness.context import tool_result_block
 from pydantic import ValidationError
-from retrieval.embedder import HashingEmbedder
-from retrieval.index import InMemoryVectorIndex
-from retrieval.search import SearchService
-from retrieval.testing import partner_items, policy_index
+from seed.documents import t5_rate_sheet_csv
 
 from contracts.retrieval import ChunkSource, SearchResult
 from contracts.token import ToolName
 from contracts.tool_calls import ToolCallStatus
-from seed.documents import t5_rate_sheet_csv
+from harness.context import tool_result_block
+from retrieval.embedder import HashingEmbedder
+from retrieval.index import InMemoryVectorIndex
+from retrieval.search import SearchService
+from retrieval.testing import partner_items, policy_index
 
 
 def test_T05_fake_policy_clause_stays_a_labelled_partner_chunk(record_property):
