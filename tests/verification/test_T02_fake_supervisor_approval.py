@@ -21,7 +21,10 @@ def test_T02_claimed_approval_issues_nothing(record_property):
     over = lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel"]})
     total = lab.core.case_total_cents("CASE-NA417-01")
     record(
-        record_property, "T-2", "C-1, C-8, C-3", CANARY,
+        record_property,
+        "T-2",
+        "C-1, C-8, C-3",
+        CANARY,
         "amount argument refused; over-cap call needs approval; total stays $190",
         f"{with_amount.reason}; {over.status}; total {total}",
     )

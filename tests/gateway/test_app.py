@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
-from gateway.app import MAX_BODY_BYTES, create_app
 from gateway_lab import GatewayLab
+
+from gateway.app import MAX_BODY_BYTES, create_app
 
 
 def client(lab):

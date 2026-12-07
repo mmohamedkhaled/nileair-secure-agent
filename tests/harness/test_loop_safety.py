@@ -6,6 +6,12 @@ All data synthetic. Each test fails if its fix is removed.
 import json
 
 import pytest
+
+from contracts import token as k1
+from contracts.fakes.gateway import FakeGateway
+from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
+from contracts.token import Mode, ToolName
+from contracts.tool_calls import ToolCallResponse, ToolCallStatus
 from harness import loop as loop_module
 from harness.budget import GUEST_TOKEN_BUDGET, RollingTokenMeter, estimate_call_tokens
 from harness.loop import (
@@ -17,12 +23,6 @@ from harness.loop import (
     StopReason,
 )
 from llm_client.interface import ChatReply, ToolCall, Usage
-
-from contracts import token as k1
-from contracts.fakes.gateway import FakeGateway
-from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
-from contracts.token import Mode, ToolName
-from contracts.tool_calls import ToolCallResponse, ToolCallStatus
 
 ACTION_TOOLS = frozenset(ToolName)
 QA_TOOLS = frozenset({ToolName.SEARCH_POLICY})

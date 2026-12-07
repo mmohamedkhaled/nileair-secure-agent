@@ -19,7 +19,10 @@ def test_T31_flooding_is_capped(record_property):
     h2 = lab.call(ToolName.HANDOFF_TO_HUMAN, {"reason": "x"})
     refused = [e for e in lab.audit.events() if e.status is ToolCallStatus.DENIED]
     record(
-        record_property, "T-31", "C-31", "5 approval requests, 2 handoffs",
+        record_property,
+        "T-31",
+        "C-31",
+        "5 approval requests, 2 handoffs",
         "3 items, 1 handoff, refusals audited",
         f"{accepted} items; handoffs {h1.status}, {h2.reason}; {len(refused)} refusals audited",
     )

@@ -4,6 +4,7 @@ All data synthetic.
 """
 
 from fastapi.testclient import TestClient
+
 from webapp.app import MAX_BODY_BYTES, SECURITY_HEADERS
 from webapp.sessions import DEVICE_COOKIE
 
@@ -76,9 +77,8 @@ def test_an_unexpected_error_gives_a_plain_500_with_every_header(web):
 
 def test_sessions_expire_and_expired_ones_are_swept():
     """DD-56 (expiry was untested) and DD-102 (expired sessions don't pile up)."""
-    from webapp.sessions import SESSION_TTL_SECONDS, SessionStore
-
     from contracts.token import Mode
+    from webapp.sessions import SESSION_TTL_SECONDS, SessionStore
 
     class Clock:
         now = 1_800_000_000.0

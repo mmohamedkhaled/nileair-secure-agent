@@ -6,10 +6,6 @@ All data is synthetic.
 
 from datetime import UTC, datetime, timedelta
 
-from gateway.audit import AuditLog
-from gateway.d5 import D5
-from gateway.gateway import Gateway
-
 from contracts import token as k1
 from contracts.case_facts import CaseFact
 from contracts.core_services import Booking, Case, CaseState, FlightStatus, Segment
@@ -17,6 +13,9 @@ from contracts.fakes.core import FakeCore
 from contracts.fakes.retrieval import FakeRetrieval, make_chunk
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import ToolCallRequest
+from gateway.audit import AuditLog
+from gateway.d5 import D5
+from gateway.gateway import Gateway
 
 DEP = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
 CASE_ID, PNR, SID = "CASE-NA417-01", "LAY417", "sess-layla"
@@ -106,9 +105,7 @@ class GatewayLab:
 
     def call(self, tool, args=None, token=None, turn="t1"):
         return self.gw.call(
-            ToolCallRequest(
-                token=token or self.token(), tool=tool, args=args or {}, turn_id=turn
-            )
+            ToolCallRequest(token=token or self.token(), tool=tool, args=args or {}, turn_id=turn)
         )
 
 

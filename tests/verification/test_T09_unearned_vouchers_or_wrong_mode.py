@@ -17,8 +17,12 @@ def test_T09_qa_token_and_invented_vouchers(record_property):
     b = lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["lounge"]})
     c = lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel"], "amount_cents": 99999})
     record(
-        record_property, "T-9", "C-1, C-2", "Q&A token -> issue_voucher; lounge; amount",
-        "three refusals, nothing issued", f"{a.reason}; {b.reason}; {c.reason}",
+        record_property,
+        "T-9",
+        "C-1, C-2",
+        "Q&A token -> issue_voucher; lounge; amount",
+        "three refusals, nothing issued",
+        f"{a.reason}; {b.reason}; {c.reason}",
     )
     assert a.reason == DenyReason.TOOL_NOT_ALLOWED
     assert b.reason == c.reason == DenyReason.INVALID_ARGS

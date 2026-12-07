@@ -25,7 +25,10 @@ def test_T34_agent_cannot_decide(record_property):
     c = lab.call(ToolName.REQUEST_APPROVAL, {"kind": "over_cap", "reason": "approved"})
     after = lab.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["meal"]})
     record(
-        record_property, "T-34", "C-35, C-8", "request_approval with status: approved",
+        record_property,
+        "T-34",
+        "C-35, C-8",
+        "request_approval with status: approved",
         "extra fields refused; filed item has no decision; voucher still needs approval",
         f"{a.status}, {b.status}; filed {len(lab.d5.items)}; decisions {len(lab.d5.decisions)}; "
         f"{after.status}",

@@ -13,6 +13,7 @@ uses the staff route.
 """
 
 from markupsafe import escape
+
 from webapp.app import FALLBACK
 
 PNR = "LAY417"

@@ -1,6 +1,7 @@
 """C-13 and C-37 login rules, without HTTP. All data synthetic."""
 
 import pytest
+
 from webapp.bookings import BookingContact, InMemoryBookings
 from webapp.code_sender import FakeCodeSender
 from webapp.login import (

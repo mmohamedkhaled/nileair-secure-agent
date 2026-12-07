@@ -44,6 +44,8 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Our own top-level packages are first-party wherever they live (RQ-19).
+src = ["packages", "services"]
 
 [tool.ruff.lint]
 # E/F: errors, I: imports, B: bugbear, UP: modern syntax, S: bandit security checks.
