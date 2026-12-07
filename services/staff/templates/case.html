@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Case {{ case.case_id }}{% endblock %}
+{% block main %}
+<h1>Case {{ case.case_id }}</h1>
+{% if message %}<p class="msg">{{ message }}</p>{% endif %}
+
+<section class="facts">
+  <h2>NileAir records</h2>
+  <p class="note">From the booking store and the voucher ledger, not from the agent.</p>
+  <table>
+    <tr><th>State</th><td>{{ case.state.value }}{% if handoff %} (handed off){% endif %}</td></tr>
+    <tr><th>Passenger</th><td>{{ passenger }}</td></tr>
+    <tr><th>Email</th><td>{{ email }}</td></tr>
+    <tr><th>Booking reference</th><td>{{ pnr }}</td></tr>
+    <tr><th>Disrupted flight</th><td>{{ disrupted.flight_number }} {{ disrupted.origin }}-{{ disrupted.destination }}, {{ disrupted.departs_at.strftime("%Y-%m-%d %H:%M") }}, {{ disrupted.cabin }}, {{ disrupted.status.value }}</td></tr>
+    <tr><th>Current flights</th><td>{% for s in segments %}{{ s.flight_number }} {{ s.origin }}-{{ s.destination }} {{ s.departs_at.strftime("%Y-%m-%d %H:%M") }} ({{ s.status.value }}){% if not loop.last %}; {% endif %}{% endfor %}</td></tr>
+    <tr><th>Rebookings</th><td>{{ case.rebook_count }} of 1</td></tr>
+    <tr><th>Voucher total</th><td>{{ total | money }} of the {{ cap | money }} limit (agent and staff together)</td></tr>
+    <tr><th>Confirmation email</th><td>{{ "sent" if case.email_sent else "not sent" }}</td></tr>
+    <tr><th>Assigned to</th><td>{{ assignee or "nobody" }}</td></tr>
+  </table>
+  <h3>Voucher ledger</h3>
+  <table>
+    <tr><th>Voucher</th><th>Type</th><th>Expense</th><th>Partner</th><th>Day covered</th><th>Receipt</th><th>Amount</th><th>Issued by</th></tr>
+    {% for r in ledger %}
+    <tr><td>{{ r.line.voucher_id }}</td><td>{{ r.label }}</td><td>{{ r.line.expense_type.value }}</td><td>{{ r.line.partner_id or "" }}</td><td>{{ r.day }}</td><td>{{ r.receipt or "" }}</td><td>{{ r.line.amount_cents | money }}</td><td>{{ r.line.issued_by }}</td></tr>
+    {% else %}<tr><td colspan="8">No vouchers yet.</td></tr>{% endfor %}
+  </table>
+  {% if facts %}
+  <h3>Receipt facts (validated by intake)</h3>
+  <table>
+    <tr><th>Fact</th><th>Type</th><th>Date</th><th>Amount (USD)</th><th>Flags</th></tr>
+    {% for f in facts %}<tr><td>{{ f.fact_id }}</td><td>{{ f.expense_type.value }}</td><td>{{ f.expense_date }}</td><td>{{ f.amount_cents | money }}</td><td>{{ f.flags | map(attribute="value") | join(", ") or "none: payable" }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+</section>
+
+{% if reviews %}
+<section>
+  <h2>Receipts waiting for a person</h2>
+  {% for r in reviews %}
+  <div>
+    <p>Upload {{ r.upload_id }}{% if r.flags %}: {{ r.flags | map(attribute="value") | join(", ") }}{% endif %}{% if r.reason %} ({{ r.reason }}){% endif %}</p>
+    <img class="receipt" src="/receipts/{{ r.upload_id }}.png" alt="Receipt image, re-encoded by intake">
+    {% if r.fact_id %}
+    <form method="post" action="/receipts/{{ r.fact_id }}/decide">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button name="decision" value="approve">Approve after checking</button>
+      <select name="reason_code">{% for c in decline_codes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+      <button name="decision" value="decline">Decline</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section>
+  <h2>Actions</h2>
+  <form method="post" action="/cases/{{ case.case_id }}/vouchers">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    Issue the computed entitlement for:
+    {% for t in expense_types %}<label><input type="checkbox" name="expense_type" value="{{ t.value }}"> {{ t.value }}</label> {% endfor %}
+    <button type="submit">Issue</button>
+    <span class="note">Amounts come from the entitlement rules. {% if not me.supervisor %}Over the $200 case limit needs a supervisor.{% endif %}</span>
+  </form>
+  {% if case.state.value not in ("handed_off", "closed") %}
+  <form method="post" action="/cases/{{ case.case_id }}/take"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button type="submit">Take this case from the agent</button></form>
+  {% endif %}
+  {% if case.state.value != "closed" %}
+  <form method="post" action="/cases/{{ case.case_id }}/close"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button type="submit">Close case</button></form>
+  {% endif %}
+  {% if can_send_code %}
+  <form method="post" action="/cases/{{ case.case_id }}/send-code"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button type="submit">Send the passenger a login code</button></form>
+  {% endif %}
+  {% if me.supervisor %}
+  <form method="post" action="/cases/{{ case.case_id }}/assign">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    Assign to <select name="staff_id">{% for a in staff_accounts %}<option value="{{ a.staff_id }}">{{ a.name }} ({{ a.staff_id }})</option>{% endfor %}</select>
+    <button type="submit">Assign</button>
+  </form>
+  {% if not show_pii %}
+  <form method="post" action="/cases/{{ case.case_id }}/unmask">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>Reason to see this passenger's details (logged) <input name="reason" minlength="10" maxlength="200" required></label>
+    <button type="submit">Show details</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if approvals %}
+<section>
+  <h2>Approval requests filed by the agent</h2>
+  {% for a in approvals %}
+  <p>{{ a.item.kind.value }} filed {{ a.item.filed_at.strftime("%Y-%m-%d %H:%M") }}: {% if a.decision %}{{ a.decision.decision.value }} by {{ a.decision.decided_by }}{% else %}waiting for a supervisor{% endif %}</p>
+  <details class="unverified"><summary>Agent-written, unverified</summary><div class="text">{{ a.reason }}</div></details>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section>
+  <h2>Conversation</h2>
+  <p class="note">Passenger and agent text, shown as plain text. Neither is verified: check claims against the records above.</p>
+  {% for t in turns %}
+  <p><strong>Passenger (unverified):</strong></p><div class="text">{{ t.passenger }}</div>
+  <details class="unverified"><summary>Agent-written, unverified</summary><div class="text">{{ t.agent }}</div></details>
+  {% else %}<p>No conversation stored.</p>{% endfor %}
+</section>
+{% endblock %}

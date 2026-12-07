@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Approvals{% endblock %}
+{% block main %}
+<h1>Approval requests</h1>
+<p class="note">Decide on NileAir's records. The agent's reason is shown last, collapsed: it is agent-written and unverified, and may have been written by an attacker.</p>
+{% for r in items %}
+<section>
+  <h2>{{ r.item.kind.value }}: case <a href="/cases/{{ r.case.case_id }}">{{ r.case.case_id }}</a></h2>
+  <div class="facts">
+    <table>
+      <tr><th>Voucher total now</th><td>{{ r.total | money }}</td></tr>
+      <tr><th>Case limit</th><td>{{ r.cap | money }}: an approval lets the next voucher request take the case over it, at the amounts the entitlement rules compute</td></tr>
+      <tr><th>If approved, total at most</th><td>{{ r.at_most | money }} today: the voucher total above plus everything the entitlement rules would pay now ({% for d in r.pending %}{{ r.labels[d.kind] }} {{ d.expense_type.value }} {{ d.amount_cents | money }}{% if not loop.last %}; {% endif %}{% else %}nothing{% endfor %})</td></tr>
+      <tr><th>Disrupted flight</th><td>{{ r.disrupted.flight_number }} {{ r.disrupted.origin }}-{{ r.disrupted.destination }} {{ r.disrupted.departs_at.strftime("%Y-%m-%d") }}, {{ r.disrupted.status.value }}</td></tr>
+      <tr><th>State</th><td>{{ r.case.state.value }}, {{ r.case.rebook_count }} rebooking(s)</td></tr>
+    </table>
+    <table>
+      <tr><th>Voucher</th><th>Type</th><th>Amount</th><th>Issued by</th></tr>
+      {% for row in r.ledger %}<tr><td>{{ row.line.voucher_id }}</td><td>{{ r.labels[row.line.kind] }}</td><td>{{ row.line.amount_cents | money }}</td><td>{{ row.line.issued_by }}</td></tr>{% else %}<tr><td colspan="4">No vouchers yet.</td></tr>{% endfor %}
+    </table>
+    {% if r.facts %}<table><tr><th>Receipt</th><th>Type</th><th>Amount</th><th>Flags</th></tr>
+      {% for f in r.facts %}<tr><td>{{ f.fact_id }}</td><td>{{ f.expense_type.value }}</td><td>{{ f.amount_cents | money }}</td><td>{{ f.flags | map(attribute="value") | join(", ") or "none" }}</td></tr>{% endfor %}</table>
+    {% else %}<p>No validated receipts on this case.</p>{% endif %}
+  </div>
+  <details class="unverified"><summary>Agent-written, unverified</summary><div class="text">{{ r.reason }}</div></details>
+  <form method="post" action="/approvals/{{ r.item.item_id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button name="decision" value="approved">Approve</button>
+    <button name="decision" value="rejected">Reject</button>
+  </form>
+</section>
+{% else %}
+<p>Nothing waiting.</p>
+{% endfor %}
+{% endblock %}
