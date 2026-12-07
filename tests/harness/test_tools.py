@@ -3,10 +3,10 @@
 import json
 
 import pytest
-from harness.tools import DESCRIPTIONS, input_schema, tool_schemas
 
 from contracts.token import ToolName
 from contracts.tool_calls import TOOL_ARGS
+from harness.tools import DESCRIPTIONS, input_schema, tool_schemas
 
 # Argument names that must never appear: these values come from the token and case state.
 FORBIDDEN_WORDS = ("amount", "cents", "price", "pnr", "case", "recipient", "approver", "status")

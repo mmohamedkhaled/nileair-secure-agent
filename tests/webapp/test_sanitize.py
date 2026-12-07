@@ -6,6 +6,7 @@ Canaries are harmless: URLs on example.invalid and a CANARY marker.
 from pathlib import Path
 
 import pytest
+
 from llm_client.redaction import Redacted
 from webapp.sanitize import (
     HELP_PAGES,

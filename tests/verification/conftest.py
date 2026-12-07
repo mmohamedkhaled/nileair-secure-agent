@@ -12,6 +12,11 @@ import secrets
 
 import pytest
 from fastapi.testclient import TestClient
+
+from contracts import token as k1
+from contracts.fakes.gateway import FakeGateway
+from contracts.fakes.llm import FakeLLM
+from contracts.token import Mode, ToolName
 from harness.loop import CaseSession, Harness
 from webapp.app import create_app
 from webapp.bookings import BookingContact, InMemoryBookings
@@ -23,11 +28,6 @@ from webapp.login import LoginService
 from webapp.ratelimit import TurnLimiter
 from webapp.sessions import SESSION_COOKIE, SessionStore
 from webapp.tokens import TokenMinter
-
-from contracts import token as k1
-from contracts.fakes.gateway import FakeGateway
-from contracts.fakes.llm import FakeLLM
-from contracts.token import Mode, ToolName
 
 ACTION_TOOLS = frozenset(ToolName)
 LAYLA_EMAIL = "layla.haddad@example.invalid"

@@ -103,8 +103,27 @@ class ToolCallStatus(StrEnum):
     ERROR = "error"
 
 
+class DenyReason(StrEnum):
+    """The only reasons the gateway ever returns (DD-31). Fixed strings: never built from
+    arguments, token contents or exception text, so a reason cannot carry injected text."""
+
+    TOKEN_INVALID = "invalid token"  # noqa: S105 (a message, not a secret)
+    TOOL_NOT_ALLOWED = "tool not allowed"
+    INVALID_ARGS = "invalid arguments"
+    CASE_MISMATCH = "token does not match the case"
+    WRONG_STEP = "tool not allowed at this step"
+    HANDED_OFF = "case belongs to staff"
+    KILL_SWITCH = "agent actions are stopped"
+    NEEDS_CONFIRMATION = "passenger confirmation needed"
+    FLIGHT_NOT_ELIGIBLE = "flight not eligible"
+    NEEDS_APPROVAL = "supervisor approval needed"
+    LIMIT_REACHED = "limit reached"
+    AUDIT_UNAVAILABLE = "audit unavailable"
+    INTERNAL_ERROR = "internal error"
+
+
 class ToolCallResponse(BaseModel):
     status: ToolCallStatus
     result: dict[str, Any] | None = None  # tool output; goes back into model context as data
-    reason: str | None = Field(default=None, max_length=200)  # short, model-safe denial reason
+    reason: str | None = Field(default=None, max_length=200)  # one of DenyReason from the gateway
     audit_id: str

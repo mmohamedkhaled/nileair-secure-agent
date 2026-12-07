@@ -1,0 +1,15 @@
+# gitleaks configuration (C-38). Owner: Rinal. CI scans the whole history on every push.
+# Default rules, plus one narrow allowlist. Add an entry only for a reviewed false positive,
+# and record it in docs/milestone-2/supply-chain-remediation-log.md.
+[extend]
+useDefault = true
+
+[[allowlists]]
+# RL-05: the generic-api-key rule fires on "tokenizer.json": "<sha256>" in the model pins.
+# These are public SHA-256 digests of Hugging Face files, not secrets. Only a bare 64-hex
+# value, only in this one file, is allowed.
+description = "SHA-256 pins of public model files"
+condition = "AND"
+paths = ['''^packages/supplychain/models\.py$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']

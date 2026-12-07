@@ -1,9 +1,9 @@
 """FakeLLM: the new interface methods work, and existing behaviour is unchanged."""
 
 import pytest
-from llm_client.interface import LLMClient, ProviderError, ProviderUnavailable
 
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
+from llm_client.interface import LLMClient, ProviderError, ProviderUnavailable
 
 
 def test_complete_is_backwards_compatible():

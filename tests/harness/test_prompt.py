@@ -1,10 +1,10 @@
 """System prompt (CW-1): states the data rules, holds no secrets, amounts or limits (T-7)."""
 
 import pytest
-from harness.prompt import system_prompt
-from harness.spotlight import OPEN_TAG, PARTNER_NOTE
 
 from contracts.token import Mode
+from harness.prompt import system_prompt
+from harness.spotlight import OPEN_TAG, PARTNER_NOTE
 
 
 @pytest.mark.parametrize("mode", list(Mode))

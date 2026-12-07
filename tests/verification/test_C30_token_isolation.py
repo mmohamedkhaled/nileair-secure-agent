@@ -13,11 +13,10 @@ Phase 2 adds the third check: never in any page the web app renders.
 
 import json
 
-from harness.loop import Harness
-from llm_client.interface import ProviderUnavailable
-
 from contracts.fakes.gateway import FakeGateway
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
+from harness.loop import Harness
+from llm_client.interface import ProviderUnavailable
 
 
 def token_parts(tok):

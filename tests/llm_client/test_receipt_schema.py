@@ -1,10 +1,9 @@
 """The DRAFT receipt schema keeps C-28: no free-text field can carry text into a case fact."""
 
-from llm_client.receipt_schema import RECEIPT_SCHEMA
-
 from contracts.case_facts import CaseFact
 from contracts.fakes.llm import FakeLLM, FakeReply
 from contracts.tool_calls import ExpenseType
+from llm_client.receipt_schema import RECEIPT_SCHEMA
 
 # Constraints structured outputs rejects or strips; "pattern" isn't on its supported list
 # either (see docs/milestone-2/model-settings.md). Bounds belong in the validator (C-5).
