@@ -6,6 +6,7 @@ from seed.documents import CLEAN_RECEIPT_LINES, clean_receipt_pdf, four_page_pdf
 
 from intake.limits import MAX_UPLOAD_BYTES
 from intake.models import Reason, UploadStatus
+from intake.parser.result import ParseResult
 from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
 from llm_client.interface import ProviderUnavailable
 
@@ -40,6 +41,20 @@ def test_the_sixth_upload_in_a_case_is_refused_even_after_rejections():
     sixth = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
     assert sixth.status is UploadStatus.REJECTED and sixth.reason is Reason.UPLOAD_LIMIT
     assert pipe.submit_receipt("OTHER-CASE", WINDOW, b"GIF89a", None).reason is Reason.WRONG_TYPE
+
+
+def test_parser_unavailable_does_not_use_up_the_case_limit():
+    """A sandbox outage is not the passenger's doing: they may retry without losing uploads."""
+
+    class DownSandbox:
+        def parse(self, content, kind, max_pages):
+            return ParseResult(ok=False, error=Reason.PARSER_UNAVAILABLE, kind=kind)
+
+    pipe, _ = build_test_pipeline(ocr_lines=None, reply=[])
+    pipe.runner = DownSandbox()
+    for _ in range(6):
+        out = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+        assert out.status is UploadStatus.REJECTED and out.reason is Reason.PARSER_UNAVAILABLE
 
 
 def test_extractor_outage_goes_to_a_person():

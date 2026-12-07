@@ -6,15 +6,22 @@
   parser never sees an API key or any other secret. On POSIX (the sandbox and CI) the child
   also gets an address-space and a CPU-time limit, so a hostile file that makes the parser
   balloon is killed (review I-4). Windows has no rlimits; there it relies on the timeout.
-- The sandbox runner (Rinal's no-network container, file exchange over inbox and outbox
-  volumes, RG-19) reuses ``intake.parser.cli`` unchanged once the container exists.
+- ``SandboxRunner``: Rinal's no-network container (C-29, RG-19), which runs
+  ``intake.parser.cli`` unchanged. A container with no network cannot take requests, so the
+  two sides exchange files over the inbox and outbox volumes, by the K8 protocol written in
+  ``contracts.runtime``. This is the runner production uses (R-05a).
 """
 
 from __future__ import annotations
 
+import contextlib
+import json
+import logging
 import os
+import secrets
 import subprocess  # noqa: S404 - runs our own parser module, never a shell
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -31,6 +38,10 @@ _PACKAGES = _SERVICES.parent / "packages"
 _PASSED_THROUGH = ("SYSTEMROOT", "PATH")  # Python needs these to start on Windows
 _POSIX = os.name == "posix"
 CHILD_MEMORY_BYTES = 1024**3  # address space for one parse: far above a receipt's needs
+SANDBOX_TIMEOUT_S = 40.0  # the sandbox allows a parse 30 s; nginx gives up on a request at 60 s
+SANDBOX_MAX_RESULT_BYTES = 2 * 1024 * 1024  # the sandbox's own cap on one result
+
+logger = logging.getLogger("intake")
 
 
 def _resource_module() -> Any:
@@ -100,6 +111,88 @@ class SubprocessRunner:
             return failed
         try:
             result = ParseResult.model_validate_json(proc.stdout)
+        except ValidationError:
+            return failed
+        return result if result.kind is kind else failed
+
+
+def _write_atomically(folder: Path, name: str, data: bytes) -> None:
+    """Write under a temporary name, then rename: the other side never sees half a file."""
+    tmp = folder / f".{name}.tmp"
+    tmp.write_bytes(data)
+    os.replace(tmp, folder / name)
+
+
+class SandboxRunner:
+    """Parse in the parser sandbox. For each file, a fresh job ID; intake writes ``<job>.bin``
+    and then ``<job>.req.json`` to the inbox and waits for ``<job>.json`` (the parser's
+    ``ParseResult``) or ``<job>.failed`` in the outbox. Afterwards it deletes all of the job's
+    files, whatever happened.
+
+    - A ``.failed`` answer, a result that is too large, not a ``ParseResult`` or of another
+      file type: ``unparseable``. The file itself was the problem.
+    - No answer in time, or no inbox to write to: ``parser_unavailable``. The sandbox is down
+      or busy; the passenger may retry, and the attempt is not counted against them.
+    """
+
+    def __init__(
+        self,
+        inbox: Path,
+        outbox: Path,
+        *,
+        timeout_s: float = SANDBOX_TIMEOUT_S,
+        poll_s: float = 0.2,
+    ) -> None:
+        self.inbox, self.outbox = Path(inbox), Path(outbox)
+        self.timeout_s, self.poll_s = timeout_s, poll_s
+
+    def parse(self, content: bytes, kind: UploadKind, max_pages: int) -> ParseResult:
+        job = secrets.token_hex(16)  # 32 hex characters: matches contracts.runtime.SANDBOX_JOB_ID
+        files = [
+            self.inbox / f"{job}.bin",
+            self.inbox / f"{job}.req.json",  # inbox first: the sandbox never runs a job twice
+            self.outbox / f"{job}.json",
+            self.outbox / f"{job}.failed",
+        ]
+        try:
+            try:
+                _write_atomically(self.inbox, f"{job}.bin", content)
+                request = {"kind": kind.value, "max_pages": max_pages}
+                _write_atomically(self.inbox, f"{job}.req.json", json.dumps(request).encode())
+            except OSError:
+                logger.warning("intake.parser_unavailable kind=%s cause=inbox", kind)
+                return ParseResult(ok=False, error=Reason.PARSER_UNAVAILABLE, kind=kind)
+            answer = self._wait(job)
+            if answer is None:
+                logger.warning("intake.parser_unavailable kind=%s cause=timeout", kind)
+                return ParseResult(ok=False, error=Reason.PARSER_UNAVAILABLE, kind=kind)
+            return self._checked(answer, kind)
+        finally:
+            for path in files:
+                with contextlib.suppress(OSError):
+                    path.unlink(missing_ok=True)
+
+    def _wait(self, job: str) -> bytes | None:
+        """The result's bytes, ``b""`` for a ``.failed`` answer, or None if none came in time."""
+        result, failed = self.outbox / f"{job}.json", self.outbox / f"{job}.failed"
+        deadline = time.monotonic() + self.timeout_s
+        while True:
+            if result.exists():  # renamed into place whole, so never half written
+                with result.open("rb") as f:
+                    return f.read(SANDBOX_MAX_RESULT_BYTES + 1)
+            if failed.exists():
+                return b""
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(self.poll_s)
+
+    @staticmethod
+    def _checked(answer: bytes, kind: UploadKind) -> ParseResult:
+        failed = ParseResult(ok=False, error=Reason.UNPARSEABLE, kind=kind)
+        if not answer or len(answer) > SANDBOX_MAX_RESULT_BYTES:
+            return failed
+        try:
+            result = ParseResult.model_validate_json(answer)
         except ValidationError:
             return failed
         return result if result.kind is kind else failed

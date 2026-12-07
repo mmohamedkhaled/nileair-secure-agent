@@ -6,9 +6,15 @@ touches the network, an API key or Tesseract.
 
 from __future__ import annotations
 
+import importlib.util
 import json
-from collections.abc import Callable
+import os
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date
+from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from contracts.fakes.llm import FakeLLM, FakeReply
@@ -56,3 +62,37 @@ def build_test_pipeline(
         require_ocr=require_ocr,
     )
     return pipeline, llm
+
+
+def load_worker(path: Path) -> ModuleType:
+    """Rinal's parser-sandbox worker: ``infra/sandbox/worker.py``, or ``/app/worker.py``
+    inside the sandbox image. It is a script, not a package, so it is loaded from its path."""
+    spec = importlib.util.spec_from_file_location("sandbox_worker", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@contextmanager
+def serve_sandbox_jobs(worker: ModuleType, inbox: Path, outbox: Path) -> Iterator[None]:
+    """Run the sandbox worker's loop in a thread, so ``SandboxRunner`` is tested against the
+    real worker and the real parser CLI without Docker."""
+    stop = threading.Event()
+    child_env = worker._child_env
+    if os.name == "nt":  # Python needs SYSTEMROOT to start on Windows; the sandbox is Linux
+        worker._child_env = lambda: {**child_env(), "SYSTEMROOT": os.environ["SYSTEMROOT"]}
+
+    def loop() -> None:
+        while not stop.is_set():
+            for job in worker.pending(inbox, outbox):
+                worker.run_job(inbox, outbox, job)
+            stop.wait(0.02)
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join(worker.TIMEOUT_S + 5)
+        worker._child_env = child_env
