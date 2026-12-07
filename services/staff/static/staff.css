@@ -1,0 +1,18 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1d1d1f; background: #f6f6f4; }
+header { background: #0b3d5c; color: #fff; padding: .6rem 1rem; display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
+header a { color: #fff; }
+header form { margin-left: auto; }
+main { padding: 1rem; max-width: 70rem; }
+table { border-collapse: collapse; width: 100%; background: #fff; margin: .5rem 0 1rem; }
+th, td { border: 1px solid #d6d6d0; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+th { background: #ecece6; }
+section { background: #fff; border: 1px solid #d6d6d0; padding: .6rem 1rem; margin: 0 0 1rem; }
+.kill { background: #a4161a; color: #fff; padding: .6rem 1rem; font-weight: bold; }
+.facts { border-left: 4px solid #0b3d5c; }
+.unverified { border: 1px dashed #a26b00; background: #fff8e6; padding: .4rem .6rem; }
+.unverified summary { color: #7a4f00; font-weight: bold; cursor: pointer; }
+.text { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; font-size: .9rem; }
+.note { color: #555; font-size: .9rem; }
+.msg { background: #e7f3ec; border: 1px solid #8fc3a4; padding: .5rem 1rem; }
+.error { background: #fbeaea; border: 1px solid #d99; padding: .5rem 1rem; }
+img.receipt { max-width: 28rem; border: 1px solid #ccc; }

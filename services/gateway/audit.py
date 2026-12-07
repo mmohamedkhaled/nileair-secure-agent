@@ -8,7 +8,6 @@ has the same methods.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import threading
 import uuid
@@ -16,25 +15,15 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from contracts.audit import Actor, AuditEvent
+from contracts.audit import GENESIS, Actor, AuditEvent, event_hash
 from contracts.token import ToolName
 from contracts.tool_calls import ToolCallStatus
 
-GENESIS = "0" * 64
 MAX_ARGS_JSON = 2000
 
 
 class AuditWriteError(Exception):
     pass
-
-
-def _canonical(event: AuditEvent) -> bytes:
-    body = event.model_dump(mode="json", exclude={"hash"})
-    return json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
-
-
-def _hash(event: AuditEvent) -> str:
-    return hashlib.sha256(event.prev_hash.encode() + _canonical(event)).hexdigest()
 
 
 class AuditLog:
@@ -75,7 +64,7 @@ class AuditLog:
                 prev_hash=prev,
                 hash=GENESIS,
             )
-            event = draft.model_copy(update={"hash": _hash(draft)})
+            event = draft.model_copy(update={"hash": event_hash(draft)})
             self._events.append(event)
             return event
 
@@ -89,7 +78,7 @@ class AuditLog:
     def verify(self) -> bool:
         prev = GENESIS
         for i, e in enumerate(self._events):
-            if e.seq != i or e.prev_hash != prev or e.hash != _hash(e):
+            if e.seq != i or e.prev_hash != prev or e.hash != event_hash(e):
                 return False
             prev = e.hash
         return True
