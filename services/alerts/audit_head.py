@@ -13,28 +13,17 @@ the exported head." This module is that job:
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from contracts.audit import AuditEvent
-
-GENESIS = "0" * 64
+from contracts.audit import GENESIS, AuditEvent, event_hash
 
 
 @dataclass(frozen=True)
 class Head:
     seq: int
     head: str
-
-
-def event_hash(event: AuditEvent) -> str:
-    """The K6 hash of one event (same formula as the gateway's AuditLog)."""
-    body = event.model_dump(mode="json", exclude={"hash"})
-    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
-    return hashlib.sha256(event.prev_hash.encode() + canonical).hexdigest()
 
 
 def check_chain(events: Sequence[AuditEvent], last: Head | None) -> list[str]:

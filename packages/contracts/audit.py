@@ -10,6 +10,8 @@ separate record written only by a supervisor through the dashboard (C-35, T-34).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -43,6 +45,16 @@ class AuditEvent(BaseModel):
     detail: str | None = Field(default=None, max_length=500)
     prev_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+GENESIS = "0" * 64  # prev_hash of the first row
+
+
+def event_hash(event: AuditEvent) -> str:
+    """The K6 chain hash, shared by the writer (gateway) and the checker (alerts, R-04)."""
+    body = event.model_dump(mode="json", exclude={"hash"})
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(event.prev_hash.encode() + canonical).hexdigest()
 
 
 class ApprovalItem(BaseModel):

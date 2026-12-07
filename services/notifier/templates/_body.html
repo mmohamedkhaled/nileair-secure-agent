@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ subject }}</title></head>
+<body>
+<p>Dear {{ passenger_name }},</p>
+<p>{{ intro }}</p>
+{% if flights %}<h2>Your flights</h2><ul>
+{% for f in flights %}<li>{{ f.flight_number }} {{ f.origin }} to {{ f.destination }}, departing {{ f.departs }} ({{ f.cabin }})</li>
+{% endfor %}</ul>{% endif %}
+{% if vouchers %}<h2>Your vouchers and travel credit</h2><ul>
+{% for v in vouchers %}<li>{{ v.label }}: {{ v.amount }} (voucher {{ v.voucher_id }})</li>
+{% endfor %}</ul><p>Total: {{ total }}</p>
+<p>Show the voucher number at the partner desk. Travel credit is non-transferable and valid
+for 12 months on NileAir bookings.</p>{% endif %}
+{% if note %}<h2>A note from the NileAir assistant</h2>
+<p><em>Automated, not reviewed by staff.</em></p>
+<p>{{ note }}</p>{% endif %}
+<p>NileAir Customer Care</p>

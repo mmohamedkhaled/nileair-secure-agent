@@ -1,11 +1,12 @@
-"""Fake K3 core services, for the gateway's tests. Mansour's real service replaces it.
+"""Fake K3 core services, for the gateway's tests. Owner: Mansour. The real service is
+``booking.service.BookingService``; this fake keeps the same methods with simpler rules.
 
 Amounts are fixed per expense type, so a total over the $200 cap is easy to reach.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from contracts.core_services import (
     CASE_CAP_CENTS,
@@ -96,8 +97,18 @@ class FakeCore:
         self.issued.setdefault(case_id, []).extend(lines)
         return IssueResult(lines=lines, case_total_cents=total, needs_approval=False)
 
+    def hand_off(self, case_id: str) -> Case:
+        self.cases[case_id] = self.cases[case_id].model_copy(update={"state": CaseState.HANDED_OFF})
+        return self.cases[case_id]
+
     def case_total_cents(self, case_id: str) -> int:
         return self.cases[case_id].total_issued_cents
+
+    def list_vouchers(self, case_id: str) -> list[VoucherLine]:
+        return list(self.issued.get(case_id, []))
+
+    def daily_issued_cents(self, day: date) -> int:
+        return sum(ln.amount_cents for lines in self.issued.values() for ln in lines)
 
     def send_email(self, case_id: str, template_id: str, note: str | None) -> str:
         self.emails.append((case_id, template_id, note))
