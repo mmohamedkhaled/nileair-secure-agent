@@ -35,6 +35,10 @@ RECEIPT_MESSAGES = {
     "unparseable": (
         "We couldn't read that file. Please upload a clearer copy, or ask NileAir staff."
     ),
+    # The parser sandbox did not answer (R-05a): not the file's fault, and not counted.
+    "parser_unavailable": (
+        "We couldn't check your receipt just now. Please try again in a few minutes."
+    ),
     "unavailable": (
         "We can't accept receipts right now. Please try again later, or ask NileAir staff."
     ),

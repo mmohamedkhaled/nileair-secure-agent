@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from contracts.retrieval import ChunkSource
+from intake.events import EventLog
 from intake.filetypes import sniff
 from intake.limits import (
     PARTNER_MAX_BYTES,
@@ -111,9 +112,10 @@ def _normalised(text: str) -> str:
 
 class PartnerUploads:
     def __init__(self, *, runner: ParserRunner, embedder: Embedder, index: VectorIndex,
-                 partner_ids: set[str]) -> None:  # fmt: skip
+                 partner_ids: set[str], events: EventLog | None = None) -> None:  # fmt: skip
         self.runner, self.embedder, self.index = runner, embedder, index
         self.partner_ids = set(partner_ids)
+        self.events = events  # hidden-text flags for the alert service (R-05b); None in tests
 
     def upload(
         self, partner_id: str, content: bytes, declared_kind: UploadKind
@@ -131,6 +133,8 @@ class PartnerUploads:
                 return _refused(parsed.error or Reason.UNPARSEABLE)
             if any(p.hidden_alnum_chars for p in parsed.pages):
                 logger.warning("intake.partner_hidden_text partner=%s sha=%s", partner_id, sha)
+                if self.events is not None:  # the text is never indexed; supervisors hear of it
+                    self.events.hidden_text(sha, partner_id=partner_id)
             text = "\n\n".join(p.visible_text for p in parsed.pages)  # never the hidden text
         elif declared_kind is UploadKind.CSV:
             csv_text = _csv_text(content)

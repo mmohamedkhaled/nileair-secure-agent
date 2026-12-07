@@ -88,6 +88,17 @@ def test_outcomes_show_fixed_messages(web):
     assert shown("review", upload(web).text)
 
 
+def test_parser_unavailable_tells_the_passenger_to_try_again(web):
+    """R-05a: the sandbox did not answer; it is not the file's fault, so say so."""
+    web.login()
+    web.receipts.outcome = SubmitOutcome(UploadStatus.REJECTED, "U4", Reason.PARSER_UNAVAILABLE)
+    r = upload(web)
+    assert RECEIPT_MESSAGES["parser_unavailable"] == (
+        "We couldn't check your receipt just now. Please try again in a few minutes."
+    )
+    assert shown("parser_unavailable", r.text) and not shown("unparseable", r.text)
+
+
 def test_the_form_shows_only_in_action_mode(web):
     web.login()
     assert 'action="/receipts?csrf_token=' in web.client.get("/chat").text
