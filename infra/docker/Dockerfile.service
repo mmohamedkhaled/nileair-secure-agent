@@ -18,6 +18,8 @@ RUN python -m venv /opt/venv \
 
 FROM ${PYTHON_IMAGE}
 ARG SERVICE
+# Debian security fixes newer than the base image (remediation log RL-04).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin nileair
 # Named volumes copy ownership from the image on first use: the exchange folders must
 # belong to uid 10001 (intake and the sandbox), or results cannot be written.

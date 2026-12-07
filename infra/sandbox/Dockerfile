@@ -8,7 +8,10 @@ ARG PYTHON_IMAGE=python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a2
 FROM ${PYTHON_IMAGE} AS sandbox
 # Tesseract with English and Arabic data (RG-17; M1 SC-03). From Debian's signed archive;
 # the base image digest fixes the Debian release, and Trivy scans the result.
+# apt-get upgrade applies Debian security fixes newer than the base image (remediation log
+# RL-04: Trivy found HIGH CVEs in OpenSSL and zstd in the pinned base; the upgrade fixes them).
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara \
  && rm -rf /var/lib/apt/lists/*
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
