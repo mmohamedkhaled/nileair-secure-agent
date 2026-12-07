@@ -35,6 +35,13 @@
   <textarea id="message" name="message" maxlength="1000" required></textarea>
   <button type="submit">Send</button>
 </form>
+{% if action_mode and receipts_enabled %}
+<form method="post" action="/receipts?csrf_token={{ csrf_token }}" enctype="multipart/form-data">
+  <label for="receipt">Upload a receipt (PDF, PNG or JPG, up to 2 MB)</label>
+  <input type="file" id="receipt" name="receipt" accept="application/pdf,image/png,image/jpeg" required>
+  <button type="submit">Upload a receipt</button>
+</form>
+{% endif %}
 {% if entitlements is not none %}
 <section aria-label="Your entitlements">
   <h3>Your entitlements (from NileAir's voucher records)</h3>
