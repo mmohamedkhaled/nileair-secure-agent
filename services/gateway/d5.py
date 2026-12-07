@@ -66,6 +66,9 @@ class D5:
     def has_handoff(self, case_id: str) -> bool:
         return case_id in self._handoffs
 
+    def handoff_cases(self) -> list[str]:
+        return sorted(self._handoffs)
+
     def is_revoked(self, jti: str) -> bool:
         return jti in self._revoked
 

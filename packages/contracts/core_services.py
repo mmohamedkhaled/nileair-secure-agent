@@ -148,6 +148,7 @@ class CoreServices(Protocol):
         self, case_id: str, expense_types: frozenset[ExpenseType], approved: bool = False
     ) -> IssueResult: ...  # approved=True is set only by the gateway, from D5 (C-8)
     def case_total_cents(self, case_id: str) -> int: ...
+    def hand_off(self, case_id: str) -> Case: ...  # R-M5(c): the gateway's handoff, and staff
     def list_vouchers(self, case_id: str) -> list[VoucherLine]: ...  # RQ-07: ledger, oldest first
     def daily_issued_cents(self, day: date) -> int: ...  # R-07: agent-issued, all cases, UTC day
     def send_email(self, case_id: str, template_id: str, note: str | None) -> str: ...

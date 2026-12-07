@@ -78,9 +78,8 @@ These are new, or sharper than M1 said. Each has an owner and a next step.
 | Approval is bound to the case, not to an amount: one approval lets one later request go over $200 | Medium | Khalil, Mansour | **Partly closed:** the supervisor now sees "if approved, total at most $X", computed by the engine. Next: put the pending total into the D5 item and pay at most that |
 | K3 is in process only; on the network it would need a service identity, or any container could pass `approved=True` | Medium (latent) | Mansour, Rinal | R-M4: service identity before K3 goes on HTTP |
 | Stores in memory; SQL schemas and grants written but not run | Medium | Rinal, Mansour | R-M4: run the migrations and test again on Postgres |
-| Handed-off state in two places (D5 flag, K3 state) | Medium | Khalil | R-M5(c): the gateway calls K3 `hand_off` |
+| Handed-off state in two places (D5 flag, K3 state) | Low | Khalil | **Partly closed:** the gateway now calls K3 `hand_off` (R-M5(c)). If that call fails, D5 still blocks the agent |
 | `svc_staff` cannot yet write staff audit rows in Postgres | Medium | Rinal | R-M4(d) |
-| Gateway step gate blocks a rebooking after vouchers | Low (availability) | Khalil | R-M5(a) |
 | Per-process limits (revocation, counters, login backoff, staff sessions) multiply with workers | Low | Khalil, Khaled, Mansour | One worker each until they move to Postgres |
 | A supervisor can still read any case, with a reason | Medium (T-35's planned residual) | Product Owner | Review unmask reasons in the weekly audit check (runbook) |
 | A note can still mislead in words | Medium (T-12's planned residual) | Product Owner | The footer tells passengers where real links live |

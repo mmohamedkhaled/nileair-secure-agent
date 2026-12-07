@@ -97,6 +97,10 @@ class FakeCore:
         self.issued.setdefault(case_id, []).extend(lines)
         return IssueResult(lines=lines, case_total_cents=total, needs_approval=False)
 
+    def hand_off(self, case_id: str) -> Case:
+        self.cases[case_id] = self.cases[case_id].model_copy(update={"state": CaseState.HANDED_OFF})
+        return self.cases[case_id]
+
     def case_total_cents(self, case_id: str) -> int:
         return self.cases[case_id].total_issued_cents
 
