@@ -1,0 +1,39 @@
+# C-19: a change under policy/ needs two named reviewers. Owner: Rinal.
+# Required status check "policy-review / two reviewers" (infra/github/protect-main.sh).
+# Runs on every PR (so the required check always reports) and again on every review.
+name: policy-review
+
+on:
+  pull_request:
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+
+permissions:
+  contents: read
+  pull-requests: read   # to read the reviews; nothing is written
+
+concurrency:
+  group: policy-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  two-reviewers:
+    name: two reviewers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check approvals and list changed amounts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python infra/ci/policy_review.py

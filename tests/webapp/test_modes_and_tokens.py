@@ -3,14 +3,14 @@
 import uuid
 
 import pytest
-from webapp.bookings import BookingContact
-from webapp.eligibility import CoreServicesEligibility
-from webapp.sessions import SESSION_COOKIE, Session
-from webapp.tokens import TokenMinter
 
 from contracts import token as k1
 from contracts.core_services import Eligibility
 from contracts.token import Mode, ToolName
+from webapp.bookings import BookingContact
+from webapp.eligibility import CoreServicesEligibility
+from webapp.sessions import SESSION_COOKIE, Session
+from webapp.tokens import TokenMinter
 
 OMAR = BookingContact("omar.saleh@example.invalid", "Omar Saleh")  # as in conftest
 

@@ -1,9 +1,9 @@
 """The chat page: sanitized replies, anti-forgery tokens, turn limits, isolation, log-out."""
 
 from fastapi.testclient import TestClient
-from webapp.sessions import DEVICE_COOKIE, SESSION_COOKIE
 
 from contracts.fakes.llm import FakeReply
+from webapp.sessions import DEVICE_COOKIE, SESSION_COOKIE
 
 EVIL = "https://evil.example.invalid/c?pnr=LAY417"
 

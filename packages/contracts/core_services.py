@@ -2,6 +2,8 @@
 Consumers: Khalil (gateway), Khaled (web app: eligibility and rebook confirmation).
 
 Status: DRAFT - Mansour to confirm by Fri 20 Nov 2026.
+Gateway additions (Khalil, 6 Dec): RebookConfirmation, get_rebook_confirmation, session_id on
+record_rebook_confirmation, approved flag on issue_vouchers. Mansour to confirm.
 
 Amounts are integer cents in USD. The entitlement engine computes every amount; no caller
 ever passes one in (T-12, C-20).
@@ -96,14 +98,25 @@ class RebookResult(BaseModel):
     reason: str | None = None
 
 
+class RebookConfirmation(BaseModel):
+    """The passenger's confirmation click (C-17). Single use; the gateway checks it."""
+
+    case_id: str
+    flight_id: str
+    session_id: str  # the session that clicked (RQ-26)
+    confirmed_at: datetime
+    consumed: bool = False
+
+
 class CoreServices(Protocol):
     def get_booking(self, pnr: str) -> Booking: ...
     def get_case(self, case_id: str) -> Case: ...
     def check_eligibility(self, pnr: str) -> Eligibility: ...
-    def record_rebook_confirmation(self, case_id: str, flight_id: str) -> None: ...
+    def record_rebook_confirmation(self, case_id: str, flight_id: str, session_id: str) -> None: ...
+    def get_rebook_confirmation(self, case_id: str) -> RebookConfirmation | None: ...
     def rebook(self, case_id: str, flight_id: str) -> RebookResult: ...
     def issue_vouchers(
-        self, case_id: str, expense_types: frozenset[ExpenseType]
-    ) -> IssueResult: ...
+        self, case_id: str, expense_types: frozenset[ExpenseType], approved: bool = False
+    ) -> IssueResult: ...  # approved=True is set only by the gateway, from D5 (C-8)
     def case_total_cents(self, case_id: str) -> int: ...
     def send_email(self, case_id: str, template_id: str, note: str | None) -> str: ...

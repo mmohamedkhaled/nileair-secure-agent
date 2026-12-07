@@ -20,10 +20,10 @@ from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from harness.loop import Harness, StopReason, known_values
 from jinja2 import Environment, FileSystemLoader
 
 from contracts.token import Mode
+from harness.loop import Harness, StopReason, known_values
 from webapp.bookings import BookingDirectory
 from webapp.core_adapters import RebookConfirmations, VoucherLedger
 from webapp.csrf import FIELD as CSRF_FIELD
