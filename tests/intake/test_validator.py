@@ -3,12 +3,12 @@
 from datetime import date
 
 import pytest
+
+from contracts.case_facts import CaseFact, FactFlag
 from intake.models import DisruptionWindow
 from intake.rates import ReceiptPolicy
 from intake.schema import ReceiptExtraction
 from intake.validator import validate
-
-from contracts.case_facts import CaseFact, FactFlag
 
 WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))
 POLICY = ReceiptPolicy.load()

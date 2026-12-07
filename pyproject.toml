@@ -10,8 +10,9 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
-# Ranges for now. Rinal (K8) replaces these with a hash-pinned lock file
-# before code freeze (spec 3.1: pinned, verified dependencies).
+# Ranges here; the exact versions and SHA-256 hashes live in uv.lock and the exported
+# requirements/*.txt (C-20, spec 3.1). After changing this list run infra/scripts/lock.sh and
+# record the admission check (C-27) beside the new line. CI fails if the lock is stale.
 dependencies = [
     "pydantic>=2.9,<3",
     "cryptography>=43",
@@ -26,7 +27,8 @@ dependencies = [
     "opentelemetry-api<1.46",
     # Seed data (Ganna). Admission check (C-27) 4 Dec 2026: PyPI "Faker" by joke2k
     # (github.com/joke2k/faker), MIT, releases since 0.0.2 to 40.69.0, depends only on tzdata.
-    "Faker>=40.69,<41",
+    # 40.63 is the newest the 7-day cooldown allows (RG-20); it writes the same fixtures.
+    "Faker>=40.63,<41",
     # Intake parser (Ganna), runs in the parser sandbox (C-29). Admission check (C-27)
     # 4 Dec 2026, all read from PyPI metadata and the project repos:
     # pdfplumber by jsvine (github.com/jsvine/pdfplumber), MIT, pulls pdfminer.six (MIT);
@@ -52,6 +54,25 @@ dev = [
     "pytest>=8",
     "ruff>=0.8",
     "httpx>=0.27,<1",  # FastAPI test client (Khaled); C-27 checked 21 Nov 2026
+    # Reads infra/compose.yaml in tests/infra (Rinal). Admission check (C-27) 7 Dec 2026:
+    # PyPI "PyYAML" by the YAML project (github.com/yaml/pyyaml), MIT, releases since 2006,
+    # no dependencies. Tests only; never imported by a service.
+    "pyyaml>=6.0.2,<7",
+]
+
+[tool.uv]
+# Release cooldown (C-20, C-27): resolve against the index as it was 7 days before the lock,
+# so a release published in the last week (the usual window for a hijacked or typosquatted
+# upload to be caught and yanked) cannot enter the lock. Bump it in a reviewed PR; for an
+# urgent security fix, override one package in [tool.uv.exclude-newer-package].
+exclude-newer = "2026-11-30T00:00:00Z"
+# Lock only for the platforms we run on (CI and containers: Linux; laptops: macOS, Windows).
+# This keeps platform-only packages we never install, such as httpx2's WebAssembly
+# transport httpx2-jsfetch, out of the lock and out of review (remediation log RL-02).
+environments = [
+    "sys_platform == 'linux'",
+    "sys_platform == 'darwin'",
+    "sys_platform == 'win32'",
 ]
 
 [tool.setuptools.packages.find]
@@ -68,6 +89,8 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Our own top-level packages are first-party wherever they live (RQ-19).
+src = ["packages", "services"]
 
 [tool.ruff.lint]
 # E/F: errors, I: imports, B: bugbear, UP: modern syntax, S: bandit security checks.

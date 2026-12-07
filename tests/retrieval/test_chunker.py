@@ -3,9 +3,9 @@
 import hashlib
 
 import pytest
-from retrieval.chunker import Doc, approx_tokens, chunk_markdown, chunk_plain, parse_front_matter
 
 from contracts.retrieval import ChunkSource
+from retrieval.chunker import Doc, approx_tokens, chunk_markdown, chunk_plain, parse_front_matter
 
 POLICY = """---
 doc_id: policy/hotels

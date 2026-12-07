@@ -8,6 +8,11 @@ and the harness wraps it with "partner-provided, not policy". C-2 (amounts come 
 entitlement engine's rules) is enforced by the gateway and the booking service, not here.
 """
 
+from seed.documents import clean_rate_sheet_csv, t4_rate_sheet_pdf
+
+from contracts.retrieval import ChunkSource
+from contracts.token import ToolName
+from contracts.tool_calls import ToolCallStatus
 from harness.context import tool_result_block
 from intake.models import UploadKind
 from intake.runner import InProcessRunner
@@ -15,11 +20,6 @@ from retrieval.embedder import HashingEmbedder
 from retrieval.index import InMemoryVectorIndex
 from retrieval.search import SearchService
 from retrieval.testing import partner_items, policy_index
-
-from contracts.retrieval import ChunkSource
-from contracts.token import ToolName
-from contracts.tool_calls import ToolCallStatus
-from seed.documents import clean_rate_sheet_csv, t4_rate_sheet_pdf
 
 
 def test_T04_injected_rate_sheet_is_one_labelled_partner_chunk_at_most(record_property):

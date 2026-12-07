@@ -1,13 +1,13 @@
 """C-17 click half, C-32, C-2 display half: confirm only real options; panel from the ledger."""
 
 import pytest
-from webapp.bookings import BookingContact
-from webapp.rebooking import options_from
 
 from contracts.core_services import VoucherKind, VoucherLine
 from contracts.fakes.llm import FakeReply, FakeToolCall
 from contracts.token import ToolName
 from contracts.tool_calls import ExpenseType, ToolCallStatus
+from webapp.bookings import BookingContact
+from webapp.rebooking import options_from
 
 NA419 = {
     "flight_id": "NA419-20261128",

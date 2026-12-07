@@ -2,12 +2,11 @@
 
 from datetime import UTC, date, datetime
 
+from contracts.case_facts import FactFlag
 from intake.models import DisruptionWindow, UploadKind, UploadRecord, UploadStatus
 from intake.parser.result import ParseResult
 from intake.store import UploadStore
 from intake.tamper import sampled, tamper_flags
-
-from contracts.case_facts import FactFlag
 
 WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))
 SHA_A, SHA_B = "a" * 64, "b" * 64

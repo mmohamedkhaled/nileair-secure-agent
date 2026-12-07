@@ -4,6 +4,12 @@ import json
 import uuid
 
 import pytest
+
+from contracts import token as k1
+from contracts.fakes.gateway import FakeGateway
+from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
+from contracts.token import Mode, ToolName
+from contracts.tool_calls import ToolCallResponse, ToolCallStatus
 from harness.budget import CASE_TOKEN_BUDGET
 from harness.loop import (
     CONTACT_STAFF_MESSAGE,
@@ -14,12 +20,6 @@ from harness.loop import (
     StopReason,
 )
 from llm_client.interface import ProviderError, ProviderUnavailable
-
-from contracts import token as k1
-from contracts.fakes.gateway import FakeGateway
-from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
-from contracts.token import Mode, ToolName
-from contracts.tool_calls import ToolCallResponse, ToolCallStatus
 
 ACTION_TOOLS = frozenset(ToolName)
 BOOKING = {"pnr": "LAY417", "segments": [{"flight_number": "NA-417", "status": "cancelled"}]}

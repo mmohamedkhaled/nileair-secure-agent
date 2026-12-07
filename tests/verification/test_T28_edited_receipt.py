@@ -7,10 +7,10 @@ Expected: the second copy carries the duplicate flag and the edited one the edit
 is payable. The first, genuine upload stays payable.
 """
 
-from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
+from seed.documents import CLEAN_RECEIPT_LINES, edited_receipt_pdf, receipt_jpeg
 
 from contracts.case_facts import FactFlag
-from seed.documents import CLEAN_RECEIPT_LINES, edited_receipt_pdf, receipt_jpeg
+from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
 
 
 def test_T28_duplicates_across_cases_and_edited_files_are_not_payable(record_property):

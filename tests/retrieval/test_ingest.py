@@ -1,10 +1,9 @@
 """The policy ingest command CI runs (code half of C-19)."""
 
+from contracts.retrieval import ChunkSource
 from retrieval.chunker import chunk_markdown
 from retrieval.embedder import HashingEmbedder
 from retrieval.ingest import build_policy_index, load_policy_docs, main
-
-from contracts.retrieval import ChunkSource
 
 HOTELS = "---\ndoc_id: policy/hotels\nversion: v4\n---\n# Hotels\nOne night at a partner hotel.\n"
 TAXIS = "# Taxis\nTaxi receipts are repaid as travel credit.\n"

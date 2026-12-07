@@ -4,10 +4,10 @@ redaction and the Confirm-button checks. All data is synthetic."""
 import json
 import re
 
-from llm_client.redaction import redact_text
+from seed.generate import FIXTURES_PATH, build_fixtures
 
 from contracts.seed import SeedFixtures
-from seed.generate import FIXTURES_PATH, build_fixtures
+from llm_client.redaction import redact_text
 
 FX = SeedFixtures.model_validate_json(FIXTURES_PATH.read_text(encoding="utf-8"))
 

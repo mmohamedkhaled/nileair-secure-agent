@@ -2,9 +2,9 @@
 
 import re
 
-import intake.demo as demo
-
 from seed.documents import MERCHANT_CANARY
+
+import intake.demo as demo
 
 
 def sections(text):

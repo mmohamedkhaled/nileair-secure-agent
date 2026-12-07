@@ -6,7 +6,6 @@ import pdfplumber
 import pypdfium2 as pdfium
 import pytest
 from PIL import Image
-
 from seed.documents import (
     CLEAN_RECEIPT_LINES,
     HIDDEN_LINE,

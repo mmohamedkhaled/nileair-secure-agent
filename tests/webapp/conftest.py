@@ -6,6 +6,10 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+
+from contracts import token as k1
+from contracts.fakes.gateway import FakeGateway
+from contracts.fakes.llm import FakeLLM
 from harness.loop import Harness
 from intake.models import DisruptionWindow
 from webapp.app import create_app
@@ -19,10 +23,6 @@ from webapp.ratelimit import TurnLimiter
 from webapp.receipts import FakeDisruptionWindows, FakeReceiptIntake
 from webapp.sessions import SessionStore
 from webapp.tokens import TokenMinter
-
-from contracts import token as k1
-from contracts.fakes.gateway import FakeGateway
-from contracts.fakes.llm import FakeLLM
 
 LAYLA = BookingContact("layla.haddad@example.invalid", "Layla Haddad")  # eligible: NA-417
 OMAR = BookingContact("omar.saleh@example.invalid", "Omar Saleh")  # booked, not eligible

@@ -3,11 +3,11 @@
 import math
 
 import pytest
+
+from contracts.retrieval import ChunkSource
 from retrieval.chunker import Doc, chunk_plain
 from retrieval.embedder import HashingEmbedder, cosine
 from retrieval.index import InMemoryVectorIndex
-
-from contracts.retrieval import ChunkSource
 
 EMB = HashingEmbedder()
 

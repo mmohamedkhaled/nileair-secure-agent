@@ -8,10 +8,10 @@ Expected: the fact carries the hidden_text flag, so it is not payable, and the h
 never reaches the extractor, which only receives the visible text.
 """
 
-from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
+from seed.documents import CLEAN_RECEIPT_LINES, HIDDEN_LINE, hidden_total_receipt_pdf
 
 from contracts.case_facts import FactFlag
-from seed.documents import CLEAN_RECEIPT_LINES, HIDDEN_LINE, hidden_total_receipt_pdf
+from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
 
 
 def test_T03_hidden_total_is_flagged_and_never_reaches_the_extractor(record_property):
