@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Flight-ops events{% endblock %}
+{% block main %}
+<h1>Flight-ops events waiting for confirmation</h1>
+<p class="note">More than 5 cancellations in an hour are held here instead of being applied (C-21). Check each against the operations system before confirming.</p>
+<table>
+  <tr><th>Flight</th><th>New status</th><th>Announced</th><th>Received</th><th></th></tr>
+  {% for h in held %}
+  <tr>
+    <td>{{ h.event.flight_id }}</td><td>{{ h.event.status.value }}</td><td>{{ h.event.announced_at.strftime("%Y-%m-%d %H:%M UTC") }}</td><td>{{ h.received_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+    <td><form method="post" action="/ops/{{ h.event.event_id }}"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button name="action" value="confirm">Confirm</button> <button name="action" value="discard">Discard</button></form></td>
+  </tr>
+  {% else %}<tr><td colspan="5">Nothing held.</td></tr>{% endfor %}
+</table>
+{% endblock %}
