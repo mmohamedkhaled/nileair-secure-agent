@@ -24,17 +24,29 @@ def desk():
     return facts, uploads, raw, review
 
 
-def add_upload(uploads, upload_id, *, status, fact_id=None, reason=None, sampled=False, minute=0):
+def add_upload(uploads, upload_id, *, status, fact_id=None, reason=None, sampled=False, minute=0,
+               case_id="C1", sha256=None, dhash=None):  # fmt: skip
     uploads.add(UploadRecord(
-        upload_id=upload_id, case_id="C1", sha256=upload_id[-1] * 64, kind=UploadKind.PDF, size=1,
-        received_at=datetime(2026, 11, 6, 21, minute, tzinfo=UTC), status=status, reason=reason,
-        dhash=None, window=WINDOW, fact_id=fact_id, sampled_for_review=sampled))  # fmt: skip
+        upload_id=upload_id, case_id=case_id, sha256=sha256 or upload_id[-1] * 64,
+        kind=UploadKind.PDF, size=1, received_at=datetime(2026, 11, 6, 21, minute, tzinfo=UTC),
+        status=status, reason=reason, dhash=dhash, window=WINDOW, fact_id=fact_id,
+        sampled_for_review=sampled))  # fmt: skip
 
 
-def add_fact(facts, fact_id, flags=frozenset(), amount=3400):
-    facts.add(CaseFact(fact_id=fact_id, case_id="C1", upload_sha256="a" * 64, expense_type="meal",
+def add_fact(facts, fact_id, flags=frozenset(), amount=3400, *, case_id="C1", sha256="a" * 64):
+    facts.add(CaseFact(fact_id=fact_id, case_id=case_id, upload_sha256=sha256, expense_type="meal",
                        amount_cents=amount, currency="USD", expense_date=date(2026, 11, 6),
                        flags=flags))  # fmt: skip
+
+
+def two_cases_one_receipt(facts, uploads, *, second_sha256, second_dhash):
+    """C1 holds a payable receipt; C2's copy came in flagged as a duplicate."""
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1", case_id="C1",
+               sha256="1" * 64, dhash=0)  # fmt: skip
+    add_fact(facts, "F1", case_id="C1", sha256="1" * 64)
+    add_upload(uploads, "U2", status=UploadStatus.FACT_CREATED, fact_id="F2", case_id="C2",
+               sha256=second_sha256, dhash=second_dhash, minute=5)  # fmt: skip
+    add_fact(facts, "F2", frozenset({FactFlag.DUPLICATE}), case_id="C2", sha256=second_sha256)
 
 
 def test_store_keeps_versions_and_answers_the_k5_questions(desk):
@@ -140,6 +152,25 @@ def test_entering_the_same_file_twice_cannot_pay_it_twice(desk):
                                date(2026, 11, 6))  # fmt: skip
     assert FactFlag.DUPLICATE in second.flags
     assert facts.payable_facts("C1") == [first]
+
+
+def test_approving_a_copy_of_a_payable_receipt_is_refused(desk):
+    """Khalil's review of #2: approve() cleared DUPLICATE, so one file paid in two cases."""
+    facts, uploads, _, review = desk
+    two_cases_one_receipt(facts, uploads, second_sha256="1" * 64, second_dhash=0)
+    with pytest.raises(ValueError, match="already payable"):
+        review.approve("F2", "STAFF-01")
+    assert facts.payable_facts("C2") == []
+    review.decline("F1", "STAFF-01", "wrong_case")  # staff move it: decline in C1 first
+    assert review.approve("F2", "STAFF-01").flags == frozenset()
+
+
+def test_approving_a_rescan_of_a_payable_receipt_is_refused(desk):
+    """The same receipt photographed again: other bytes, a near-identical image (dHash)."""
+    facts, uploads, _, review = desk
+    two_cases_one_receipt(facts, uploads, second_sha256="2" * 64, second_dhash=0b111)
+    with pytest.raises(ValueError, match="already payable"):
+        review.approve("F2", "STAFF-01")
 
 
 def test_approval_respects_the_daily_cap(desk):
