@@ -22,6 +22,12 @@ dependencies = [
     "jinja2>=3.1,<4",
     "uvicorn>=0.30,<1",
     "python-multipart>=0.0.18,<0.1",  # form parsing; 0.0.18 fixed a security advisory
+    # Postgres driver (svc-alerts reads D6 and writes alerts_state, Rinal; also intake, RG-20).
+    # Admission check (C-27) 7 Dec 2026: PyPI "psycopg" (psycopg 3) by Daniele Varrazzo,
+    # github.com/psycopg/psycopg, LGPL-3.0, 65 releases since 2021. The admission check says
+    # REVIEW (name close to psycopg2): intended, psycopg 3 is psycopg2's successor by the same
+    # author. The [binary] extra bundles libpq, so the slim images need no system package.
+    "psycopg[binary]>=3.3,<4",
 ]
 
 [project.optional-dependencies]

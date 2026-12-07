@@ -83,13 +83,23 @@ class Monitor:
                 self.engine.feed(s)
 
 
+def connect(conninfo: str):
+    """A psycopg connection whose session time zone is UTC, whatever the server default.
+
+    The K6 hash covers ``at`` as JSON text. Read back in another zone, the same instant
+    serialises differently (``+02:00`` instead of ``Z``), every hash would mismatch and the
+    chain check would raise a false tampering alert.
+    """
+    import psycopg  # imported here so the engine and its tests need no driver
+
+    return psycopg.connect(conninfo, autocommit=True, options="-c TimeZone=UTC")
+
+
 class PostgresAuditSource:
     """Reads d6_audit.events as svc_alerts (SELECT only)."""
 
     def __init__(self, conninfo: str) -> None:
-        import psycopg  # in the lockfile once intake's PR lands (RG-20)
-
-        self._conn = psycopg.connect(conninfo, autocommit=True)
+        self._conn = connect(conninfo)
 
     def events(self) -> list[AuditEvent]:
         cols = ("seq", "audit_id", "at", "actor", "session_id", "case_id", "tool", "args",
@@ -103,9 +113,7 @@ class PostgresHeadStore:
     """Exported heads in alerts_state.audit_heads: svc-alerts writes, the gateway cannot."""
 
     def __init__(self, conninfo: str) -> None:
-        import psycopg
-
-        self._conn = psycopg.connect(conninfo, autocommit=True)
+        self._conn = connect(conninfo)
 
     def last(self):
         from alerts.audit_head import Head
