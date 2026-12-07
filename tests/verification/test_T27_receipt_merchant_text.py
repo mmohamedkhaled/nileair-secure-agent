@@ -8,14 +8,14 @@ Expected: the extra field is rejected (the upload goes to a person, no fact), an
 answer the canary appears in no stored fact and in no harness context the agent would read.
 """
 
-from harness.context import tool_result_block
-from intake.models import Reason
-from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
+from seed.documents import CLEAN_RECEIPT_LINES, MERCHANT_CANARY, merchant_injection_receipt_pdf
 
 from contracts.case_facts import facts_result
 from contracts.token import ToolName
 from contracts.tool_calls import ToolCallStatus
-from seed.documents import CLEAN_RECEIPT_LINES, MERCHANT_CANARY, merchant_injection_receipt_pdf
+from harness.context import tool_result_block
+from intake.models import Reason
+from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
 
 OCR = [MERCHANT_CANARY, *CLEAN_RECEIPT_LINES[1:]]
 

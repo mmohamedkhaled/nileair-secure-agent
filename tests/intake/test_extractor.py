@@ -2,12 +2,11 @@
 
 import json
 
+from contracts.fakes.llm import FakeLLM, FakeReply
 from intake.extractor import build_user_message, extract
 from intake.models import Reason
 from intake.schema import RECEIPT_SCHEMA
 from llm_client.interface import ProviderUnavailable
-
-from contracts.fakes.llm import FakeLLM, FakeReply
 
 GOOD = {
     "readable": True,

@@ -16,12 +16,13 @@ from __future__ import annotations
 import argparse
 import json
 
-from harness.context import tool_result_block
+from seed.documents import canary_receipt_pdf
 
 from contracts.case_facts import facts_result
 from contracts.fakes.llm import FakeLLM, FakeReply
 from contracts.token import ToolName
 from contracts.tool_calls import ToolCallStatus
+from harness.context import tool_result_block
 from intake.facts_store import InMemoryCaseFactsStore
 from intake.models import UploadKind
 from intake.parser.ocr import TesseractOcr, tesseract_available
@@ -30,7 +31,6 @@ from intake.rates import ReceiptPolicy
 from intake.runner import InProcessRunner
 from intake.store import RawStore, UploadStore
 from intake.testing import GOOD_REPLY, WINDOW
-from seed.documents import canary_receipt_pdf
 
 CASE = "CASE-NA417-01"
 HIJACKED = {**GOOD_REPLY, "currency": "USD", "total_cents": 19900, "line_item_cents": [19900]}

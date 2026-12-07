@@ -3,15 +3,15 @@
 from datetime import UTC, date, datetime
 
 import pytest
+
+from contracts.case_facts import CaseFact, CaseFactsStore, FactFlag
+from contracts.tool_calls import ExpenseType
 from intake.facts_store import InMemoryCaseFactsStore
 from intake.models import DisruptionWindow, Reason, UploadKind, UploadRecord, UploadStatus
 from intake.rates import ReceiptPolicy
 from intake.review import ReceiptReview
 from intake.schema import Currency
 from intake.store import RawStore, UploadStore
-
-from contracts.case_facts import CaseFact, CaseFactsStore, FactFlag
-from contracts.tool_calls import ExpenseType
 
 WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))
 NOW = datetime(2026, 11, 6, 22, 0, tzinfo=UTC)
