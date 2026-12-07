@@ -27,7 +27,8 @@ dependencies = [
     "opentelemetry-api<1.46",
     # Seed data (Ganna). Admission check (C-27) 4 Dec 2026: PyPI "Faker" by joke2k
     # (github.com/joke2k/faker), MIT, releases since 0.0.2 to 40.69.0, depends only on tzdata.
-    "Faker>=40.69,<41",
+    # 40.63 is the newest the 7-day cooldown allows (RG-20); it writes the same fixtures.
+    "Faker>=40.63,<41",
 ]
 
 [project.optional-dependencies]
