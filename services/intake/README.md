@@ -17,14 +17,15 @@ web app (session's case + window) ─► submit_receipt
 |---|---|
 | `pipeline.py` | `ReceiptPipeline.submit_receipt(case_id, window, content, known)` |
 | `parser/` | The only code that opens an attacker's file. It returns JSON: text layer, visible text, hidden-character count, OCR text, metadata, dHash and a re-encoded preview. It never raises. |
-| `runner.py` | Reaches the parser: in process (tests), or in a child process with a minimal environment |
+| `runner.py` | Reaches the parser: in process (tests), in a child process with a minimal environment, or in Rinal's no-network sandbox over the inbox and outbox volumes (`SandboxRunner`, production) |
+| `events.py` | Hidden-text flags as JSON lines for the alert service (`svc-alerts`) |
 | `hidden_text.py` | Layer 1, styling: white, tiny or off-page characters. Layer 2: the text layer compared with OCR. |
 | `protect.py` | Redaction that keeps dates, times and amounts (RG-24) |
 | `schema.py`, `extractor.py` | The forced JSON schema (numbers, a date, enums, no strings) and the tool-less extractor call |
 | `rates.toml`, `rates.py`, `validator.py` | Fixed exchange rates, per-type caps, and the checks that add flags |
 | `tamper.py` | Duplicates across cases (SHA-256 and dHash), editor metadata, the review sample |
 | `facts_store.py`, `review.py` | The versioned facts store (K5), and the staff review actions (RG-12) |
-| `testing.py` | `build_test_pipeline(...)`: a pipeline on fakes, for tests and the demo |
+| `testing.py` | `build_test_pipeline(...)`: a pipeline on fakes, for tests and the demo; `serve_sandbox_jobs(...)`: the sandbox's worker in a thread, for tests without Docker |
 
 **Any flag means not payable.** Anything that pays reads `payable_facts(case_id)` only.
 
