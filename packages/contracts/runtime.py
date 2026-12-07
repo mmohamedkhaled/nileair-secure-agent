@@ -21,9 +21,10 @@ Databases
 Parser sandbox (C-29, RG-19)
     The sandbox has no network, so intake talks to it through two volumes. Intake writes
     ``<job>.bin`` (the upload) and then ``<job>.req.json`` (``{"kind", "max_pages"}``) into
-    the inbox; the sandbox writes ``<job>.json`` (``ParseResult`` JSON) into the outbox. Each
-    file is written under a temporary name and renamed, so a reader never sees half a file.
-    ``<job>`` matches ``SANDBOX_JOB_ID``.
+    the inbox; the sandbox writes ``<job>.json`` (``ParseResult`` JSON) or, if parsing
+    failed, ``<job>.failed`` (a short reason) into the outbox. Each file is written under a
+    temporary name and renamed, so a reader never sees half a file. Intake deletes a job's
+    files once it has the result. ``<job>`` matches ``SANDBOX_JOB_ID``.
 """
 
 from __future__ import annotations
