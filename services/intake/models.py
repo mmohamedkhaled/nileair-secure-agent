@@ -38,6 +38,9 @@ class Reason(StrEnum):
     SCHEMA_INVALID = "schema_invalid"
     TOO_MANY_CHUNKS = "too_many_chunks"
     OCR_UNAVAILABLE = "ocr_unavailable"
+    # The parser sandbox did not answer in time (down or busy): the passenger may simply retry,
+    # and the attempt does not count toward the case's upload limit (R-05a).
+    PARSER_UNAVAILABLE = "parser_unavailable"
 
 
 @dataclass(frozen=True)
