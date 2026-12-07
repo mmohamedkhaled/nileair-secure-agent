@@ -20,6 +20,9 @@ class RawStore:
     def get(self, key: str) -> bytes | None:
         return self._data.get(key)
 
+    def delete(self, key: str) -> None:
+        self._data.pop(key, None)
+
 
 class UploadStore:
     def __init__(self) -> None:
@@ -45,6 +48,10 @@ class UploadStore:
             and not (r.status is UploadStatus.REJECTED and r.reason is Reason.PARSER_UNAVAILABLE)
             for r in self._records.values()
         )
+
+    def attempts_for_case(self, case_id: str) -> int:
+        """Every upload for the case, unanswered ones included: the backstop's count."""
+        return sum(r.case_id == case_id for r in self._records.values())
 
     def by_sha256(self, sha256: str) -> list[UploadRecord]:
         return [r.model_copy() for r in self._records.values() if r.sha256 == sha256]

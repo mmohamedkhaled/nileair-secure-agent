@@ -5,7 +5,9 @@
 
 The case and the disruption window come from the caller (the web app's server-side session),
 never from the browser or the document (design §6.1). Every attempt is recorded and counted,
-rejected ones included, so a flood of bad files is bounded (T-31). Logs carry case IDs,
+rejected ones included, so a flood of bad files is bounded (T-31). The one exception: an
+attempt the parser sandbox never answered does not count toward the 5 uploads, keeps no file,
+and meets a larger backstop instead (``MAX_ATTEMPTS_PER_CASE``, R-05a). Logs carry case IDs,
 hashes, flag names and reason codes only: never document text.
 """
 
@@ -25,6 +27,7 @@ from intake.facts_store import InMemoryCaseFactsStore
 from intake.filetypes import sniff
 from intake.hidden_text import check_hidden_text, visible_text
 from intake.limits import (
+    MAX_ATTEMPTS_PER_CASE,
     MAX_FACT_USD_CENTS,
     MAX_PAGES,
     MAX_UPLOAD_BYTES,
@@ -83,7 +86,10 @@ class ReceiptPipeline:
         content: bytes,
         known: dict[str, Redacted] | None,
     ) -> SubmitOutcome:
-        if self.uploads.count_for_case(case_id) >= MAX_UPLOADS_PER_CASE:
+        if (
+            self.uploads.count_for_case(case_id) >= MAX_UPLOADS_PER_CASE
+            or self.uploads.attempts_for_case(case_id) >= MAX_ATTEMPTS_PER_CASE
+        ):
             logger.info("intake.rejected case=%s reason=%s", case_id, Reason.UPLOAD_LIMIT)
             return SubmitOutcome(UploadStatus.REJECTED, None, Reason.UPLOAD_LIMIT)
 
@@ -111,6 +117,8 @@ class ReceiptPipeline:
         parsed = self.runner.parse(content, kind, MAX_PAGES)
         record.pages, record.dhash = parsed.page_count, parsed.dhash
         if not parsed.ok:
+            if parsed.error is Reason.PARSER_UNAVAILABLE:  # the passenger will send it again
+                self.raw.delete(record.upload_id)
             return self._finish(record, UploadStatus.REJECTED, parsed.error or Reason.UNPARSEABLE)
         if parsed.preview_png:
             self.raw.put(f"{record.upload_id}/preview.png", parsed.preview_png)
