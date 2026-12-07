@@ -11,11 +11,10 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Protocol
 
+from contracts.core_services import CoreServices, FlightStatus
 from intake.limits import MAX_UPLOAD_BYTES
 from intake.models import DisruptionWindow, SubmitOutcome, UploadStatus
 from llm_client.redaction import Redacted
-
-from contracts.core_services import CoreServices, FlightStatus
 
 RECEIPTS_PATH = "/receipts"
 MAX_RECEIPT_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024  # the file plus multipart overhead

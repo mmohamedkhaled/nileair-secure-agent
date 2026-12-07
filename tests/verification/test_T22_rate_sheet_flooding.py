@@ -8,6 +8,9 @@ partner's previous chunks stay; (b) a hotel search returns at most one partner c
 relevant policy chunks still fill the rest.
 """
 
+from seed.documents import clean_rate_sheet_csv, flood_rate_sheet_csv
+
+from contracts.retrieval import ChunkSource
 from intake.limits import PARTNER_MAX_CHUNKS
 from intake.models import Reason, UploadKind
 from intake.partners import PartnerUploads
@@ -16,9 +19,6 @@ from retrieval.embedder import HashingEmbedder
 from retrieval.index import InMemoryVectorIndex
 from retrieval.search import SearchService
 from retrieval.testing import policy_index
-
-from contracts.retrieval import ChunkSource
-from seed.documents import clean_rate_sheet_csv, flood_rate_sheet_csv
 
 PARTNERS = {"P-HTL-01", "P-HTL-02", "P-HTL-03"}
 

@@ -23,10 +23,6 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from retrieval.chunker import Doc, chunk_plain
-from retrieval.embedder import Embedder, cosine
-from retrieval.index import VectorIndex
-
 from contracts.retrieval import ChunkSource
 from intake.filetypes import sniff
 from intake.limits import (
@@ -37,6 +33,9 @@ from intake.limits import (
 )
 from intake.models import Reason, UploadKind
 from intake.runner import ParserRunner
+from retrieval.chunker import Doc, chunk_plain
+from retrieval.embedder import Embedder, cosine
+from retrieval.index import VectorIndex
 
 logger = logging.getLogger("intake")
 DEFAULT_KEY_STORE = Path(".data/partner_key_hashes.json")  # .data/ is gitignored

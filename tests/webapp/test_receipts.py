@@ -2,9 +2,12 @@
 
 from datetime import UTC, date, datetime
 
+from markupsafe import escape
+
+from contracts.case_facts import FactFlag
+from contracts.core_services import Booking, FlightStatus, Segment
 from intake.models import DisruptionWindow, Reason, SubmitOutcome, UploadStatus
 from llm_client.redaction import Redacted
-from markupsafe import escape
 from webapp.app import MAX_BODY_BYTES
 from webapp.bookings import BookingContact
 from webapp.receipts import (
@@ -12,9 +15,6 @@ from webapp.receipts import (
     RECEIPT_MESSAGES,
     CoreServicesDisruptionWindows,
 )
-
-from contracts.case_facts import FactFlag
-from contracts.core_services import Booking, FlightStatus, Segment
 
 OMAR = BookingContact("omar.saleh@example.invalid", "Omar Saleh")  # as in conftest
 WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))  # as in conftest

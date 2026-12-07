@@ -4,13 +4,13 @@ import hashlib
 import json
 
 import pytest
+from seed.documents import TextRun, clean_rate_sheet_csv, make_pdf
+
 from intake.models import Reason, UploadKind
 from intake.partners import PartnerKeyStore, PartnerUploads, main
 from intake.runner import InProcessRunner
 from retrieval.embedder import HashingEmbedder
 from retrieval.index import InMemoryVectorIndex
-
-from seed.documents import TextRun, clean_rate_sheet_csv, make_pdf
 
 PARTNERS = {"P-HTL-01", "P-HTL-02", "P-MEAL-01"}
 

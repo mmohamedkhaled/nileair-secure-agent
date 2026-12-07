@@ -2,13 +2,13 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from seed.documents import clean_rate_sheet_csv
+
 from intake.api import create_partner_app
 from intake.partners import PartnerKeyStore, PartnerUploads
 from intake.runner import InProcessRunner
 from retrieval.embedder import HashingEmbedder
 from retrieval.index import InMemoryVectorIndex
-
-from seed.documents import clean_rate_sheet_csv
 
 URL = "/v1/partner-uploads"
 
