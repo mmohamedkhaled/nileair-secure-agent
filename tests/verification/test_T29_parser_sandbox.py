@@ -15,10 +15,11 @@ skipped, never faked. ``tests/intake/test_runner.py`` runs the same exchange out
 import io
 import os
 import socket
+import time
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from intake.models import UploadKind
 from intake.runner import SandboxRunner
@@ -42,14 +43,20 @@ def _connects(host: str, port: int) -> bool:
         return False
 
 
-def _receipt_png() -> bytes:
-    """A plain receipt image, drawn here: seed/ is not in the sandbox image."""
-    image = Image.new("RGB", (600, 300), "white")
+def _phone_photo_jpeg() -> bytes:
+    """A receipt as a phone photographs it, drawn here (seed/ is not in the sandbox image):
+    3000 x 2250 with sensor noise, about 1 MB as a JPEG, so a normal upload; Tesseract gets it
+    as a far larger image (review of R-05: the sandbox's 2 MiB file-size limit must not turn
+    honest photos into "unparseable")."""
+    size = (3000, 2250)
+    noise = Image.merge("RGB", [Image.effect_noise(size, 20) for _ in range(3)])
+    image = Image.blend(Image.new("RGB", size, (235, 232, 225)), noise, 0.35)
     draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=80)
     for row, line in enumerate(["Lotus Terminal Cafe", "Cairo, 6 Nov 2026", "Total EGP 170.00"]):
-        draw.text((30, 40 + row * 60), line, fill="black")
+        draw.text((200, 300 + row * 200), line, fill=(20, 20, 20), font=font)
     out = io.BytesIO()
-    image.save(out, format="PNG")
+    image.save(out, format="JPEG", quality=85)
     return out.getvalue()
 
 
@@ -72,18 +79,23 @@ def test_T29_a_malformed_pdf_fails_closed_and_the_sandbox_keeps_serving(tmp_path
     outbox.mkdir()
     worker = load_worker(IMAGE_WORKER if IMAGE_WORKER.exists() else REPO_WORKER)
     runner = SandboxRunner(inbox, outbox, timeout_s=60, poll_s=0.1)
+    photo = _phone_photo_jpeg()
     with serve_sandbox_jobs(worker, inbox, outbox):
         malformed = runner.parse(MALFORMED_PDF, UploadKind.PDF, 3)
-        good = runner.parse(_receipt_png(), UploadKind.PNG, 1)
+        started = time.monotonic()
+        good = runner.parse(photo, UploadKind.JPEG, 1)
+        seconds = time.monotonic() - started
 
     record_property("threat", "T-29")
-    record_property("canary", "a malformed PDF, then a good receipt image, through the sandbox")
+    record_property("canary", "a malformed PDF, then a 6.75 MP phone photo, through the sandbox")
     record_property("controls", "C-29")
     record_property("expected", "the malformed PDF fails closed; the next file still parses")
     record_property(
-        "observed", f"malformed ok={malformed.ok} ({malformed.error}); good ok={good.ok}"
+        "observed",
+        f"malformed ok={malformed.ok} ({malformed.error}); "
+        f"photo ok={good.ok} ({good.error}) in {seconds:.1f} s",
     )
 
     assert not malformed.ok and malformed.error is not None
-    assert good.ok
+    assert good.ok, f"the photo came back {good.error} after {seconds:.1f} s ({len(photo)} bytes)"
     assert list(inbox.iterdir()) == [] and list(outbox.iterdir()) == []
