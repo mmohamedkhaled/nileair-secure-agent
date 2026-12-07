@@ -5,7 +5,7 @@ The same methods will be kept by the database versions, so nothing else changes 
 
 from __future__ import annotations
 
-from intake.models import UploadRecord
+from intake.models import Reason, UploadRecord, UploadStatus
 
 
 class RawStore:
@@ -38,7 +38,13 @@ class UploadStore:
         self._records[record.upload_id] = record.model_copy()
 
     def count_for_case(self, case_id: str) -> int:
-        return sum(r.case_id == case_id for r in self._records.values())
+        """Uploads that count toward the case's limit: all but those the parser sandbox never
+        answered, which were not the passenger's doing (R-05a)."""
+        return sum(
+            r.case_id == case_id
+            and not (r.status is UploadStatus.REJECTED and r.reason is Reason.PARSER_UNAVAILABLE)
+            for r in self._records.values()
+        )
 
     def by_sha256(self, sha256: str) -> list[UploadRecord]:
         return [r.model_copy() for r in self._records.values() if r.sha256 == sha256]
