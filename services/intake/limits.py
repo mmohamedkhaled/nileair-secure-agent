@@ -14,6 +14,9 @@ PARTNER_MAX_BYTES = 2 * 1024 * 1024
 PARTNER_MAX_PAGES = 10
 PARTNER_MAX_CSV_ROWS = 2_000
 PARTNER_MAX_CHUNKS = 20  # per upload, and so per partner (an upload replaces all its chunks)
+# Before dedup and before anything is embedded: room for repeated rows, but a flood is refused
+# without paying for the embedding and the all-pairs comparison (T-22, Khalil's review of #4).
+PARTNER_MAX_RAW_CHUNKS = 5 * PARTNER_MAX_CHUNKS
 
 DHASH_MAX_DISTANCE = 24  # of 256 bits: the same receipt re-saved or re-photographed (dhash.py)
 REVIEW_SAMPLE_RATE = 20  # 1 in 20 payable facts is shown to staff after the fact
