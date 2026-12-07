@@ -120,6 +120,10 @@ class ReceiptPipeline:
             return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.OCR_UNAVAILABLE)
 
         verdict = check_hidden_text(parsed)
+        if verdict.hidden:  # reported now, even if the receipt ends in review (C-25)
+            logger.warning("intake.hidden_text_flag case=%s sha=%s", case_id, record.sha256)
+            if self.events is not None:
+                self.events.hidden_text(record.sha256, case_id=case_id)
         text = redact_receipt_text(visible_text(parsed), known)
         self.last_extractor_input = text
         outcome = extract(self.llm, text)
@@ -135,9 +139,6 @@ class ReceiptPipeline:
         )
         if verdict.hidden:
             flags.add(FactFlag.HIDDEN_TEXT)
-            logger.warning("intake.hidden_text_flag case=%s sha=%s", case_id, record.sha256)
-            if self.events is not None:
-                self.events.hidden_text(record.sha256, case_id=case_id)
         fact = CaseFact(
             fact_id=new_fact_id(),
             case_id=case_id,

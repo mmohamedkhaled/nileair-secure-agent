@@ -84,6 +84,18 @@ def test_a_hidden_text_receipt_writes_one_event(tmp_path):
     )
 
 
+def test_hidden_text_is_reported_even_when_the_receipt_goes_to_a_person(tmp_path):
+    """Review of R-05: the odd files an attacker probes with often end in review; each
+    detection must still reach the alert feed (hidden-text, hidden-text-burst)."""
+    path = tmp_path / "intake.jsonl"
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=ProviderUnavailable("down"))
+    pipe.events = EventLog(path)
+    out = pipe.submit_receipt(CASE, WINDOW, hidden_total_receipt_pdf(), None)
+    assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.EXTRACTOR_FAILED
+    event = json.loads(path.read_text(encoding="utf-8"))
+    assert (event["case_id"], event["sha256"]) == (CASE, pipe.uploads.get(out.upload_id).sha256)
+
+
 def test_extractor_outage_goes_to_a_person():
     pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=ProviderUnavailable("down"))
     out = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
