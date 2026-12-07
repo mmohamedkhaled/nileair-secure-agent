@@ -19,6 +19,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from contracts.case_facts import CaseFact, FactFlag
+from intake.events import EventLog
 from intake.extractor import extract
 from intake.facts_store import InMemoryCaseFactsStore
 from intake.filetypes import sniff
@@ -63,8 +64,10 @@ class ReceiptPipeline:
         rng: Callable[[], float] = random.random,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         require_ocr: bool = True,
+        events: EventLog | None = None,
     ) -> None:
         self.runner, self.llm, self.policy = runner, llm, policy
+        self.events = events  # hidden-text flags for the alert service (R-05b); None in tests
         self.facts, self.uploads, self.raw = facts, uploads, raw
         self.rng, self.clock = rng, clock
         # Without OCR only the styling check guards against hidden text, and it misses tricks
@@ -133,6 +136,8 @@ class ReceiptPipeline:
         if verdict.hidden:
             flags.add(FactFlag.HIDDEN_TEXT)
             logger.warning("intake.hidden_text_flag case=%s sha=%s", case_id, record.sha256)
+            if self.events is not None:
+                self.events.hidden_text(record.sha256, case_id=case_id)
         fact = CaseFact(
             fact_id=new_fact_id(),
             case_id=case_id,
