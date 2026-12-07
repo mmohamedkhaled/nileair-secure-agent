@@ -124,9 +124,11 @@ def answer_requests(inbox, outbox, reply, *, seen=None, count=1):
                 if seen is not None:
                     seen.append(job)
                 answer = reply(job, upload, json.loads(req.read_text()))
-                if answer is not None:
+                if answer is not None:  # renamed into place whole, as the real worker does
                     suffix, data = answer
-                    (outbox / f"{job}.{suffix}").write_bytes(data)
+                    tmp = outbox / f".{job}.{suffix}.tmp"
+                    tmp.write_bytes(data)
+                    os.replace(tmp, outbox / f"{job}.{suffix}")
             time.sleep(0.01)
 
     thread = threading.Thread(target=run, daemon=True)
