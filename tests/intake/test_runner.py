@@ -124,9 +124,11 @@ def answer_requests(inbox, outbox, reply, *, seen=None, count=1):
                 if seen is not None:
                     seen.append(job)
                 answer = reply(job, upload, json.loads(req.read_text()))
-                if answer is not None:
+                if answer is not None:  # renamed into place whole, as the real worker does
                     suffix, data = answer
-                    (outbox / f"{job}.{suffix}").write_bytes(data)
+                    tmp = outbox / f".{job}.{suffix}.tmp"
+                    tmp.write_bytes(data)
+                    os.replace(tmp, outbox / f"{job}.{suffix}")
             time.sleep(0.01)
 
     thread = threading.Thread(target=run, daemon=True)
@@ -228,3 +230,31 @@ def test_sandbox_runner_round_trip_through_rinals_worker(boxes, monkeypatch):
     assert good.ok and "Total EGP 1 700.00" in good.pages[0].visible_text
     assert not junk.ok and junk.error is Reason.UNPARSEABLE
     assert list(inbox.iterdir()) == [] and list(outbox.iterdir()) == []
+
+
+def test_a_folder_in_place_of_the_answer_is_unparseable(boxes):
+    """Review of R-05: an exploited parser can write into the outbox. Whatever it leaves at
+    <job>.json, intake neither crashes nor hangs."""
+    inbox, outbox = boxes
+
+    def reply(job, upload, request):
+        (outbox / f"{job}.json").mkdir()
+
+    answer_requests(inbox, outbox, reply)
+    r = SandboxRunner(inbox, outbox, timeout_s=5, poll_s=0.01).parse(b"%PDF-1.7", UploadKind.PDF, 3)
+    assert not r.ok and r.error is Reason.UNPARSEABLE
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="named pipes are POSIX only")
+def test_a_named_pipe_in_place_of_the_answer_does_not_hang(boxes):
+    inbox, outbox = boxes
+    answer_requests(inbox, outbox, lambda job, upload, request: os.mkfifo(outbox / f"{job}.json"))
+    result = {}
+    runner = SandboxRunner(inbox, outbox, timeout_s=5, poll_s=0.01)
+    worker = threading.Thread(
+        target=lambda: result.update(r=runner.parse(b"%PDF-1.7", UploadKind.PDF, 3)), daemon=True
+    )
+    worker.start()
+    worker.join(10)
+    assert not worker.is_alive(), "parse() blocked on a named pipe"
+    assert not result["r"].ok and result["r"].error is Reason.UNPARSEABLE

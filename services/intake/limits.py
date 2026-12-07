@@ -2,7 +2,9 @@
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # one receipt
 MAX_PAGES = 3  # per receipt
-MAX_UPLOADS_PER_CASE = 5  # attempts, rejected ones included (T-31)
+MAX_UPLOADS_PER_CASE = 5  # attempts, rejected ones included, except those the parser sandbox
+# never answered (parser_unavailable): those were not the passenger's doing (R-05a, T-31)
+MAX_ATTEMPTS_PER_CASE = 3 * MAX_UPLOADS_PER_CASE  # every attempt: a backstop during an outage
 MAX_IMAGE_PIXELS = 25_000_000  # decompression-bomb guard
 MAX_RENDER_PIXELS = 25_000_000  # a PDF page at 300 dpi for OCR (Letter is about 8.4 MP)
 MAX_EXTRACTOR_CHARS = 8_000  # text sent to the extractor

@@ -12,7 +12,7 @@ from seed.documents import (
 )
 
 from intake.events import EventLog
-from intake.limits import MAX_UPLOAD_BYTES
+from intake.limits import MAX_ATTEMPTS_PER_CASE, MAX_UPLOAD_BYTES
 from intake.models import Reason, UploadStatus
 from intake.parser.result import ParseResult
 from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
@@ -54,10 +54,6 @@ def test_the_sixth_upload_in_a_case_is_refused_even_after_rejections():
 def test_parser_unavailable_does_not_use_up_the_case_limit():
     """A sandbox outage is not the passenger's doing: they may retry without losing uploads."""
 
-    class DownSandbox:
-        def parse(self, content, kind, max_pages):
-            return ParseResult(ok=False, error=Reason.PARSER_UNAVAILABLE, kind=kind)
-
     pipe, _ = build_test_pipeline(ocr_lines=None, reply=[])
     pipe.runner = DownSandbox()
     for _ in range(6):
@@ -82,6 +78,44 @@ def test_a_hidden_text_receipt_writes_one_event(tmp_path):
         CASE,
         sha,
     )
+
+
+class DownSandbox:
+    def parse(self, content, kind, max_pages):
+        return ParseResult(ok=False, error=Reason.PARSER_UNAVAILABLE, kind=kind)
+
+
+def test_uncounted_attempts_still_have_a_backstop():
+    """Review of R-05: during an outage the 5-upload limit does not apply, so a second, larger
+    cap keeps a flood of attempts finite (T-31)."""
+    pipe, _ = build_test_pipeline(ocr_lines=None, reply=[])
+    pipe.runner = DownSandbox()
+    for _ in range(MAX_ATTEMPTS_PER_CASE):
+        assert pipe.submit_receipt(CASE, WINDOW, b"%PDF-1.7", None).reason is (
+            Reason.PARSER_UNAVAILABLE
+        )
+    over = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    assert over.status is UploadStatus.REJECTED and over.reason is Reason.UPLOAD_LIMIT
+
+
+def test_an_unanswered_upload_keeps_no_file():
+    """Its bytes would otherwise pile up in the raw store, uncounted, during an outage."""
+    pipe, _ = build_test_pipeline(ocr_lines=None, reply=[])
+    pipe.runner = DownSandbox()
+    out = pipe.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None)
+    assert out.reason is Reason.PARSER_UNAVAILABLE and pipe.raw.get(out.upload_id) is None
+
+
+def test_hidden_text_is_reported_even_when_the_receipt_goes_to_a_person(tmp_path):
+    """Review of R-05: the odd files an attacker probes with often end in review; each
+    detection must still reach the alert feed (hidden-text, hidden-text-burst)."""
+    path = tmp_path / "intake.jsonl"
+    pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=ProviderUnavailable("down"))
+    pipe.events = EventLog(path)
+    out = pipe.submit_receipt(CASE, WINDOW, hidden_total_receipt_pdf(), None)
+    assert out.status is UploadStatus.NEEDS_REVIEW and out.reason is Reason.EXTRACTOR_FAILED
+    event = json.loads(path.read_text(encoding="utf-8"))
+    assert (event["case_id"], event["sha256"]) == (CASE, pipe.uploads.get(out.upload_id).sha256)
 
 
 def test_extractor_outage_goes_to_a_person():
