@@ -29,6 +29,8 @@ Retrieval answers the agent's `search_policy` tool through the K4 contract, `sea
 | `search.py` | `SearchService`, the C-7 merge |
 | `ingest.py` | `python -m retrieval.ingest policy/ --check` |
 | `testing.py` | A small synthetic policy and partner-chunk helpers, for tests and the demo |
+| `main.py`, `service.py` | The `svc-retrieval` entrypoint (`uvicorn retrieval.main:app`), built from K8: the checked model, the policy index, `/healthz` and the internal `POST /v1/search` behind the caller key |
+| `client.py` | `HttpRetrieval`, the gateway's drop-in K4 client for the search door |
 
 ## Ingest
 
