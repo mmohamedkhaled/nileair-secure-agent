@@ -46,6 +46,8 @@ data/generated/
 pgdata/
 mailpit-data/
 *.log
+# Raw logs of the real-model attack runs (tests/attacks/redteam.py); the summary goes in docs.
+tests/attacks/results/
 *.sqlite
 *.db
 .coverage.*
