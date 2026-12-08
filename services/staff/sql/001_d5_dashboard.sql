@@ -3,7 +3,6 @@
 -- approval items, handoffs, revoked tokens).
 -- Status: written against the in-memory D5 (services/gateway/d5.py) and the dashboard;
 -- not yet run against Postgres.
-BEGIN;
 SET ROLE nileair_admin;
 
 CREATE TABLE d5_queue.decisions (                -- K6 ApprovalDecision (C-35, C-18)
@@ -37,4 +36,3 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON d5_queue.kill_switch FROM svc_gateway
 REVOKE ALL ON d5_queue.assignments FROM svc_gateway;
 -- Decisions and kill-switch changes are history: nobody edits or deletes them.
 REVOKE UPDATE, DELETE, TRUNCATE ON d5_queue.decisions, d5_queue.kill_switch FROM svc_staff;
-COMMIT;
