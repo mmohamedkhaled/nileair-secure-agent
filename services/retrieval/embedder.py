@@ -101,4 +101,52 @@ def from_env() -> Embedder:
     choice = os.environ.get(EMBEDDER_ENV, "bge")
     if choice == "bge":
         return BgeEmbedder.from_checked_model(os.environ.get(Env.MODEL_CACHE_DIR) or None)
+    if choice == "ollama":  # the end-to-end test run only (infra/compose.e2e.yaml)
+        return OllamaEmbedder(
+            os.environ.get("NILEAIR_OLLAMA_URL", "http://host.docker.internal:11434"),
+            os.environ.get("NILEAIR_EMBEDDER_MODEL", "nomic-embed-text"),
+        )
     raise RuntimeError(f"unknown {EMBEDDER_ENV}: {choice!r}")
+
+
+class OllamaEmbedder:
+    """A local Ollama embedding model, for the end-to-end test run only (8 Dec 2026).
+
+    Never the production default: Ollama's models are not checked by Rinal's loader (C-20),
+    so ``from_env`` picks it only when the test-only Compose override asks for it. The policy
+    index and the searches must use the same model, so the override sets it for the CI
+    ingest job, retrieval and intake alike. nomic-embed-text wants a task prefix.
+    """
+
+    def __init__(self, base_url: str, model: str, *, timeout_s: float = 120.0,
+                 send=None) -> None:  # fmt: skip
+        import json
+        import urllib.request
+        from urllib.parse import urlsplit
+
+        if urlsplit(base_url).scheme not in ("http", "https"):
+            raise ValueError("Ollama URL must be http or https")
+        self.url, self.model, self.dim = base_url.rstrip("/") + "/api/embed", model, 0
+
+        def post(url: str, payload: dict, timeout: float) -> dict:
+            req = urllib.request.Request(  # noqa: S310 - http(s) only, checked above
+                url, data=json.dumps(payload).encode(), method="POST",
+                                         headers={"Content-Type": "application/json"})  # fmt: skip
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - checked
+                return json.loads(resp.read())
+
+        self._send, self._timeout = send or post, timeout_s
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        reply = self._send(self.url, {"model": self.model, "input": texts}, self._timeout)
+        vectors = [[float(x) for x in v] for v in reply["embeddings"]]
+        self.dim = len(vectors[0])
+        return vectors
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return self._embed([f"search_document: {t}" for t in texts])
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed([f"search_query: {text}"])[0]
