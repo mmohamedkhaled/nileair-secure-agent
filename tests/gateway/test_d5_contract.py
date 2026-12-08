@@ -138,3 +138,33 @@ def test_two_gateways_cannot_use_one_approval_twice():
     for t in threads:
         t.join()
     assert sorted(results) == [False] * 5 + [True]
+
+
+@needs_pg
+@pytest.mark.parametrize(
+    ("role", "sql"),
+    [
+        ("GATEWAY", "UPDATE d5_queue.approval_items SET case_id = 'CASE-2'"),
+        ("GATEWAY", "UPDATE d5_queue.approval_items SET kind = 'over_cap'"),
+        ("GATEWAY", "UPDATE d5_queue.revoked_tokens SET jti = 'someone-else'"),
+        ("GATEWAY", "UPDATE d5_queue.handoffs SET opened_at = now()"),
+        ("GATEWAY", "DELETE FROM d5_queue.handoffs"),
+        ("STAFF", "INSERT INTO d5_queue.handoffs (case_id) VALUES ('CASE-9')"),
+        ("STAFF", "DELETE FROM d5_queue.handoffs"),
+    ],
+)
+def test_each_side_only_files_consumes_opens_and_revokes(role, sql):
+    """Least privilege (final review, 8 Dec): the agent's side sets consumed_at on a filed
+    request and nothing else; it cannot move an approval to another case, un-revoke a token
+    or close a handoff. Staff never write handoffs."""
+    import psycopg
+
+    import dbkit
+    from contracts.runtime import Service
+
+    gateway, _ = _postgres_sides()
+    gateway.file_approval("CASE-1", ApprovalKind.EXCEPTION, "reason")
+    gateway.open_handoff("CASE-1")
+    gateway.revoke("jti-1")
+    with dbkit.connect(Service[role]) as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute(sql)
