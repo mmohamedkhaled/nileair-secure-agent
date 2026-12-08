@@ -107,4 +107,5 @@ known-first-party = ["contracts"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
+"infra/e2e/**" = ["S101"]  # the end-to-end checks assert, as tests do
 "packages/contracts/runtime.py" = ["S105"]  # env-var *names*, not secrets

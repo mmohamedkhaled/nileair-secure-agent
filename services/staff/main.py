@@ -64,7 +64,8 @@ def build():
         facts=PostgresCaseFactsStore(staff_db),
         receipts=review,
     )
-    return create_app(deps)
+    # NILEAIR_COOKIE_SECURE=0 only for a local plain-HTTP run (infra/compose.e2e.yaml).
+    return create_app(deps, secure_cookies=os.environ.get("NILEAIR_COOKIE_SECURE", "1") != "0")
 
 
 _app = None
