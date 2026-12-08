@@ -85,7 +85,8 @@ def totp_now(secret: str) -> str:
 
 
 def _ready() -> bool:
-    return (httpx.get(f"{WEB}/", timeout=5).status_code == 200
+    # "/" sends a new visitor to the sign-in page (303)
+    return (httpx.get(f"{WEB}/", timeout=5).status_code < 400
             and httpx.get(f"{STAFF}/healthz", timeout=5).status_code == 200)  # fmt: skip
 
 
@@ -217,7 +218,7 @@ def latest_code() -> str:
     return ""
 
 
-@check("a passenger logs in with the code emailed to her booking address (C-13, Mailpit)")
+@check("a passenger logs in with the code emailed to their booking address (C-13, Mailpit)")
 def _passenger_login():
     httpx.delete(f"{MAILPIT}/api/v1/messages", timeout=10)
     web.post("/login/code", data={"csrf_token": web_csrf(), "pnr": PNR})
