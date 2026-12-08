@@ -224,7 +224,9 @@ def test_redaction_stays_fast_on_long_hostile_input(hostile):
 
     start = time.perf_counter()
     redact_text(hostile)
-    assert time.perf_counter() - start < 1.0  # linear time: 200,000 characters well under 1 s
+    # Linear time: 200,000 characters take well under a second. The bound is 5 s because a
+    # shared CI runner once took 1.7 s; a backtracking pattern would take minutes, not seconds.
+    assert time.perf_counter() - start < 5.0
 
 
 # --- formats added after the security review (DD-103) ---------------------------------------
