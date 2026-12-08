@@ -2,8 +2,10 @@
 -- svc_harness reads and writes only the conversation it is working on: each transaction
 -- declares it with set_config('nileair.case_id', <key>, true), and row-level security shows
 -- and accepts only that key's rows, so a query without a filter still cannot reach another
--- passenger's chat. svc_staff reads every transcript (process 5); which cases a staff
--- member may open is the dashboard's rule (C-36).
+-- passenger's chat. This guards against a missing WHERE, not against a compromised process:
+-- svc_harness sets the key itself, and it runs inside the web app, which already holds every
+-- session's case. svc_staff reads every transcript (process 5); which cases a staff member
+-- may open is the dashboard's rule (C-36).
 SET ROLE nileair_admin;
 
 CREATE TABLE d3_memory.turns (

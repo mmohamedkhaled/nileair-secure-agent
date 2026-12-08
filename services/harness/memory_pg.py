@@ -2,9 +2,12 @@
 
 Same methods as ``harness.memory.ConversationMemory``, on ``d3_memory.turns``. Every call is
 one transaction that first declares its conversation (``nileair.case_id``); row-level
-security then shows and accepts only that conversation's rows for svc_harness, so no query
-can read or write another passenger's turns. The last ``MAX_TURNS`` turns are kept, as in
-memory. Built with svc_staff's connection it reads transcripts and cannot write.
+security then shows and accepts only that conversation's rows for svc_harness, so a query
+that forgets its filter still cannot read or write another passenger's turns. It is a guard
+against bugs, not a boundary against a compromised harness: the harness declares the key
+itself and runs inside the web app, which holds every session's case anyway. The last
+``MAX_TURNS`` turns are kept, as in memory. Built with svc_staff's connection it reads
+transcripts and cannot write.
 """
 
 from __future__ import annotations
