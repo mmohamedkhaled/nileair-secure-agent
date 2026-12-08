@@ -26,6 +26,8 @@ web app (session's case + window) ─► submit_receipt
 | `tamper.py` | Duplicates across cases (SHA-256 and dHash), editor metadata, the review sample |
 | `facts_store.py`, `review.py` | The versioned facts store (K5), and the staff review actions (RG-12) |
 | `testing.py` | `build_test_pipeline(...)`: a pipeline on fakes, for tests and the demo; `serve_sandbox_jobs(...)`: the sandbox's worker in a thread, for tests without Docker |
+| `main.py`, `service.py` | The `svc-intake` entrypoint (`uvicorn intake.main:app`), built from K8: `/healthz`, the internal `POST /v1/receipts` behind the caller key, and partner uploads |
+| `client.py`, `wire.py` | `HttpReceiptIntake`, the web app's drop-in client for the receipt door, and the JSON both sides share |
 
 **Any flag means not payable.** Anything that pays reads `payable_facts(case_id)` only.
 

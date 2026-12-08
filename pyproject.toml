@@ -44,6 +44,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The real embedding model for retrieval (Ganna); not needed by tests or CI, which use the
+# hashing embedder. Admission check (C-27) 4 Dec 2026: PyPI "sentence-transformers",
+# github.com/huggingface/sentence-transformers (Nils Reimers, Tom Aarsen / Hugging Face),
+# Apache-2.0; pulls torch, transformers and huggingface-hub. Weights load only through
+# Rinal's checksum loader: pinned revision, SHA-256, safetensors only (C-20, RG-22).
+embeddings = ["sentence-transformers>=6.3,<7"]
 dev = [
     "pytest>=8",
     "ruff>=0.8",

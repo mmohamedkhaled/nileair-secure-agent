@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +11,7 @@ from contracts import token as k1
 from contracts.fakes.gateway import FakeGateway
 from contracts.fakes.llm import FakeLLM
 from harness.loop import Harness
+from intake.models import DisruptionWindow
 from webapp.app import create_app
 from webapp.bookings import BookingContact, InMemoryBookings
 from webapp.code_sender import FakeCodeSender
@@ -18,11 +20,13 @@ from webapp.eligibility import FakeEligibility
 from webapp.guest import GuestGate
 from webapp.login import LoginService
 from webapp.ratelimit import TurnLimiter
+from webapp.receipts import FakeDisruptionWindows, FakeReceiptIntake
 from webapp.sessions import SessionStore
 from webapp.tokens import TokenMinter
 
 LAYLA = BookingContact("layla.haddad@example.invalid", "Layla Haddad")  # eligible: NA-417
 OMAR = BookingContact("omar.saleh@example.invalid", "Omar Saleh")  # booked, not eligible
+WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))  # Layla's NA-417
 _CSRF = re.compile(r'name="csrf_token" value="([0-9a-f]{64})"')
 
 
@@ -47,6 +51,8 @@ class Web:
     confirmations: FakeConfirmations
     ledger: FakeLedger
     login_service: LoginService | None = None
+    receipts: FakeReceiptIntake | None = None  # receipt uploads (RG-01, Ganna)
+    windows: FakeDisruptionWindows | None = None
 
     def csrf_token(self) -> str:
         """Read the token from a form, as a browser would (this also sets the device cookie)."""
@@ -76,6 +82,8 @@ def web():
     llm, gateway = FakeLLM(script=[]), FakeGateway(pub)
     confirmations, ledger = FakeConfirmations(), FakeLedger()
     login_service = LoginService(bookings, sender)
+    receipts = FakeReceiptIntake()
+    windows = FakeDisruptionWindows({"LAY417": WINDOW})
     app = create_app(
         login=login_service,
         sessions=sessions,
@@ -87,6 +95,8 @@ def web():
         confirmations=confirmations,
         ledger=ledger,
         turns=TurnLimiter(clock),
+        receipts=receipts,
+        windows=windows,
     )
     client = TestClient(app, base_url="https://testserver", follow_redirects=False)
     return Web(
@@ -101,4 +111,6 @@ def web():
         confirmations,
         ledger,
         login_service,
+        receipts=receipts,
+        windows=windows,
     )

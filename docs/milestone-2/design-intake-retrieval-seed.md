@@ -126,6 +126,22 @@ CI      ── python -m retrieval.ingest policy/ ──► chunk → hash → e
 | `services/webapp/` (PR) | the `POST /receipts` route, its template, and a disruption-window adapter over K3 |
 | `tests/intake/`, `tests/retrieval/`, `tests/seed/`, `tests/verification/test_T03_…` to `test_T29_…` | Tests |
 
+### Running as services (R-01, 8 Dec)
+
+Compose starts each service as `uvicorn <package>.main:app`. Both of this slice's entrypoints build everything from K8 settings and secrets, and refuse to start without what they need.
+
+| | `svc-intake` (`intake/main.py`) | `svc-retrieval` (`retrieval/main.py`) |
+|---|---|---|
+| Serves | `GET /healthz`; `POST /v1/receipts` (internal, for the web app); `POST /v1/partner-uploads` (partners) | `GET /healthz`; `POST /v1/search` (internal, for the gateway) |
+| Caller check | Secret `intake_caller_key`, held only by svc-webapp and svc-intake; constant-time compare; 401 with no hint | Secret `retrieval_caller_key`, held only by svc-gateway and svc-retrieval |
+| Builds | Sandbox runner (folders swept at start-up), extractor, alert feed file, seed partners, in-memory stores | Embedding model through the checksum loader only, policy index from the reviewed files |
+| Won't start without | The caller key and the seed file. Without the model, partner uploads answer 503 and receipts still work. | The caller key, the model library and a passing model check (no test-embedder fallback, C-20), and the policy files |
+| Client for the caller | `intake.client.HttpReceiptIntake.from_env()`: a drop-in for the web app's `ReceiptIntake`. It never raises: if intake can't answer, the passenger is told to try again. | `retrieval.client.HttpRetrieval.from_env()`: a drop-in for K4. It raises on failure, which the gateway turns into a refused call, and it refuses a reply with two partner chunks. |
+
+Why HTTP: only `svc-intake` holds the extractor key and the sandbox folders, and only `svc-retrieval` holds the model and the index roles (K8). So the web app and the gateway can't run this code in their own containers. This updates RG-16 for Compose; tests and the one-process demo still call the code in process.
+
+**Known limit (M2):** the stores (D1, D2, D9, and the policy index D4) are in each process's memory. A fact created in `svc-intake` is not yet visible to the gateway, the booking service or the staff dashboard in other containers, and partner chunks are not yet searchable from `svc-retrieval`. The Postgres versions, behind the same interfaces, remove this limit. Until then the full story (receipt, flagged fact, staff review, payment) runs in one process.
+
 ## 6. The receipt pipeline (process 2)
 
 ### 6.1 Entry: `submit_receipt`
