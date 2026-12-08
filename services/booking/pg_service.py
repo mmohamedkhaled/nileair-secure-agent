@@ -3,13 +3,20 @@
 Owner: Mansour; Postgres version 8 Dec 2026, on his tables (services/booking/sql).
 
 ``PostgresBookingService`` keeps every rule in ``BookingService`` and changes only where the
-state lives. Each call is one unit of work: take the booking service's advisory lock, load
-the state from Postgres into a ``BookingService``, run the same method on it, and write back
-exactly what changed, in one transaction. So the gateway, the web app, the staff dashboard
-and the ops feed, each calling K3 in its own container, all see one set of bookings, cases
-and vouchers. Two calls at once are serialised by the lock, so the case total and the daily
-cap are never computed twice from the same starting point. The voucher ledger is append-only
-(Mansour's trigger), and this class only ever inserts into it.
+state lives. Each call that changes state is one unit of work: take the booking service's
+advisory lock, load the state from Postgres into a ``BookingService``, run the same method on
+it, and write back exactly what changed, in one transaction. So the gateway, the web app, the
+staff dashboard and the ops feed, each calling K3 in its own container, all see one set of
+bookings, cases and vouchers. Two writes at once are serialised by the lock, so the case
+total and the daily cap are never computed twice from the same starting point. A read takes
+no lock: it loads one consistent snapshot (REPEATABLE READ, read only), so a login lookup
+never queues behind a write.
+
+Writes name only the columns that changed (UPDATE) or insert new rows (INSERT), so each
+container's role needs only the column grants its own calls use (services/booking/sql/004).
+The voucher ledger is append-only (Mansour's trigger), and this class only ever inserts into
+it. ``send_email`` keeps Mansour's order: the one email per case is reserved and committed
+first, and the notifier is called after the lock is released.
 
 Loading the whole state per call is right for the course's data (a handful of bookings);
 loading per booking is the optimisation if it ever grows.
@@ -80,6 +87,16 @@ APPEND_ONLY = frozenset({"d42_ledger.vouchers"})
 Rows = dict[str, dict[tuple, tuple]]
 
 
+class _Outbox:
+    """Holds the email K3 composes inside the unit of work, to send after the commit."""
+
+    request: Any = None
+
+    def send(self, req: Any) -> str:
+        self.request = req
+        return ""
+
+
 class PostgresBookingService:
     def __init__(
         self,
@@ -126,19 +143,36 @@ class PostgresBookingService:
             self._save(conn, {t: {} for t in TABLES}, self._rows(svc))
         return True
 
-    def _run(self, work: Callable[[BookingService], Any], *, write: bool) -> Any:
-        with self._connect() as conn, conn.transaction():
-            conn.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK,))
-            svc = self._load(conn)
-            before = self._rows(svc) if write else None
-            result = work(svc)
-            if write:
-                self._save(conn, before, self._rows(svc))
+    def send_email(self, case_id: str, template_id: str, note: str | None) -> str:
+        """Reserve the case's one email and commit (C-10), then send outside the lock. If
+        sending fails the reservation stands, as in memory: no retry mails twice."""
+        if self.mailer is None:
+            raise RuntimeError("no mailer configured")
+        outbox = _Outbox()
+        self._run(lambda svc: svc.send_email(case_id, template_id, note), write=True,
+                  mailer=outbox)  # fmt: skip
+        return self.mailer.send(outbox.request)
+
+    def _run(
+        self, work: Callable[[BookingService], Any], *, write: bool, mailer: Any = None
+    ) -> Any:
+        with self._connect() as conn:
+            if not write:  # one consistent snapshot, no lock
+                conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+                conn.read_only = True
+            with conn.transaction():
+                if write:
+                    conn.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK,))
+                svc = self._load(conn, mailer)
+                before = self._rows(svc) if write else None
+                result = work(svc)
+                if write:
+                    self._save(conn, before, self._rows(svc))
         return result
 
     # --- Postgres -> BookingService ----------------------------------------------------------
 
-    def _load(self, conn: psycopg.Connection) -> BookingService:
+    def _load(self, conn: psycopg.Connection, mailer: Any = None) -> BookingService:
         def rows(sql: str) -> list[tuple]:
             return conn.execute(sql).fetchall()
 
@@ -164,7 +198,7 @@ class PostgresBookingService:
             held = [flights[fid][0] for _, fid in sorted(segments.get(pnr, []))]
             bookings[pnr] = Booking(pnr=pnr, passenger_name=name, email=email, segments=held,
                                     ticketed_at=ticketed, refunded=refunded)  # fmt: skip
-        svc = BookingService(bookings=bookings, facts=self.facts, mailer=self.mailer,
+        svc = BookingService(bookings=bookings, facts=self.facts, mailer=mailer or self.mailer,
                              clock=self.clock)  # fmt: skip
         svc.flights = {
             fid: _Flight(segment=seg, seats=seats)
@@ -277,18 +311,24 @@ class PostgresBookingService:
     def _save(conn: psycopg.Connection, before: Rows, after: Rows) -> None:
         for table, (keys, cols) in TABLES.items():  # inserts and updates, parents first
             for pk, values in after[table].items():
-                if before[table].get(pk) == values:
+                old = before[table].get(pk)
+                if old == values:
                     continue
-                if table in APPEND_ONLY and pk in before[table]:
+                if old is None:  # a new row; the lock means no one else inserted it
+                    names = (*keys, *cols)
+                    conn.execute(
+                        f"INSERT INTO {table} ({', '.join(names)}) "  # noqa: S608 - fixed names
+                        f"VALUES ({', '.join(['%s'] * len(names))})",
+                        [*pk, *values],
+                    )
+                    continue
+                if table in APPEND_ONLY:
                     raise RuntimeError(f"{table} is append-only")
-                names = (*keys, *cols)
-                update = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols)
-                conflict = f"DO UPDATE SET {update}" if cols else "DO NOTHING"
-                conn.execute(
-                    f"INSERT INTO {table} ({', '.join(names)}) "  # noqa: S608 - fixed names
-                    f"VALUES ({', '.join(['%s'] * len(names))}) "
-                    f"ON CONFLICT ({', '.join(keys)}) {conflict}",
-                    [*pk, *values],
+                changed = [(c, v) for c, v, was in zip(cols, values, old, strict=True) if v != was]
+                conn.execute(  # only the changed columns: each role's column grants suffice
+                    f"UPDATE {table} SET {', '.join(f'{c} = %s' for c, _ in changed)} "  # noqa: S608
+                    f"WHERE {' AND '.join(f'{k} = %s' for k in keys)}",
+                    [*(v for _, v in changed), *pk],
                 )
         for table, (keys, _) in reversed(TABLES.items()):  # deletes, children first
             gone = [pk for pk in before[table] if pk not in after[table]]

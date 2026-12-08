@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pgtest import migrated, needs_pg, superuser, wipe  # noqa: E402
 
-from booking.testing import DEP, LAYLA_CASE, world  # noqa: E402
+from booking.testing import DEP, LAYLA_CASE, LAYLA_PNR, world  # noqa: E402
 from contracts.tool_calls import ExpenseType as E  # noqa: E402
 
 pytestmark = needs_pg
@@ -138,3 +138,144 @@ def test_receipts_are_paid_from_intakes_facts():
     )
     result = svc.issue_vouchers(LAYLA_CASE, frozenset({E.TRANSPORT}))
     assert [line.amount_cents for line in result.lines] == [3000]
+
+
+# --- final review of the Postgres branch (8 Dec 2026) -----------------------------------------
+
+
+def _as(role, clock, mailer=None):
+    import dbkit
+    from booking.pg_service import PostgresBookingService
+    from contracts.runtime import Service
+
+    return PostgresBookingService(lambda: dbkit.connect(Service[role]), mailer=mailer,
+                                  clock=clock)  # fmt: skip
+
+
+def test_a_read_does_not_wait_for_a_write_in_progress():
+    """Reads take no lock: a login lookup is not queued behind a slow write (review I-2)."""
+    import dbkit
+    from booking.pg_service import _LOCK
+    from booking.testing import LAYLA_PNR
+    from contracts.runtime import Service
+
+    clock = Clock()
+    svc = _world_in_postgres(clock)
+    found = {}
+    with dbkit.connect(Service.BOOKING) as writer:
+        writer.execute("SELECT pg_advisory_lock(%s)", (_LOCK,))
+        reader = threading.Thread(target=lambda: found.update(b=svc.get_booking(LAYLA_PNR)))
+        reader.start()
+        reader.join(timeout=5)
+        waited = reader.is_alive()
+        writer.execute("SELECT pg_advisory_unlock(%s)", (_LOCK,))
+    reader.join()
+    assert not waited and found["b"].pnr == LAYLA_PNR
+
+
+class _Mailbox:
+    def __init__(self, fail=False):
+        self.fail, self.seen = fail, {}
+
+    def send(self, req):
+        import dbkit
+        from booking.pg_service import _LOCK
+        from contracts.runtime import Service
+
+        with dbkit.connect(Service.BOOKING) as other:
+            self.seen["lock_free"] = other.execute(
+                "SELECT pg_try_advisory_xact_lock(%s)", (_LOCK,)).fetchone()[0]  # fmt: skip
+            self.seen["reserved"] = other.execute(
+                "SELECT email_sent FROM d41_bookings.cases WHERE case_id = %s", (req.case_id,)
+            ).fetchone()[0]
+        if self.fail:
+            raise OSError("svc-notify is down")
+        return "MAIL-1"
+
+
+def test_the_email_is_sent_after_its_reservation_commits_and_outside_the_lock():
+    """Mansour's order, kept across containers: reserve the one email per case, commit, then
+    send. A slow notifier holds up nobody else's K3 call (review I-2)."""
+    clock = Clock()
+    _world_in_postgres(clock)
+    mailbox = _Mailbox()
+    sent = _as("BOOKING", clock, mailbox).send_email(LAYLA_CASE, "voucher_summary", None)
+    assert sent == "MAIL-1"
+    assert mailbox.seen == {"lock_free": True, "reserved": True}
+
+
+def test_a_failed_send_still_counts_as_the_one_email():
+    """As in memory: the reservation stands when sending fails, so a retry never mails the
+    passenger twice (C-10)."""
+    clock = Clock()
+    _world_in_postgres(clock)
+    with pytest.raises(OSError):
+        _as("BOOKING", clock, _Mailbox(fail=True)).send_email(LAYLA_CASE, "voucher_summary", None)
+    assert _as("BOOKING", clock).get_case(LAYLA_CASE).email_sent is True
+
+
+def test_the_web_app_role_opens_cases_and_records_clicks_but_cannot_pay():
+    """svc_webapp faces the internet: through K3 it opens a case and records the passenger's
+    click, and it can neither issue a voucher nor change a case's total (review I-3)."""
+    import psycopg
+
+    import dbkit
+    from booking.testing import NA419
+    from contracts.runtime import Service
+
+    clock = Clock()
+    _world_in_postgres(clock)
+    webapp = _as("WEBAPP", clock)
+    assert webapp.check_eligibility(LAYLA_PNR).case_id == LAYLA_CASE
+    webapp.record_rebook_confirmation(LAYLA_CASE, NA419, "session-1")
+    assert webapp.get_rebook_confirmation(LAYLA_CASE).session_id == "session-1"
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        webapp.issue_vouchers(LAYLA_CASE, frozenset({E.HOTEL}))
+    for sql in ("UPDATE d41_bookings.cases SET total_issued_cents = 0",
+                "UPDATE d41_bookings.bookings SET refunded = false",
+                "UPDATE d41_bookings.flights SET seats = 99",
+                "DELETE FROM d41_bookings.rebook_confirmations"):  # fmt: skip
+        with (
+            dbkit.connect(Service.WEBAPP) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.execute(sql)
+
+
+def test_the_gateway_role_runs_the_agents_flow_and_nothing_more():
+    """svc_gateway rebooks on a recorded click, pays and emails through K3; it cannot edit a
+    booking, a disruption or a check-in, and deletes nothing (review I-3)."""
+    import psycopg
+
+    import dbkit
+    from booking.testing import NA419
+    from contracts.runtime import Service
+
+    clock = Clock()
+    _world_in_postgres(clock)
+    _as("WEBAPP", clock).record_rebook_confirmation(LAYLA_CASE, NA419, "session-1")
+    gateway = _as("GATEWAY", clock, _Mailbox())
+    gateway.rebook(LAYLA_CASE, NA419)
+    assert gateway.issue_vouchers(LAYLA_CASE, frozenset({E.HOTEL, E.MEAL})).lines
+    assert gateway.send_email(LAYLA_CASE, "voucher_summary", None) == "MAIL-1"
+    for sql in ("UPDATE d41_bookings.bookings SET refunded = false",
+                "UPDATE d41_bookings.flights SET status = 'scheduled'",
+                "DELETE FROM d41_bookings.disruptions",
+                "INSERT INTO d41_bookings.check_ins VALUES ('VZCBZN', 'NA419-20261107')",
+                "DELETE FROM d41_bookings.segments"):  # fmt: skip
+        with (
+            dbkit.connect(Service.GATEWAY) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.execute(sql)
+
+
+def test_staff_issue_a_manual_voucher_with_their_own_role():
+    """The ledger is append-only, so no role but svc_booking may UPDATE it; an upsert there
+    needed UPDATE and refused every voucher from the gateway and staff (found 8 Dec)."""
+    clock = Clock()
+    _world_in_postgres(clock)
+    staff = _as("STAFF", clock)
+    issued = staff.issue_by_staff(LAYLA_CASE, frozenset({E.MEAL}), staff_id="STAFF-01",
+                                  supervisor=False)  # fmt: skip
+    assert issued and staff.list_vouchers(LAYLA_CASE)
