@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -84,6 +85,24 @@ KIND_LABELS = {
     VoucherKind.PARTNER_MEAL: "Partner meal voucher",
     VoucherKind.TRAVEL_CREDIT: "Travel credit",
 }
+
+
+_AMOUNT = re.compile(r"\$?(\d{1,4})(?:\.(\d{1,2}))?")
+
+
+def _approve_amount(text: str) -> int | None:
+    """The optional lower amount staff may approve a receipt for, in whole cents.
+
+    Empty means "the receipt's own amount". Anything but a plain dollar amount (up to
+    $9,999.99) is refused rather than guessed at. Intake's desk then checks that it only
+    keeps or lowers the receipt and stays within the day's cap (C-5). Raises ``ValueError``."""
+    text = text.strip()
+    if not text:
+        return None
+    m = _AMOUNT.fullmatch(text)
+    if m is None:
+        raise ValueError("not a dollar amount")
+    return int(m.group(1)) * 100 + int((m.group(2) or "0").ljust(2, "0"))
 
 
 # --- what the dashboard reads and writes (other owners' stores, behind small Protocols) -----
@@ -589,8 +608,16 @@ def create_app(deps: Deps, *, secure_cookies: bool = True) -> FastAPI:
         if item is None or not visible(s, item.case_id):
             return not_found(s)
         decision = fields.get("decision")
+        amount_cents = None
+        if decision == "approve":
+            try:
+                amount_cents = _approve_amount(fields.get("amount", ""))
+            except ValueError:
+                decision = None  # not a plain dollar figure: ask again, never guess
         if decision == "approve":
             args = {"fact_id": fact_id}
+            if amount_cents is not None:
+                args["amount_cents"] = amount_cents
         elif decision == "decline" and fields.get("reason_code") in DECLINE_CODES:
             args = {"fact_id": fact_id, "reason": fields["reason_code"]}
         else:
@@ -599,13 +626,14 @@ def create_app(deps: Deps, *, secure_cookies: bool = True) -> FastAPI:
                 "message.html",
                 400,
                 title="Choose a decision",
-                text="Approve, or decline with a reason.",
+                text="Approve (optionally with a lower amount in dollars, such as 50 or "
+                "50.00), or decline with a reason.",
             )
         # Written before the attempt (C-33), so it records the attempt, not the outcome.
         log(s, f"receipt decision: {decision}", case_id=item.case_id, args=args)
         try:
             if decision == "approve":
-                deps.receipts.approve(fact_id, s.staff_id)
+                deps.receipts.approve(fact_id, s.staff_id, amount_cents=amount_cents)
             else:
                 deps.receipts.decline(fact_id, s.staff_id, fields["reason_code"])
         except ValueError as exc:  # intake refused: over a cap, a copy already paid, decided

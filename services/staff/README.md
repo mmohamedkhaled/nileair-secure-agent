@@ -6,7 +6,7 @@ Owner: Mohamed Mansour. Controls: C-11, C-12, C-18, C-22 (button), C-35 (decisio
 |---|---|---|
 | `/login` | everyone | Staff ID, password (scrypt) and a TOTP code; 5 failures → 15-minute wait, never a permanent lockout |
 | `/cases` | CS: assigned cases; supervisors: all, PII masked | Case list |
-| `/cases/{id}` | assigned CS, supervisors | NileAir's records first, then flagged receipts (images only), actions, agent requests and the conversation (collapsed, labelled unverified) |
+| `/cases/{id}` | assigned CS, supervisors | NileAir's records first, then flagged receipts (images only; approve, optionally at a lower amount, or decline with a reason code), actions, agent requests and the conversation (collapsed, labelled unverified) |
 | `/approvals` | supervisors | Facts first; the agent's reason last, collapsed, "Agent-written, unverified"; decision written as a K6 `ApprovalDecision` with the session's staff ID |
 | `/kill` | supervisors | Kill switch with a reason (K6 `KillSwitch`) |
 | `/audit` | CS: rows of their cases; supervisors: all | Masked until a supervisor gives a reason (15 minutes); chain check shown |

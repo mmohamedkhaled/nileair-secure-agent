@@ -45,6 +45,7 @@
     {% if r.fact_id %}
     <form method="post" action="/receipts/{{ r.fact_id }}/decide">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>Approve amount, if lower than the receipt ($) <input name="amount" inputmode="decimal" size="8" maxlength="8" autocomplete="off"></label>
       <button name="decision" value="approve">Approve after checking</button>
       <select name="reason_code">{% for c in decline_codes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
       <button name="decision" value="decline">Decline</button>

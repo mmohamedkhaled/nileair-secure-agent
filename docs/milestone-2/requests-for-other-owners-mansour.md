@@ -44,7 +44,7 @@ Everything referenced is on the branch `mansour/core-dashboard-notifier`.
 | RG-09 | K7 additions cover eligibility | Yes. `BookingService.from_fixtures` reads `disruptions`, `check_ins` and `cases` when present, and the eligibility rules use them (ticketed before the announcement, checked in, not refunded). `booking.testing` mirrors your v0 fixtures until your PR merges. | Done, 7 Dec |
 | RG-10 | One case per booking | Agreed, including your window rule (the disruption day and 2 days after) and "a disruption after a rebooking goes to staff" (one rebooking per case). | Done, 7 Dec |
 | RG-11 | Front matter in `policy/` | Done: every file starts with `doc_id` and `version`, tested. | Done, 7 Dec |
-| RG-12 | Flagged receipts on the dashboard | Done on the dashboard side: the case page lists `review_queue()` items for that case, shows `preview(upload_id)` as an image only after checking the PNG signature, and offers approve and decline (fixed reason codes) with the staff ID from the session. It plugs in through a Protocol in `staff/app.py` (R-M7). | Done, 7 Dec (wiring after your PR) |
+| RG-12 | Flagged receipts on the dashboard | Done on the dashboard side: the case page lists `review_queue()` items for that case, shows `preview(upload_id)` as an image only after checking the PNG signature, and offers approve and decline (fixed reason codes) with the staff ID from the session. Approve takes an optional lower amount in dollars, so an over-limit receipt can be paid up to the day's cap instead of only declined; your desk still enforces "keep or lower" and the cap, and a refusal is shown to staff and logged (24c252c). It plugs in through a Protocol in `staff/app.py` (R-M7). | Done, 7 Dec; lower amount 8 Dec |
 
 ## Requests from this slice
 

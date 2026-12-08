@@ -171,3 +171,56 @@ def test_an_approval_the_desk_refuses_is_shown_to_staff_and_changes_nothing():
     attempt, refusal = rows_for(lab, "F-1")
     assert attempt.detail.startswith("SUP-01 ") and "refused" not in attempt.args
     assert refusal.detail.startswith("SUP-01 ") and "5000" in refusal.args["refused"]
+
+
+def test_an_over_limit_receipt_can_be_approved_at_a_lower_amount():
+    """The other half of the refusal above: staff approve the $70 meal at the $50 the day
+    allows. The approved fact carries $50, so that is what the engine can pay; the row
+    written before the attempt (C-33) carries the amount asked for."""
+    lab, desk, browser = signed_in("SUP-01", meal(FactFlag.AMOUNT_OVER_LIMIT, cents=7000))
+    r = browser.post("/receipts/F-1/decide", {**APPROVE, "amount": "50.00"})
+    assert r.status_code == 303
+    fact = desk.facts.latest("F-1")
+    assert fact.flags == frozenset() and fact.decided_by == "SUP-01"
+    assert fact.amount_cents == 5000
+    assert [f.amount_cents for f in desk.facts.payable_facts(LAYLA_CASE)] == [5000]
+    [row] = rows_for(lab, "F-1")
+    assert row.args["amount_cents"] == 5000 and row.detail.startswith("SUP-01 ")
+
+
+def test_an_amount_the_desk_does_not_allow_is_refused_and_changes_nothing():
+    """Approval can only keep or lower the receipt, and never pass the day's cap."""
+    for asked, refusal in (("80", "keep or lower"), ("60", "5000")):
+        lab, desk, browser = signed_in("SUP-01", meal(FactFlag.AMOUNT_OVER_LIMIT, cents=7000))
+        r = browser.post("/receipts/F-1/decide", {**APPROVE, "amount": asked})
+        assert r.status_code == 409 and refusal in r.text
+        assert desk.facts.latest("F-1").flags == {FactFlag.AMOUNT_OVER_LIMIT}
+        attempt, refused = rows_for(lab, "F-1")
+        assert attempt.args["amount_cents"] == int(asked) * 100
+        assert refusal in refused.args["refused"]
+
+
+def test_an_amount_that_is_not_a_plain_dollar_figure_is_refused_before_anything_is_logged():
+    lab, desk, browser = signed_in("SUP-01", meal(FactFlag.AMOUNT_OVER_LIMIT, cents=7000))
+    for bad in ("-5", "50.001", "5e1", "50,00", "1 000", "0x32", "12345", "fifty", "50.0.0"):
+        r = browser.post("/receipts/F-1/decide", {**APPROVE, "amount": bad})
+        assert r.status_code == 400, bad
+    assert desk.facts.latest("F-1").flags == {FactFlag.AMOUNT_OVER_LIMIT}
+    assert rows_for(lab, "F-1") == []
+
+
+def test_plain_dollar_forms_are_read_exactly():
+    lab, desk, browser = signed_in("SUP-01", meal(FactFlag.HIDDEN_TEXT))  # a $34 meal
+    r = browser.post("/receipts/F-1/decide", {**APPROVE, "amount": " $12.5 "})
+    assert r.status_code == 303 and desk.facts.latest("F-1").amount_cents == 1250
+
+
+def test_an_empty_amount_approves_the_receipts_own_amount_and_decline_ignores_it():
+    _, desk, browser = signed_in("SUP-01", meal(FactFlag.HIDDEN_TEXT))
+    assert browser.post("/receipts/F-1/decide", {**APPROVE, "amount": ""}).status_code == 303
+    assert desk.facts.latest("F-1").amount_cents == 3400
+
+    _, desk, browser = signed_in("SUP-01", meal(FactFlag.HIDDEN_TEXT))
+    decline = {"decision": "decline", "reason_code": "not_genuine", "amount": "garbage"}
+    assert browser.post("/receipts/F-1/decide", decline).status_code == 303
+    assert FactFlag.DECLINED in desk.facts.latest("F-1").flags
