@@ -133,6 +133,18 @@ def _networks(svc):
     return set(nets if isinstance(nets, list) else nets)
 
 
+def test_partners_reach_intake_through_a_network_only_the_proxy_shares():
+    """RG-34: nginx forwards exactly /v1/partner-uploads to svc-intake. Intake is not on edge,
+    the network that carries the public port; it shares one internal network with the
+    proxy and no one else (team review of 8 Dec)."""
+    assert "edge" not in _networks(SERVICES["svc-intake"])
+    on_partner = {n for n, s in SERVICES.items() if "partner" in _networks(s)}
+    assert on_partner == {"proxy", "svc-intake"}
+    assert COMPOSE["networks"]["partner"]["internal"] is True
+    on_edge = {n for n, s in SERVICES.items() if "edge" in _networks(s)}
+    assert on_edge == {"proxy", "svc-webapp"}
+
+
 def test_only_webapp_and_intake_reach_the_internet():
     internal = {n for n, v in COMPOSE["networks"].items() if (v or {}).get("internal")}
     outside = {n for n, s in SERVICES.items() if _networks(s) - internal}
