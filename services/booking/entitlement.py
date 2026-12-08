@@ -13,7 +13,8 @@ Rules (M1 Section 7, C-2, C-5, RG-04, RG-06, RG-07):
 - **Meal:** a day's meals are capped at $50, partner meal vouchers and meal receipts
   together. Meal receipts dated on or before the day of the case's first meal voucher are
   repaid as travel credit; later ones are not (a voucher was available). Then one meal
-  voucher at the set value, for the first day of the disruption window with room left.
+  voucher at the set value for **today**, if today is in the disruption window, has room and
+  has no meal voucher yet: asking again never pays again, and no future day is paid early.
 - **Transport:** receipts only, $40 a day.
 - **Essentials** (``other_receipted``): receipts only, $25 per case.
 - A receipt is used only if it carries **no flag** (RG-04), is dated inside the disruption
@@ -72,6 +73,8 @@ def entitlement(
     expense_types: Iterable[ExpenseType],
     issued: Iterable[Issued],
     facts: Iterable[CaseFact],
+    *,
+    today: date,  # local date at the departure airport
 ) -> list[Draft]:
     """The lines to issue now. An empty list means nothing more is owed for these types."""
     ledger = list(issued)
@@ -85,7 +88,7 @@ def entitlement(
             case ExpenseType.HOTEL:
                 drafts += _hotel(disruption, seen)
             case ExpenseType.MEAL:
-                drafts += _meals(disruption, seen, payable)
+                drafts += _meals(disruption, seen, payable, today)
             case ExpenseType.TRANSPORT:
                 drafts += _per_day_receipts(
                     t, payable, seen, rules.TRANSPORT_DAILY_CAP_CENTS, disruption
@@ -126,7 +129,7 @@ def _meal_room(day: date, seen: list[Issued]) -> int:
     return max(0, rules.MEAL_DAILY_CAP_CENTS - used)
 
 
-def _meals(d: Disruption, seen: list[Issued], payable: list[CaseFact]) -> list[Draft]:
+def _meals(d: Disruption, seen: list[Issued], payable: list[CaseFact], today: date) -> list[Draft]:
     out: list[Draft] = []
     voucher_days = [i.service_day for i in seen if i.kind is VoucherKind.PARTNER_MEAL]
     first_voucher_day = min(voucher_days) if voucher_days else None
@@ -136,19 +139,21 @@ def _meals(d: Disruption, seen: list[Issued], payable: list[CaseFact]) -> list[D
         room = _meal_room(f.expense_date, seen + [_as_issued(x) for x in out])
         out.append(_credit(f, min(f.amount_cents, room)))
     partner = rules.MEAL_PARTNERS.get(d.airport)
-    if partner is not None:
-        for day in d.window():
-            if _meal_room(day, seen + [_as_issued(x) for x in out]) >= rules.MEAL_VOUCHER_CENTS:
-                out.append(
-                    Draft(
-                        kind=VoucherKind.PARTNER_MEAL,
-                        expense_type=ExpenseType.MEAL,
-                        amount_cents=rules.MEAL_VOUCHER_CENTS,
-                        service_day=day,
-                        partner_id=partner,
-                    )
-                )
-                break
+    if (
+        partner is not None
+        and today in d.window()
+        and today not in voucher_days
+        and _meal_room(today, seen + [_as_issued(x) for x in out]) >= rules.MEAL_VOUCHER_CENTS
+    ):
+        out.append(
+            Draft(
+                kind=VoucherKind.PARTNER_MEAL,
+                expense_type=ExpenseType.MEAL,
+                amount_cents=rules.MEAL_VOUCHER_CENTS,
+                service_day=today,
+                partner_id=partner,
+            )
+        )
     return out
 
 

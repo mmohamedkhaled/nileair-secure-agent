@@ -425,7 +425,8 @@ class BookingService:
         facts = [
             f for f in self.facts.payable_facts(case_id) if f.case_id == case_id and not f.flags
         ]
-        return entitlement(disruption, expense_types, issued, facts)
+        today = self.clock().astimezone(seg.departs_at.tzinfo).date()
+        return entitlement(disruption, expense_types, issued, facts, today=today)
 
     def _write(self, case_id: str, d: Draft, now: datetime, issued_by: str) -> VoucherLine:
         line = VoucherLine(
