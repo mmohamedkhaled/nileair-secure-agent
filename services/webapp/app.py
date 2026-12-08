@@ -402,7 +402,7 @@ def create_app(
         if chosen is None:  # not a flight the gateway returned in this session
             return chat_page(request, session, 400, notice=NOT_AN_OPTION)
         try:
-            confirmations.record(session.case_id, chosen.flight_id)
+            confirmations.record(session.case_id, chosen.flight_id, session.session_id)
         except Exception:
             return chat_page(request, session, 502, notice=CONFIRM_FAILED)
         session.flight_options = ()  # one confirmation per search
