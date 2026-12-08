@@ -25,7 +25,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 
-from webapp.ratelimit import DAY, HOUR, RollingLimit
+from webapp.ratelimit import DAY, HOUR, memory_limits
 
 POW_BITS = 16
 CHALLENGE_TTL_SECONDS = 5 * 60
@@ -45,7 +45,13 @@ def solution_hash(challenge: str, counter: str) -> bytes:
 
 
 class GuestGate:
-    def __init__(self, clock: Callable[[], float] = time.time, bits: int = POW_BITS) -> None:
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.time,
+        bits: int = POW_BITS,
+        *,
+        limits: Callable = memory_limits,
+    ) -> None:
         self.clock = clock
         self.bits = bits
         self._key = secrets.token_bytes(32)  # challenges live 5 minutes: a per-process key
@@ -54,8 +60,8 @@ class GuestGate:
         # so the oldest is always first and pruning touches only expired ones (DD-102).
         self._expiry_order: deque[tuple[int, str]] = deque()
         self._lock = threading.Lock()  # check-and-record is one step: no parallel replay
-        self._hourly = RollingLimit(GUEST_SESSIONS_PER_IP_PER_HOUR, HOUR)
-        self._daily = RollingLimit(GUEST_SESSIONS_PER_IP_PER_DAY, DAY)
+        self._hourly = limits("guests_per_ip_hour", GUEST_SESSIONS_PER_IP_PER_HOUR, HOUR)
+        self._daily = limits("guests_per_ip_day", GUEST_SESSIONS_PER_IP_PER_DAY, DAY)
 
     def new_challenge(self) -> str:
         expires = int(self.clock()) + CHALLENGE_TTL_SECONDS

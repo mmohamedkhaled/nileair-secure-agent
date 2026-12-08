@@ -33,7 +33,7 @@ from enum import StrEnum
 
 from webapp.bookings import BookingDirectory
 from webapp.code_sender import CodeSender
-from webapp.ratelimit import HOUR, SWEEP_EVERY, RollingLimit
+from webapp.ratelimit import HOUR, SWEEP_EVERY, memory_limits
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +123,9 @@ class LoginService:
         bookings: BookingDirectory,
         sender: CodeSender,
         clock: Callable[[], float] = time.time,
+        *,
+        limits: Callable = memory_limits,
+        backoff: Backoff | None = None,
     ) -> None:
         self.bookings = bookings
         self.sender = sender
@@ -131,9 +134,11 @@ class LoginService:
         # start is enough: no secret to configure, and a restart invalidates open codes.
         self._key = secrets.token_bytes(32)
         self._codes: dict[str, _ActiveCode] = {}
-        self._backoff = Backoff()
-        self._emails_per_pnr = RollingLimit(CODE_EMAILS_PER_PNR_PER_HOUR, HOUR)
-        self._requests_per_ip = RollingLimit(CODE_REQUESTS_PER_IP_PER_HOUR, HOUR)
+        # Limits and backoff are in this process unless the caller passes shared ones
+        # (webapp.state_pg): then a restart keeps them (T-1, T-36).
+        self._backoff = backoff or Backoff()
+        self._emails_per_pnr = limits("emails_per_pnr", CODE_EMAILS_PER_PNR_PER_HOUR, HOUR)
+        self._requests_per_ip = limits("requests_per_ip", CODE_REQUESTS_PER_IP_PER_HOUR, HOUR)
         # Request threads run in parallel: one lock makes each check-and-count atomic, so
         # two simultaneous guesses can't both use the same attempt.
         self._lock = threading.Lock()

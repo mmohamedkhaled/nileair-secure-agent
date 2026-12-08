@@ -98,13 +98,21 @@ class TurnCheck:
         return self.refusal is None
 
 
+def memory_limits(scope: str, limit: int, window_seconds: float) -> RollingLimit:
+    """The default ``limits`` factory: in this process. ``webapp.state_pg.postgres_limits``
+    is the shared one, which survives a restart."""
+    return RollingLimit(limit, window_seconds)
+
+
 class TurnLimiter:
     """Checked before every chat turn reaches the harness (C-14, web side)."""
 
-    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self, clock: Callable[[], float] = time.time, *, limits: Callable = memory_limits
+    ) -> None:
         self.clock = clock
         self._last: dict[str, float] = {}
-        self._hourly = RollingLimit(TURNS_PER_SESSION_PER_HOUR, HOUR)
+        self._hourly = limits("turns_per_session", TURNS_PER_SESSION_PER_HOUR, HOUR)
         self._lock = threading.Lock()
         self._calls = 0
 
