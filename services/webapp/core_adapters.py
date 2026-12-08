@@ -20,7 +20,7 @@ from contracts.core_services import CoreServices, VoucherLine
 
 
 class RebookConfirmations(Protocol):
-    def record(self, case_id: str, flight_id: str) -> None: ...
+    def record(self, case_id: str, flight_id: str, session_id: str) -> None: ...
 
 
 class VoucherLedger(Protocol):
@@ -30,9 +30,11 @@ class VoucherLedger(Protocol):
 @dataclass
 class FakeConfirmations:
     recorded: list[tuple[str, str]] = field(default_factory=list)
+    sessions: list[str] = field(default_factory=list)
 
-    def record(self, case_id: str, flight_id: str) -> None:
+    def record(self, case_id: str, flight_id: str, session_id: str) -> None:
         self.recorded.append((case_id, flight_id))
+        self.sessions.append(session_id)
 
 
 class CoreServicesConfirmations:
@@ -41,8 +43,10 @@ class CoreServicesConfirmations:
     def __init__(self, core: CoreServices) -> None:
         self.core = core
 
-    def record(self, case_id: str, flight_id: str) -> None:
-        self.core.record_rebook_confirmation(case_id, flight_id)
+    def record(self, case_id: str, flight_id: str, session_id: str) -> None:
+        """The session that clicked goes to K3 (RQ-26, R-M6a); K3 raises ValueError when it
+        refuses, and the route shows "couldn't confirm"."""
+        self.core.record_rebook_confirmation(case_id, flight_id, session_id)
 
 
 @dataclass
@@ -51,3 +55,13 @@ class FakeLedger:
 
     def vouchers_for(self, case_id: str) -> list[VoucherLine]:
         return list(self.lines.get(case_id, []))
+
+
+class CoreServicesLedger:
+    """K3 adapter: the entitlement panel reads ``CoreServices.list_vouchers`` (R-M6b)."""
+
+    def __init__(self, core: CoreServices) -> None:
+        self.core = core
+
+    def vouchers_for(self, case_id: str) -> list[VoucherLine]:
+        return self.core.list_vouchers(case_id)

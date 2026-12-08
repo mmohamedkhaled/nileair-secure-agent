@@ -17,6 +17,7 @@ from pathlib import Path
 from contracts.retrieval import ChunkSource
 from retrieval.chunker import Doc, chunk_markdown, parse_front_matter
 from retrieval.embedder import Embedder
+from retrieval.embedder import from_env as embedder_from_env
 from retrieval.index import InMemoryVectorIndex
 
 POLICY_OWNER = "policy"
@@ -53,10 +54,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     docs = load_policy_docs(args.root)
     chunks = [c for d in docs for c in chunk_markdown(d, ChunkSource.POLICY)]
-    if not args.check:
-        print("no persistent policy index configured (pgvector pending: RG-18, RG-21)",
-              file=sys.stderr)  # fmt: skip
-        return 2
+    if not args.check:  # RG-21: CI writes the policy index, as ci_pipeline only (C-19)
+        import dbkit
+        from retrieval.pg_index import PostgresVectorIndex
+
+        try:
+            embedder = embedder_from_env()
+        except ImportError:
+            print("the embedding model library is not installed: the policy index is written "
+                  "only with the checked model (C-20)", file=sys.stderr)  # fmt: skip
+            return 2
+        vectors = embedder.embed_documents([c.text for c in chunks])
+        index = PostgresVectorIndex(dbkit.connect_ci, "d4_policy.chunks")
+        index.replace_owner("policy", list(zip(chunks, vectors, strict=True)))
+        print(f"wrote policy index: files={len(docs)} chunks={len(chunks)}")
+        return 0
     print(f"files={len(docs)} chunks={len(chunks)}")
     for chunk in chunks:
         print(f"{chunk.chunk_id} {chunk.sha256}")

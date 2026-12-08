@@ -114,7 +114,7 @@ class FactsDisplay(Protocol):  # K5 CaseFactsStore.all_facts_for_display (Ganna)
 
 class ReceiptReview(Protocol):  # intake.review.ReceiptReview (Ganna, RG-12)
     def review_queue(self) -> list[Any]: ...
-    def preview(self, upload_id: str) -> bytes: ...
+    def preview(self, upload_id: str) -> bytes | None: ...
     def approve(self, fact_id: str, staff_id: str, amount_cents: int | None = None) -> Any: ...
     def decline(self, fact_id: str, staff_id: str, reason_code: str) -> Any: ...
 
@@ -566,7 +566,7 @@ def create_app(deps: Deps, *, secure_cookies: bool = True) -> FastAPI:
             return Response(status_code=404)
         log(s, "viewed receipt image", case_id=item.case_id, args={"upload_id": upload_id[:64]})
         png = deps.receipts.preview(upload_id)
-        if not png.startswith(PNG_MAGIC):
+        if not png or not png.startswith(PNG_MAGIC):  # no image yet (R-M7), or not a PNG
             return Response(status_code=404)  # only re-encoded PNGs are ever shown
         return Response(png, media_type="image/png", headers={"Content-Disposition": "inline"})
 

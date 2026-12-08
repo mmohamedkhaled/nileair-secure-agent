@@ -35,7 +35,9 @@ def test_build_sweeps_leftover_sandbox_files_and_serves_receipts(k8):
     (k8 / "inbox" / "old-job-0001.bin").write_bytes(b"%PDF")
     (k8 / "outbox" / "old-job-0001.json").write_bytes(b"{}")
     (k8 / "outbox" / ".old-job-0002.json.tmp").write_bytes(b"{")
-    app = main.build(llm=FakeLLM(script=[]), embedder_loader=lambda: None)
+    app = main.build(
+        llm=FakeLLM(script=[]), embedder_loader=lambda: None, stores=main.memory_stores
+    )
     assert list((k8 / "inbox").iterdir()) == [] and list((k8 / "outbox").iterdir()) == []
     client = TestClient(app)
     assert client.get("/healthz").json() == {"ok": True}
@@ -47,19 +49,21 @@ def test_build_sweeps_leftover_sandbox_files_and_serves_receipts(k8):
 def test_build_refuses_to_start_without_the_caller_key(k8):
     (k8 / "secrets" / "intake_caller_key").unlink()
     with pytest.raises(SecretMissing):
-        main.build(llm=FakeLLM(script=[]), embedder_loader=lambda: None)
+        main.build(llm=FakeLLM(script=[]), embedder_loader=lambda: None, stores=main.memory_stores)
 
 
 def test_build_refuses_to_start_without_the_seed_file(k8, monkeypatch):
     monkeypatch.setenv("NILEAIR_SEED_FILE", str(k8 / "missing.json"))
     with pytest.raises(RuntimeError, match="seed file"):
-        main.build(llm=FakeLLM(script=[]), embedder_loader=lambda: None)
+        main.build(llm=FakeLLM(script=[]), embedder_loader=lambda: None, stores=main.memory_stores)
 
 
 def test_partner_uploads_use_the_seed_partners_when_the_model_loads(k8):
     from retrieval.embedder import HashingEmbedder
 
-    app = main.build(llm=FakeLLM(script=[]), embedder_loader=HashingEmbedder)
+    app = main.build(
+        llm=FakeLLM(script=[]), embedder_loader=HashingEmbedder, stores=main.memory_stores
+    )
     assert app.state.partner_uploads.partner_ids == {"P-HTL-01", "P-HTL-02", "P-MEAL-01"}
 
 

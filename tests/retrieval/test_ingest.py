@@ -32,9 +32,13 @@ def test_check_mode_prints_counts_and_hashes(tmp_path, capsys):
     assert out[1:] == [f"{c.chunk_id} {c.sha256}" for c in expected]
 
 
-def test_write_mode_refuses_until_pgvector_exists(tmp_path, capsys):
+def test_write_mode_refuses_without_the_checked_model(tmp_path, capsys, monkeypatch):
+    """Writing D4 needs the real model (C-20): never the test embedder as a fallback."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "sentence_transformers", None)  # import fails
     assert main([str(write_corpus(tmp_path))]) == 2
-    assert "pgvector pending" in capsys.readouterr().err
+    assert "model library" in capsys.readouterr().err
 
 
 def test_build_policy_index_tags_everything_policy(tmp_path):

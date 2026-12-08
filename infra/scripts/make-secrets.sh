@@ -18,7 +18,7 @@ rotate="${1:-}"
 umask 022
 mkdir -p "$dir" && chmod 700 "$dir"
 
-rand() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
+rand() { "${PYTHON:-python3}" -c 'import secrets; print(secrets.token_urlsafe(32))'; }
 
 write() {  # name, value
   local f="$dir/$1"
@@ -34,11 +34,30 @@ done
 write mcp_gateway_identity "$(rand)"
 
 if [[ ! -s "$dir/token_signing.key" || "$rotate" == "--rotate" ]]; then
-  PYTHONPATH=packages python3 -m contracts.token keygen "$dir" >/dev/null
+  PYTHONPATH=packages "${PYTHON:-python3}" -m contracts.token keygen "$dir" >/dev/null
   chmod 644 "$dir/token_signing.key" "$dir/token_signing.pub"
   echo "wrote    $dir/token_signing.key and .pub (K1 signing pair)"
 else
   echo "kept     $dir/token_signing.key"
+fi
+
+# Added 8 Dec 2026 (Postgres branch; RG-31, R-M1 to R-M3): the caller keys of the internal
+# doors, the partner and staff account files, and the ops feed's signing pair.
+for name in intake_caller_key retrieval_caller_key notify_caller_key; do
+  write "$name" "$(rand)"
+done
+if [[ ! -s "$dir/partner_keys.json" ]]; then
+  echo '{}' > "$dir/partner_keys.json" && chmod 644 "$dir/partner_keys.json"
+  echo "wrote    $dir/partner_keys.json  (no partners yet: python -m intake.partners issue-key <id> --store $dir/partner_keys.json)"
+fi
+if [[ ! -s "$dir/staff_accounts.json" ]]; then
+  echo '{"accounts": []}' > "$dir/staff_accounts.json" && chmod 644 "$dir/staff_accounts.json"
+  echo "wrote    $dir/staff_accounts.json  (no staff yet: python -m staff.accounts add <id> <name> <role>)"
+fi
+if [[ ! -s "$dir/opsfeed_signing.key" ]]; then
+  NILEAIR_SECRETS_DIR="$dir" "${PYTHON:-python3}" -c     "import sys; sys.path[:0] = ['services', 'packages']; from opsfeed.main import keygen; keygen()" > /dev/null
+  chmod 644 "$dir/opsfeed_signing.key" "$dir/opsfeed_signing.pub"
+  echo "wrote    $dir/opsfeed_signing.key and .pub (ops feed signing pair, C-21)"
 fi
 
 for key in anthropic_agent_api_key anthropic_extractor_api_key; do

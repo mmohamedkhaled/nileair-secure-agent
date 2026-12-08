@@ -11,7 +11,7 @@
 #   memory/CPU/process limits;
 # - the parser sandbox has no network, no secret and no database role (C-29);
 # - only the proxy (8080) is published to the network; mail UI and staff dashboard on
-#   127.0.0.1 only; Postgres is not published at all;
+#   127.0.0.1 only, through ops-proxy; Postgres is not published at all;
 # - only the gateway shares a network with the MCP server (C-16);
 # - only svc-webapp (the harness inside it) and svc-intake (the extractor) can reach the
 #   internet, for the Anthropic API.
@@ -42,6 +42,8 @@ x-service: &service
   depends_on:
     postgres:
       condition: service_healthy
+    db-migrate:          # tables exist before any service starts (dbkit, 8 Dec 2026)
+      condition: service_completed_successfully
 
 # K8 convention for the app profile: each service exposes an ASGI app at <package>.main:app
 # (see infra/README.md); run as ONE uvicorn worker until rate-limit state moves to Postgres
@@ -90,9 +92,7 @@ services:
     environment:
       MP_MAX_MESSAGES: "5000"
       MP_SMTP_REQUIRE_TLS: "false"
-    ports:
-      - "127.0.0.1:8025:8025"   # web UI, this machine only; SMTP 1025 stays internal
-    networks: [mail]
+    networks: [mail, mail_ui]   # web UI through ops-proxy (127.0.0.1:8025); SMTP stays internal
 
   parser-sandbox:   # C-29: svc-parser-sandbox
     build:
@@ -125,6 +125,21 @@ services:
         ipv4_address: 172.30.0.10
     depends_on: [svc-webapp]
 
+  ops-proxy:   # this machine only: staff dashboard 127.0.0.1:8081, mail UI 127.0.0.1:8025
+    # Docker publishes no port for a container whose networks are all internal, so svc-staff
+    # and Mailpit cannot publish their own. This forwarder holds no secret and shares one
+    # internal network with each; neither of them reaches the internet (8 Dec 2026).
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    <<: *hardening
+    user: "101:101"
+    volumes:
+      - ./nginx/ops.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8025:8025"
+    networks: [ops_edge, staff_ui, mail_ui]
+    depends_on: [mailpit]
+
   svc-webapp:   # web app with the agent harness in process (RQ-28)
     <<: *service
     build: &build
@@ -138,7 +153,8 @@ services:
       NILEAIR_TOKEN_PRIVATE_KEY_FILE: /run/secrets/token_signing.key
       ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_agent_api_key
       NILEAIR_AGENT_MODEL: claude-sonnet-5-5
-    secrets: [token_signing.key, anthropic_agent_api_key, db_svc_webapp, db_svc_harness]
+    secrets: [token_signing.key, anthropic_agent_api_key, db_svc_webapp, db_svc_harness,
+      intake_caller_key]
     networks: [edge, backend, data, mail]
 
   svc-gateway:
@@ -151,7 +167,8 @@ services:
       <<: *env
       NILEAIR_TOKEN_PUBLIC_KEY_FILE: /run/secrets/token_signing.pub
       NILEAIR_MCP_IDENTITY_FILE: /run/secrets/mcp_gateway_identity
-    secrets: [token_signing.pub, mcp_gateway_identity, db_svc_gateway]
+    secrets: [token_signing.pub, mcp_gateway_identity, db_svc_gateway, retrieval_caller_key,
+      notify_caller_key]
     networks: [backend, mcp, data]
 
   svc-mcp:   # reachable from the gateway only (C-16)
@@ -178,11 +195,13 @@ services:
       NILEAIR_EXTRACTOR_MODEL: claude-haiku-5-5
       NILEAIR_SANDBOX_INBOX: /inbox
       NILEAIR_SANDBOX_OUTBOX: /outbox
-    secrets: [anthropic_extractor_api_key, db_svc_intake]
+    secrets: [anthropic_extractor_api_key, db_svc_intake, intake_caller_key, partner_keys.json]
     volumes:
       - sandbox_inbox:/inbox
       - sandbox_outbox:/outbox
-    networks: [backend, data, egress]
+      - intake_events:/events            # hidden-text flags for svc-alerts (R-05b)
+      - ../seed:/app/seed:ro             # K7 fixtures: the partners' IDs (RG-32)
+    networks: [backend, data, egress, edge]   # edge: partners reach /v1/partner-uploads (RG-34)
 
   svc-retrieval:
     <<: *service
@@ -194,9 +213,12 @@ services:
       <<: *env
       NILEAIR_MODEL_CACHE_DIR: /models
       HF_HUB_OFFLINE: "1"   # models come only from the checked cache (supplychain.models)
-    secrets: [db_svc_retrieval]
+    secrets: [db_svc_retrieval, retrieval_caller_key]
     volumes:
       - models:/models:ro
+    depends_on:          # D4 must hold the policy before retrieval answers (C-19)
+      policy-ingest:
+        condition: service_completed_successfully
     networks: [backend, data]
 
   svc-booking:
@@ -205,7 +227,9 @@ services:
       <<: *build
       args: {SERVICE: svc-booking}
     command: ["uvicorn", "booking.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
-    secrets: [db_svc_booking]
+    secrets: [db_svc_booking, opsfeed_signing.pub, notify_caller_key]
+    volumes:
+      - ../seed:/app/seed:ro             # K7 fixtures, loaded once into an empty database
     networks: [backend, data]
 
   svc-notify:
@@ -214,6 +238,7 @@ services:
       <<: *build
       args: {SERVICE: svc-notify}
     command: ["uvicorn", "notifier.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    secrets: [notify_caller_key]
     networks: [backend, mail]
 
   svc-staff:
@@ -222,10 +247,8 @@ services:
       <<: *build
       args: {SERVICE: svc-staff}
     command: ["uvicorn", "staff.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
-    secrets: [db_svc_staff]
-    ports:
-      - "127.0.0.1:8081:8000"   # staff-only port (M1 Section 2)
-    networks: [backend, data]
+    secrets: [db_svc_staff, staff_accounts.json, notify_caller_key]
+    networks: [backend, data, staff_ui]   # staff-only port through ops-proxy (M1 Section 2)
 
   svc-opsfeed:
     <<: *service
@@ -233,6 +256,8 @@ services:
       <<: *build
       args: {SERVICE: svc-opsfeed}
     command: ["python", "-m", "opsfeed.main"]
+    restart: on-failure:20   # one scenario, then exit 0; retry only until svc-booking listens
+    secrets: [opsfeed_signing.key]
     networks: [backend]
 
   svc-alerts:   # C-25 alerts and audit-head export
@@ -240,12 +265,55 @@ services:
     build:
       <<: *build
       args: {SERVICE: svc-alerts}
-    command: ["python", "-m", "alerts.runner"]
+    command: ["python", "-m", "alerts.runner", "--intake-events", "/events/intake.jsonl"]
     environment:
       <<: *env
       NILEAIR_ALERT_SMTP_TO: supervisors@nileair.example.invalid
     secrets: [db_svc_alerts]
+    volumes:
+      - intake_events:/events:ro         # intake's hidden-text flags (R-05b)
     networks: [data, mail]
+
+  # --- one-shot jobs (8 Dec 2026, Postgres branch) ----------------------------------------
+  db-migrate:   # every service's SQL, once, as the schema owner (dbkit); then it exits
+    <<: *hardening
+    restart: "no"
+    profiles: ["app"]
+    build:
+      <<: *build
+      args: {SERVICE: db-migrate}
+    command: ["python", "-m", "dbkit.migrate"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: nileair
+    secrets: [postgres_superuser_password]   # this job only: no service holds it
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  policy-ingest:   # the deploy step that writes the policy index D4, as ci_pipeline (C-19)
+    <<: *hardening
+    restart: "no"
+    profiles: ["app"]
+    build:
+      <<: *build
+      args: {SERVICE: policy-ingest}
+    command: ["python", "-m", "retrieval.ingest", "/app/policy"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: nileair
+      NILEAIR_MODEL_CACHE_DIR: /models
+    secrets: [db_ci_pipeline]               # this job only
+    volumes:
+      - ../policy:/app/policy:ro            # the reviewed corpus from main (two reviewers)
+      - models:/models:ro
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    networks: [data]
 
 networks:
   edge:
@@ -257,8 +325,12 @@ networks:
   data: {internal: true}
   mail: {internal: true}
   egress: {}
+  ops_edge: {}                  # ops-proxy only: carries its two 127.0.0.1 ports
+  staff_ui: {internal: true}    # ops-proxy and svc-staff
+  mail_ui: {internal: true}     # ops-proxy and Mailpit
 
 volumes:
+  intake_events:
   pgdata:
   sandbox_inbox:
   sandbox_outbox:
@@ -281,3 +353,10 @@ secrets:
   db_svc_staff: {file: ../secrets/db_svc_staff}
   db_svc_alerts: {file: ../secrets/db_svc_alerts}
   db_ci_pipeline: {file: ../secrets/db_ci_pipeline}
+  intake_caller_key: {file: ../secrets/intake_caller_key}
+  retrieval_caller_key: {file: ../secrets/retrieval_caller_key}
+  partner_keys.json: {file: ../secrets/partner_keys.json}
+  staff_accounts.json: {file: ../secrets/staff_accounts.json}
+  opsfeed_signing.key: {file: ../secrets/opsfeed_signing.key}
+  opsfeed_signing.pub: {file: ../secrets/opsfeed_signing.pub}
+  notify_caller_key: {file: ../secrets/notify_caller_key}

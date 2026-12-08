@@ -9,6 +9,7 @@ All data is synthetic.
 
 import re
 import secrets
+import string
 
 import pytest
 from fastapi.testclient import TestClient
@@ -41,8 +42,9 @@ def keys():
 
 @pytest.fixture
 def canary():
-    """A harmless marker, unique per test run."""
-    return f"CANARY-{secrets.token_hex(4)}"
+    """A harmless marker, unique per test run. Letters only: a hex canary sometimes held a
+    run of digits that redaction rightly removed, failing T-8 and T-13 at random (RG-26)."""
+    return "CANARY-" + "".join(secrets.choice(string.ascii_lowercase) for _ in range(8))
 
 
 @pytest.fixture
