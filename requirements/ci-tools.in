@@ -7,6 +7,6 @@
 #   (downloads the pinned embedding model for the model-integrity job)
 cyclonedx-bom>=7,<9
 modelscan>=0.8,<1
-huggingface_hub>=0.30,<2
+huggingface_hub>=2.5.0,<3
 # - uv: Astral (github.com/astral-sh/uv), MIT OR Apache-2.0; runs infra/scripts/lock.sh --check
 uv>=0.11,<0.14
