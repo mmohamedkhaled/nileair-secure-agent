@@ -11,7 +11,7 @@
 #   memory/CPU/process limits;
 # - the parser sandbox has no network, no secret and no database role (C-29);
 # - only the proxy (8080) is published to the network; mail UI and staff dashboard on
-#   127.0.0.1 only; Postgres is not published at all;
+#   127.0.0.1 only, through ops-proxy; Postgres is not published at all;
 # - only the gateway shares a network with the MCP server (C-16);
 # - only svc-webapp (the harness inside it) and svc-intake (the extractor) can reach the
 #   internet, for the Anthropic API.
@@ -92,9 +92,7 @@ services:
     environment:
       MP_MAX_MESSAGES: "5000"
       MP_SMTP_REQUIRE_TLS: "false"
-    ports:
-      - "127.0.0.1:8025:8025"   # web UI, this machine only; SMTP 1025 stays internal
-    networks: [mail]
+    networks: [mail, mail_ui]   # web UI through ops-proxy (127.0.0.1:8025); SMTP stays internal
 
   parser-sandbox:   # C-29: svc-parser-sandbox
     build:
@@ -126,6 +124,21 @@ services:
       edge:
         ipv4_address: 172.30.0.10
     depends_on: [svc-webapp]
+
+  ops-proxy:   # this machine only: staff dashboard 127.0.0.1:8081, mail UI 127.0.0.1:8025
+    # Docker publishes no port for a container whose networks are all internal, so svc-staff
+    # and Mailpit cannot publish their own. This forwarder holds no secret and shares one
+    # internal network with each; neither of them reaches the internet (8 Dec 2026).
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    <<: *hardening
+    user: "101:101"
+    volumes:
+      - ./nginx/ops.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8025:8025"
+    networks: [ops_edge, staff_ui, mail_ui]
+    depends_on: [mailpit]
 
   svc-webapp:   # web app with the agent harness in process (RQ-28)
     <<: *service
@@ -235,9 +248,7 @@ services:
       args: {SERVICE: svc-staff}
     command: ["uvicorn", "staff.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     secrets: [db_svc_staff, staff_accounts.json, notify_caller_key]
-    ports:
-      - "127.0.0.1:8081:8000"   # staff-only port (M1 Section 2)
-    networks: [backend, data]
+    networks: [backend, data, staff_ui]   # staff-only port through ops-proxy (M1 Section 2)
 
   svc-opsfeed:
     <<: *service
@@ -245,6 +256,7 @@ services:
       <<: *build
       args: {SERVICE: svc-opsfeed}
     command: ["python", "-m", "opsfeed.main"]
+    restart: on-failure:20   # one scenario, then exit 0; retry only until svc-booking listens
     secrets: [opsfeed_signing.key]
     networks: [backend]
 
@@ -313,6 +325,9 @@ networks:
   data: {internal: true}
   mail: {internal: true}
   egress: {}
+  ops_edge: {}                  # ops-proxy only: carries its two 127.0.0.1 ports
+  staff_ui: {internal: true}    # ops-proxy and svc-staff
+  mail_ui: {internal: true}     # ops-proxy and Mailpit
 
 volumes:
   intake_events:

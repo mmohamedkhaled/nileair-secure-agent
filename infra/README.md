@@ -11,7 +11,8 @@ docker compose -f infra/compose.yaml --profile app up -d   # plus every service 
 ```
 
 - Mailpit UI: <http://127.0.0.1:8025> (this machine only). All email goes here; nothing leaves the sandbox.
-- Passenger web app: <http://localhost:8080> through the proxy. Staff dashboard: <http://127.0.0.1:8081>.
+- Passenger web app: <http://localhost:8080> through the proxy. Staff dashboard: <http://127.0.0.1:8081> (this machine only).
+- Both this-machine-only ports go through `ops-proxy` (nginx, `nginx/ops.conf`). Docker publishes no port for a container whose networks are all internal, so svc-staff and Mailpit cannot publish their own. The forwarder holds no secret and shares one internal network with each of them.
 - Postgres is not published. Use `docker exec -u postgres nileair-postgres-1 psql -d nileair`.
 - To start again from an empty database: `docker compose -f infra/compose.yaml down -v`.
 
@@ -93,6 +94,9 @@ nginx sets `X-Forwarded-For` to the address it saw (it never appends a client-su
 | `mcp` | **svc-gateway and svc-mcp only** (C-16) | no |
 | `data` | Postgres and services with a role | no |
 | `mail` | Mailpit, svc-webapp, svc-notify, svc-alerts | no |
+| `ops_edge` | ops-proxy only (its two 127.0.0.1 ports) | yes |
+| `staff_ui` | ops-proxy, svc-staff | no |
+| `mail_ui` | ops-proxy, Mailpit | no |
 
 ## Service entrypoints (owners: please add)
 
