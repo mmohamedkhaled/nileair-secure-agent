@@ -43,14 +43,22 @@ class AnthropicClient:
         api_key = os.environ.get(Env.ANTHROPIC_API_KEY, "").strip()
         if not api_key:
             raise ProviderError(f"{Env.ANTHROPIC_API_KEY} is not set")
-        self.agent_model = settings.agent_model()
-        self.extractor_model = settings.extractor_model()
         self._sdk = anthropic.Anthropic(
             api_key=api_key,
             max_retries=settings.MAX_RETRIES,
             timeout=settings.REQUEST_TIMEOUT_SECONDS,
             http_client=http_client,
         )
+
+    # Each model name is read when that kind of call is made (RG-29): svc-intake has only the
+    # extractor's, the web app only the agent's. A missing name still fails the call clearly.
+    @property
+    def agent_model(self) -> str:
+        return settings.agent_model()
+
+    @property
+    def extractor_model(self) -> str:
+        return settings.extractor_model()
 
     def chat(
         self, *, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
