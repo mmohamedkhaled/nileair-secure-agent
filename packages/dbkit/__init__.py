@@ -16,11 +16,12 @@ Owner: Rinal (platform). Added for the Postgres migration, 8 Dec 2026.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import psycopg
 
-from contracts.runtime import Service, database_conninfo
+from contracts.runtime import CI_DB_ROLE, Env, Service, database_conninfo, read_secret
 
 # Stores a later file may depend on come first: D5 items before the staff decisions on them,
 # facts (D2) before the booking service's read grant on them.
@@ -37,6 +38,26 @@ def connect(service: Service, *, autocommit: bool = False) -> psycopg.Connection
     never logged."""
     return psycopg.connect(
         database_conninfo(service), autocommit=autocommit, options="-c TimeZone=UTC"
+    )
+
+
+def connect_ci(*, autocommit: bool = False) -> psycopg.Connection:
+    """A connection as ``ci_pipeline``, the only role that writes the policy index D4 (C-19).
+    Only the CI policy-ingest step holds its password."""
+    info = " ".join(
+        f"{k}={v}"
+        for k, v in {
+            "host": os.environ.get(Env.POSTGRES_HOST, "localhost"),
+            "port": os.environ.get(Env.POSTGRES_PORT, "5432"),
+            "dbname": os.environ.get(Env.POSTGRES_DB, "nileair"),
+            "user": CI_DB_ROLE,
+        }.items()
+    )
+    return psycopg.connect(
+        info,
+        password=read_secret(f"db_{CI_DB_ROLE}"),
+        autocommit=autocommit,
+        options="-c TimeZone=UTC",
     )
 
 

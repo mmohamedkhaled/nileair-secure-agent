@@ -1,0 +1,77 @@
+"""The vector indexes in Postgres with pgvector: D4 policy and D9 partner (C-7, C-26).
+
+Owner: Ganna. Same methods as ``retrieval.index.InMemoryVectorIndex``, on one table each:
+``d4_policy.chunks`` (written by ci_pipeline only, C-19) or ``d9_partner.chunks`` (written
+by svc_intake only). svc_retrieval reads both. ``replace_owner`` swaps an owner's chunks in
+one transaction, so a reader sees the old set or the new one, never half. Search is cosine
+similarity (pgvector's ``<=>``); the query vector is sent as a bound parameter, never built
+into the SQL text.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import psycopg
+
+from contracts.retrieval import Chunk
+from retrieval.index import Item
+
+TABLES = frozenset({"d4_policy.chunks", "d9_partner.chunks"})
+_COLS = ("chunk_id", "source", "doc_id", "doc_version", "sha256", "text")
+
+
+def _vector(values: list[float]) -> str:
+    return "[" + ",".join(f"{float(x):.9g}" for x in values) + "]"
+
+
+class PostgresVectorIndex:
+    def __init__(self, connect: Callable[[], psycopg.Connection], table: str) -> None:
+        if table not in TABLES:
+            raise ValueError("unknown index table")
+        self._connect, self._table = connect, table
+
+    def replace_owner(self, owner: str, items: list[Item]) -> None:
+        with self._connect() as conn, conn.transaction():
+            conn.execute(f"DELETE FROM {self._table} WHERE owner = %s", (owner,))  # noqa: S608 - fixed tables
+            for position, (chunk, vector) in enumerate(items):
+                conn.execute(
+                    f"INSERT INTO {self._table} (owner, position, {', '.join(_COLS)}, embedding) "  # noqa: S608
+                    f"VALUES (%s, %s, {', '.join(['%s'] * len(_COLS))}, %s::vector)",
+                    [owner, position, *(_value(chunk, c) for c in _COLS), _vector(vector)],
+                )
+
+    def search(self, vector: list[float], n: int) -> list[tuple[Chunk, float]]:
+        if n <= 0:
+            return []
+        query = _vector(vector)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT {', '.join(_COLS)}, 1 - (embedding <=> %s::vector) AS score "  # noqa: S608
+                f"FROM {self._table} ORDER BY embedding <=> %s::vector, owner, position LIMIT %s",
+                (query, query, n),
+            ).fetchall()
+        out = []
+        for row in rows:
+            score = float(row[-1])
+            fields = dict(zip(_COLS, row[:-1], strict=True))
+            out.append((Chunk(**fields, score=score), score))
+        return out
+
+    def count_owner(self, owner: str) -> int:
+        with self._connect() as conn:
+            row = conn.execute(
+                f"SELECT count(*) FROM {self._table} WHERE owner = %s",  # noqa: S608
+                (owner,),
+            ).fetchone()
+        return row[0]
+
+    def owners(self) -> set[str]:
+        with self._connect() as conn:
+            rows = conn.execute(f"SELECT DISTINCT owner FROM {self._table}").fetchall()  # noqa: S608
+        return {r[0] for r in rows}
+
+
+def _value(chunk: Chunk, column: str):
+    value = getattr(chunk, column)
+    return value.value if column == "source" else value

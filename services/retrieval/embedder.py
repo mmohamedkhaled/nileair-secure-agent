@@ -85,3 +85,20 @@ class BgeEmbedder:
 
     def embed_query(self, text: str) -> list[float]:
         return self.embed_documents([self.QUERY_PREFIX + text])[0]
+
+
+EMBEDDER_ENV = "NILEAIR_EMBEDDER"
+
+
+def from_env() -> Embedder:
+    """The embedder a service or the CI ingest uses: the checked bge model unless
+    ``NILEAIR_EMBEDDER`` names another. The test embedder is never one of the choices (C-20).
+    The policy index and the service that searches it must use the same choice."""
+    import os
+
+    from contracts.runtime import Env
+
+    choice = os.environ.get(EMBEDDER_ENV, "bge")
+    if choice == "bge":
+        return BgeEmbedder.from_checked_model(os.environ.get(Env.MODEL_CACHE_DIR) or None)
+    raise RuntimeError(f"unknown {EMBEDDER_ENV}: {choice!r}")
