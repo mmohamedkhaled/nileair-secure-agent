@@ -26,10 +26,12 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+import dbkit
 from booking.notify_client import NOTIFY_CALLER_SECRET, HttpNotifier
 from booking.ops import OpsInbox
-from booking.service import BookingService
-from contracts.runtime import read_secret
+from booking.pg_service import PostgresBookingService
+from contracts.runtime import Service, read_secret
+from intake.pg_stores import PostgresCaseFactsStore
 
 OPS_PUBLIC_KEY_SECRET = "opsfeed_signing.pub"  # noqa: S105 (a file name)
 SEED_FILE_ENV = "NILEAIR_SEED_FILE"
@@ -37,21 +39,27 @@ NOTIFY_URL_ENV = "NILEAIR_NOTIFY_URL"
 MAX_EVENT_BYTES = 4096
 
 
-def build() -> tuple[BookingService, OpsInbox]:
-    seed = Path(os.environ.get(SEED_FILE_ENV, "seed/fixtures_v0.json"))
+def build() -> tuple[PostgresBookingService, OpsInbox]:
+    """K3 on Postgres (8 Dec 2026): Mansour's tables, shared with every container that calls
+    K3. The K7 fixtures are loaded once, into an empty database."""
+
+    def booking_db():
+        return dbkit.connect(Service.BOOKING)
+
     mailer = HttpNotifier(
         os.environ.get(NOTIFY_URL_ENV, "http://svc-notify:8000"), read_secret(NOTIFY_CALLER_SECRET)
     )
-    service = (
-        BookingService.from_fixtures(seed, mailer=mailer)
-        if seed.exists()
-        else BookingService(bookings={}, mailer=mailer)
+    service = PostgresBookingService(
+        booking_db, facts=PostgresCaseFactsStore(booking_db), mailer=mailer
     )
+    seed = Path(os.environ.get(SEED_FILE_ENV, "seed/fixtures_v0.json"))
+    if seed.exists():
+        service.seed(seed)  # no-op once bookings exist
     public_key = load_pem_public_key(read_secret(OPS_PUBLIC_KEY_SECRET).encode())
     return service, OpsInbox(public_key, service)  # type: ignore[arg-type]
 
 
-def create_app(service: BookingService, inbox: OpsInbox) -> FastAPI:
+def create_app(service: PostgresBookingService, inbox: OpsInbox) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.booking, app.state.ops = service, inbox
 

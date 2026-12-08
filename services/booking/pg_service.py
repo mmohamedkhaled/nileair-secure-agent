@@ -110,6 +110,10 @@ class PostgresBookingService:
     def bookings(self) -> dict[str, Booking]:
         return self._run(lambda svc: dict(svc.bookings), write=False)
 
+    def bookable_flights(self) -> list[Segment]:
+        """The flights K3 may rebook onto: the MCP flight server's inventory (4.2)."""
+        return self._run(lambda svc: [f.segment for f in svc.flights.values()], write=False)
+
     def seed(self, fixtures: dict[str, Any] | str | Path) -> bool:
         """Load K7 fixtures into an empty database; False if bookings already exist."""
         with self._connect() as conn, conn.transaction():
