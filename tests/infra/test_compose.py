@@ -33,10 +33,27 @@ def test_secrets_are_mounted_exactly_where_k8_says(record_property):
         for s in who:
             expected.setdefault(k8.container_of(s).value, set()).add(str(secret))
     for name, svc in SERVICES.items():
-        if name == "postgres":
-            continue  # sets every role's password at first start, and nothing else
+        if name == "postgres" or name in JOBS:
+            continue  # postgres sets every role's password once; the jobs are checked below
         assert _secret_names(svc) == expected.get(name, set()), name
     record_property("controls", "C-38")
+
+
+# One-shot jobs (Postgres branch, 8 Dec 2026): the only holders of these two secrets.
+JOBS = {"db-migrate": {"postgres_superuser_password"}, "policy-ingest": {"db_ci_pipeline"}}
+
+
+def test_each_one_shot_job_holds_one_secret_runs_once_and_stays_internal():
+    """The superuser password reaches the migration job only; the policy index's writer
+    (ci_pipeline, C-19) the ingest job only. Neither runs again or reaches the internet."""
+    internal = {n for n, v in COMPOSE["networks"].items() if (v or {}).get("internal")}
+    for name, secrets in JOBS.items():
+        job = SERVICES[name]
+        assert _secret_names(job) == secrets, name
+        assert job["restart"] == "no" and set(job["networks"]) <= internal, name
+    holders = {n for n, svc in SERVICES.items() if "postgres_superuser_password" in
+               _secret_names(svc)}  # fmt: skip
+    assert holders == {"postgres", "db-migrate"}
 
 
 def test_postgres_holds_only_database_passwords():
