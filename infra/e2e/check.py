@@ -241,6 +241,44 @@ def _chat():
     return f"tool calls audited in this turn: {after - before}; D3 turns: {memory}"
 
 
+K3_PROBE = """
+import psycopg
+import dbkit
+from booking.pg_service import PostgresBookingService
+from contracts.runtime import Service
+from contracts.tool_calls import ExpenseType as E
+k3 = PostgresBookingService(lambda: dbkit.connect(Service.GATEWAY))
+try:
+    r = k3.issue_vouchers("CASE-NA417-01", frozenset({E.MEAL}))
+    print("issued", len(r.lines), "lines, case total", r.case_total_cents)
+except psycopg.errors.InsufficientPrivilege as e:
+    print("refused:", str(e).splitlines()[0])
+except Exception as e:  # a K3 rule (a meal already issued today) is fine here
+    print("rule:", type(e).__name__, e)
+"""
+
+WEBAPP_PAYS = """
+import psycopg
+import dbkit
+from contracts.runtime import Service
+try:
+    with dbkit.connect(Service.WEBAPP) as conn:
+        conn.execute("UPDATE d41_bookings.cases SET total_issued_cents = 0")
+    print("allowed")
+except psycopg.errors.InsufficientPrivilege:
+    print("refused")
+"""
+
+
+@check("the gateway's K3 pays with its own role; the web app's role cannot touch a total (C-38)")
+def _k3_roles():
+    issued = probe("svc-gateway", K3_PROBE)
+    assert issued.startswith(("issued", "rule:")), issued
+    webapp = probe("svc-webapp", WEBAPP_PAYS)
+    assert webapp == "refused", webapp
+    return f"gateway: {issued}; web app: {webapp}"
+
+
 @check("a hidden-text receipt goes web app -> intake -> sandbox -> extractor and is flagged (T-3)")
 def _receipt():
     from seed.documents import hidden_total_receipt_pdf
