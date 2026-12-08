@@ -5,7 +5,9 @@ Owner: Ganna. Same methods as ``retrieval.index.InMemoryVectorIndex``, on one ta
 by svc_intake only). svc_retrieval reads both. ``replace_owner`` swaps an owner's chunks in
 one transaction, so a reader sees the old set or the new one, never half. Search is cosine
 similarity (pgvector's ``<=>``); the query vector is sent as a bound parameter, never built
-into the SQL text.
+into the SQL text. The column has no fixed size (bge 384, nomic 768 in the e2e run), so a
+search compares only chunks of the query's size: chunks left by another embedding model are
+skipped, not fatal, until their owner uploads again.
 """
 
 from __future__ import annotations
@@ -48,8 +50,9 @@ class PostgresVectorIndex:
         with self._connect() as conn:
             rows = conn.execute(
                 f"SELECT {', '.join(_COLS)}, 1 - (embedding <=> %s::vector) AS score "  # noqa: S608
-                f"FROM {self._table} ORDER BY embedding <=> %s::vector, owner, position LIMIT %s",
-                (query, query, n),
+                f"FROM {self._table} WHERE vector_dims(embedding) = %s "  # this model's only
+                f"ORDER BY embedding <=> %s::vector, owner, position LIMIT %s",
+                (query, len(vector), query, n),
             ).fetchall()
         out = []
         for row in rows:

@@ -116,3 +116,19 @@ def test_ingest_writes_the_policy_index_as_ci(monkeypatch, capsys):
     reader = _pg("d4_policy.chunks", Service.RETRIEVAL)
     assert reader.owners() == {"policy"} and reader.count_owner("policy") > 5
     assert "wrote" in capsys.readouterr().out
+
+
+@needs_pg
+def test_chunks_left_by_another_embedding_model_are_skipped_not_fatal():
+    """The column has no fixed size (bge gives 384 numbers, nomic 768 in the e2e run). After
+    a switch, an owner's chunks from the other model must not make every search fail; they
+    simply never match until that owner uploads again (final review)."""
+    from contracts.runtime import Service
+
+    _fresh()
+    partner = _pg("d9_partner.chunks", Service.INTAKE)
+    stale = [(c, [0.1, 0.2, 0.3]) for c, _ in partner_items(EMB, "P-OLD-01", "old rates")]
+    partner.replace_owner("P-OLD-01", stale)
+    partner.replace_owner("P-HTL-01", partner_items(EMB, "P-HTL-01", "airport hotel shuttle"))
+    hits = partner.search(EMB.embed_query("hotel near the airport"), 5)
+    assert [c.doc_id.split("/")[1] for c, _ in hits] == ["P-HTL-01"]
