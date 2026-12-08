@@ -3,6 +3,8 @@
 Security-relevant behaviour:
 - The API key is read only from ANTHROPIC_API_KEY and passed to the SDK explicitly, so the
   SDK never falls back to credential files on disk. It is never stored, logged or printed.
+- The base URL is fixed per provider in ``settings.PROVIDERS`` and passed to the SDK
+  explicitly, so no environment variable can redirect the key or passenger text.
 - ``max_retries=0`` and a fixed timeout: a provider outage raises ProviderUnavailable at
   once, and the harness hands the case to a human (T-37). The SDK would otherwise retry
   429 and 5xx errors on its own.
@@ -11,6 +13,7 @@ Security-relevant behaviour:
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any
 
@@ -27,6 +30,7 @@ from llm_client.interface import (
     ToolCall,
     Usage,
     parse_json_object,
+    parse_json_object_unenforced,
 )
 
 # HTTP statuses treated as an outage: request timeout, rate limit, and every 5xx.
@@ -43,10 +47,12 @@ class AnthropicClient:
         api_key = os.environ.get(Env.ANTHROPIC_API_KEY, "").strip()
         if not api_key:
             raise ProviderError(f"{Env.ANTHROPIC_API_KEY} is not set")
+        self.provider = settings.provider()
         self.agent_model = settings.agent_model()
         self.extractor_model = settings.extractor_model()
         self._sdk = anthropic.Anthropic(
             api_key=api_key,
+            base_url=self.provider.base_url,
             max_retries=settings.MAX_RETRIES,
             timeout=settings.REQUEST_TIMEOUT_SECONDS,
             http_client=http_client,
@@ -84,6 +90,15 @@ class AnthropicClient:
     def extract_json(
         self, *, system: str, messages: list[dict[str, Any]], schema: dict[str, Any]
     ) -> JsonReply:
+        enforced = self.provider.enforces_json_schema
+        output_config: dict[str, Any] = {"effort": settings.EXTRACTOR_EFFORT}
+        if enforced:
+            output_config["format"] = {"type": "json_schema", "schema": schema}
+        else:
+            # The provider accepts `format` but does not apply it: the schema goes in the
+            # prompt instead, and the reply is parsed by parse_json_object_unenforced.
+            schema_json = json.dumps(schema, separators=(",", ":"))
+            system = f"{system}\n\n{settings.JSON_INSTRUCTION}{schema_json}"
         message = self._create(
             {
                 "model": self.extractor_model,
@@ -91,16 +106,14 @@ class AnthropicClient:
                 "system": system,
                 "messages": messages,
                 "thinking": {"type": settings.EXTRACTOR_THINKING},
-                "output_config": {
-                    "effort": settings.EXTRACTOR_EFFORT,
-                    "format": {"type": "json_schema", "schema": schema},
-                },
+                "output_config": output_config,
             }
         )
         stop_reason = message.stop_reason or ""
         text = "".join(b.text for b in message.content if b.type == "text")
+        parse = parse_json_object if enforced else parse_json_object_unenforced
         return JsonReply(
-            data=parse_json_object(text, stop_reason),
+            data=parse(text, stop_reason),
             usage=_usage(message),
             stop_reason=stop_reason,
         )

@@ -15,7 +15,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | ID | Decision | Decided |
 |---|---|---|
 | DD-01 | No temperature sent to either model (**Change since M1**) | Khaled |
-| DD-02 | Thinking off for both models | Khaled |
+| DD-02 | Thinking off for both models (**not achieved on Z.AI; see DD-111**) | Khaled |
 | DD-03 | Effort: `medium` for the agent, `low` for the extractor | Khaled |
 | DD-04 | No refusal fallback to another model | Khaled |
 | DD-05 | No automatic retries; 30-second timeout (**amended by DD-108**) | Proposed, accepted (implements M1, T-37) |
@@ -123,6 +123,9 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-107 | Login codes can be sent from a background thread | Khaled (asked for the best option) |
 | DD-108 | A passenger turn has a 120-second deadline | Khaled (asked for the best option) |
 | DD-109 | Each review attack becomes a verification test | Proposed, accepted |
+| DD-110 | Provider chosen by configuration: Z.AI for both roles (**Change since M1**) | Khaled |
+| DD-111 | On a provider that doesn't enforce the schema, the extractor's JSON is asked for and checked in code (**amends DD-02**) | Proposed, accepted |
+| DD-112 | Base URL fixed per provider, never from the environment | Proposed, accepted |
 
 ---
 
@@ -963,4 +966,30 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 
   The unit tests also cover three controls that the review's mutation check showed no test caught: the final redaction pass (DD-21), session expiry (DD-56) and backoff isolation between devices (DD-95).
 - **Why:** The earlier tests checked each control's easy case. For example, the T-1 attacker used one device on one address, which can't show a limit that depends on the device or the address.
+- **Decided:** Proposed, accepted.
+
+## Task 12: model provider (7 Dec 2026)
+
+### DD-110 · Provider chosen by configuration: Z.AI for both roles
+- **Decision:** `NILEAIR_LLM_PROVIDER` names who serves the Messages API: `anthropic` (the default when unset) or `zai`. Both roles now run on Z.AI, through its Anthropic-compatible endpoint: `glm-5.4` for the agent and `glm-5.3-flash` for the extractor. One client serves both providers.
+- **Why:** Khaled has a Z.AI key and chose it. The two providers speak the same API, so the switch is one setting and two model IDs, and going back is the same.
+- **Change since M1:** M1 (R7) named Anthropic's Claude API for both roles, for "reliable tool use, no GPU needed, separate API keys per role, and provider-side spending caps". The last two now depend on what Z.AI's console offers and are not yet confirmed (open items in model-settings.md).
+- **Checked live (7 Dec 2026, SDK 2.14.0 from the lock file):** three agent loops each finished in two steps, a `search_flights` call and then a final answer. Five extractor calls each returned the expected object. Small samples: they show the path works, not how reliably.
+- **Residual risk:** A control that depends on the model's behaviour (C-23 and the like) must be re-run on GLM; a result measured on Claude, if there is one, does not carry over. The structural and deterministic controls are unchanged. The secret slots keep their `anthropic_` names and the class stays `AnthropicClient`: they name the API format, not the company.
+- **Controls:** R7; C-4, C-14, C-23.
+- **Decided:** Khaled chose the provider. The team's agreement to the R7 change, and the report updates that follow from it, are open.
+
+### DD-111 · Extractor JSON on a provider that does not enforce the schema
+- **Decision:** When the provider does not apply `output_config.format` (`Provider.enforces_json_schema` is False, today Z.AI), `extract_json` sends no `format`. It appends `JSON_INSTRUCTION` and the schema to the extractor's system prompt, and reads the reply with `parse_json_object_unenforced`, which removes a Markdown code fence if the whole reply is one. Anything else is still an error: prose around the object, a reply that is not an object, or one cut off by the token limit. On Anthropic nothing changes: the schema is enforced and the reply must be bare JSON.
+- **Why:** On Z.AI the reply to a request with `format` set came back as Markdown prose. The validator (C-5) still checks the facts in code, so the schema being advisory changes how often extraction fails, not what a failure can do: a bad reply leaves the receipt for staff.
+- **Amends DD-02:** Z.AI accepts `thinking: disabled` and `between_tools` but does not switch thinking off. In the live check 3 of 5 extractor replies and 4 of 6 agent calls carried a `thinking` block. Thinking tokens count against the 1,024 cap, so a long block can cut a reply off (agent: asked again; extractor: error).
+- **Residual risk:** Extraction is less reliable than with an enforced schema. FakeLLM stays strict, so the tests cannot show how often GLM wraps or decorates its JSON.
+- **Controls:** C-4, C-5; T-3, T-14.
+- **Decided:** Proposed, accepted.
+
+### DD-112 · Base URL fixed per provider, never from the environment
+- **Decision:** `settings.PROVIDERS` holds each provider's base URL, and the client passes it to the SDK explicitly. `NILEAIR_LLM_PROVIDER` must name a provider in that table; anything else refuses to start, like a missing model ID. The AI-BOM reads the same table.
+- **Why:** Left to itself the SDK follows an `ANTHROPIC_BASE_URL` environment variable; checked on 7 Dec: a stray value changed where the SDK sends requests. That would send the API key and passenger text to whichever host the variable names, with nothing different in the repository. The endpoint is part of the supply chain (inventory SC-14 and SC-15: "official API endpoint over TLS"), so it is pinned like the model IDs.
+- **Rejected:** Reading the base URL from the environment (one variable instead of two, but open to that redirect). A second client for Z.AI (the APIs are compatible, so one client and a table are enough).
+- **Controls:** C-38, C-15; R7.
 - **Decided:** Proposed, accepted.

@@ -6,9 +6,10 @@ The Python SBOM (every package, version, hash and licence) comes from cyclonedx-
 This module covers what a package SBOM cannot see:
 
 - **AI-BOM** (``aibom.cdx.json``): the embedding model, pinned by commit and SHA-256 of
-  every file; the two Claude models, by pinned model ID; the datasets the system is built
-  on (policy corpus, seed data), each file by SHA-256; our MCP flight server, with the hash
-  of the tool manifest the gateway pins (C-16); and the Anthropic API as an external service.
+  every file; the two generation models, by pinned model ID, and the provider that serves
+  them (both from ``.env.example``, M1 R7); the datasets the system is built on (policy
+  corpus, seed data), each file by SHA-256; our MCP flight server, with the hash of the tool
+  manifest the gateway pins (C-16); and the provider's API as an external service.
 - **Image BOM** (``images.cdx.json``): every base image in our Dockerfiles and Compose
   file, by digest (the T-24 evidence M1 promised).
 
@@ -28,10 +29,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from llm_client import settings
 from supplychain.models import PINS
 
 SPEC = "1.6"
-_ENV_LINE = re.compile(r"^(NILEAIR_(?:AGENT|EXTRACTOR)_MODEL)=(\S+)$", re.M)
+_ENV_LINE = re.compile(r"^(NILEAIR_(?:AGENT|EXTRACTOR)_MODEL|NILEAIR_LLM_PROVIDER)=(\S+)$", re.M)
 _IMAGE_REF = re.compile(
     r"^(?P<name>[^@\s]+?)(?::(?P<tag>[\w.-]+))?@(?P<digest>sha256:[0-9a-f]{64})$"
 )
@@ -114,26 +116,32 @@ def embedding_models() -> list[dict]:
     return out
 
 
-def claude_models(root: Path) -> list[dict]:
+def _env_example(root: Path) -> dict[str, str]:
     env = root / ".env.example"
-    ids = dict(_ENV_LINE.findall(env.read_text(encoding="utf-8"))) if env.exists() else {}
+    return dict(_ENV_LINE.findall(env.read_text(encoding="utf-8"))) if env.exists() else {}
+
+
+def generation_models(config: dict[str, str], provider: settings.Provider) -> list[dict]:
     roles = {
         "NILEAIR_AGENT_MODEL": ("agent", "svc-harness", "K2 tool schemas, one call per step"),
         "NILEAIR_EXTRACTOR_MODEL": ("extractor", "svc-intake", "none (C-4, dual-LLM)"),
     }
     out = []
     for var, (role, user, tools) in roles.items():
-        model_id = ids.get(var, "unset")
+        model_id = config.get(var, "unset")
         out.append(
             {
                 "type": "machine-learning-model",
-                "bom-ref": f"model:anthropic/{role}",
-                "supplier": {"name": "Anthropic", "url": ["https://www.anthropic.com"]},
-                "group": "anthropic",
+                "bom-ref": f"model:{provider.id}/{role}",
+                "supplier": {"name": provider.name, "url": [provider.url]},
+                "group": provider.id,
                 "name": model_id,
                 "version": model_id,
-                "description": f"Claude {role} model, used through the Anthropic API",
-                "licenses": [{"license": {"name": "Anthropic commercial terms"}}],
+                "description": (
+                    f"{provider.model_family} {role} model, "
+                    f"used through {provider.name}'s Messages API"
+                ),
+                "licenses": [{"license": {"name": provider.terms}}],
                 "modelCard": {
                     "considerations": {
                         "useCases": [f"{role} ({user})"],
@@ -141,6 +149,7 @@ def claude_models(root: Path) -> list[dict]:
                 },
                 "properties": [
                     _prop("pinned-by", f"{var} (model ID in configuration, M1 R7)"),
+                    _prop("provider", f"{provider.name}, named by NILEAIR_LLM_PROVIDER"),
                     _prop("hosting", "provider API; weights not distributed"),
                     _prop("tools", tools),
                     _prop("used-by", user),
@@ -208,19 +217,20 @@ def mcp_servers(root: Path) -> list[dict]:
     ]
 
 
-def external_services() -> list[dict]:
+def external_services(provider: settings.Provider) -> list[dict]:
     return [
         {
-            "bom-ref": "service:anthropic-api",
-            "provider": {"name": "Anthropic", "url": ["https://www.anthropic.com"]},
-            "name": "Anthropic Messages API",
-            "endpoints": ["https://api.anthropic.com/v1/messages"],
+            "bom-ref": f"service:{provider.id}-api",
+            "provider": {"name": provider.name, "url": [provider.url]},
+            "name": f"{provider.name} Messages API",
+            "endpoints": [f"{provider.base_url}/v1/messages"],
             "authenticated": True,
             "x-trust-boundary": True,
             "data": [
                 {"flow": "bi-directional", "classification": "PII-redacted case context (C-15)"}
             ],
             "properties": [
+                _prop("selected-by", "NILEAIR_LLM_PROVIDER in .env.example (M1 R7)"),
                 _prop("keys", "separate agent and extractor keys, each with a spend cap (C-14)"),
             ],
         }
@@ -257,8 +267,17 @@ def images(root: Path) -> list[dict]:
 
 
 def ai_bom(root: Path) -> dict:
-    comps = embedding_models() + claude_models(root) + datasets(root) + mcp_servers(root)
-    return _doc(root, "NileAir AI bill of materials", comps, external_services())
+    config = _env_example(root)
+    provider = settings.provider_named(
+        config.get("NILEAIR_LLM_PROVIDER", settings.DEFAULT_PROVIDER)
+    )
+    comps = [
+        *embedding_models(),
+        *generation_models(config, provider),
+        *datasets(root),
+        *mcp_servers(root),
+    ]
+    return _doc(root, "NileAir AI bill of materials", comps, external_services(provider))
 
 
 def image_bom(root: Path) -> dict:

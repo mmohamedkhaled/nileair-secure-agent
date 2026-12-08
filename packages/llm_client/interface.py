@@ -12,6 +12,7 @@ retrying (T-37), so callers only need to catch this one family.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
@@ -93,3 +94,17 @@ def parse_json_object(text: str, stop_reason: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ProviderError("extractor reply is not a JSON object")
     return data
+
+
+_CODE_FENCE = re.compile(r"\A```[\w+-]*[ \t]*\r?\n(.*?)\r?\n```[ \t]*\Z", re.DOTALL)
+
+
+def parse_json_object_unenforced(text: str, stop_reason: str) -> dict[str, Any]:
+    """Parse an extractor reply from a provider that does not enforce the schema.
+
+    Such a provider is asked for one JSON object (``settings.JSON_INSTRUCTION``) and may wrap
+    it in a Markdown code fence. Only that wrapper is removed; the rest is held to the same
+    rule as the enforced case, one complete JSON object or an error. Prose around the object
+    is an error too: choosing which object the model meant is not this client's call (C-4).
+    """
+    return parse_json_object(_CODE_FENCE.sub(r"\1", text.strip(), count=1), stop_reason)

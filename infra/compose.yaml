@@ -14,7 +14,7 @@
 #   127.0.0.1 only; Postgres is not published at all;
 # - only the gateway shares a network with the MCP server (C-16);
 # - only svc-webapp (the harness inside it) and svc-intake (the extractor) can reach the
-#   internet, for the Anthropic API.
+#   internet, for the model provider's API (NILEAIR_LLM_PROVIDER, K8).
 
 name: nileair
 
@@ -137,7 +137,8 @@ services:
       <<: *env
       NILEAIR_TOKEN_PRIVATE_KEY_FILE: /run/secrets/token_signing.key
       ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_agent_api_key
-      NILEAIR_AGENT_MODEL: claude-sonnet-5-5
+      NILEAIR_LLM_PROVIDER: zai
+      NILEAIR_AGENT_MODEL: glm-5.4
     secrets: [token_signing.key, anthropic_agent_api_key, db_svc_webapp, db_svc_harness]
     networks: [edge, backend, data, mail]
 
@@ -175,7 +176,8 @@ services:
     environment:
       <<: *env
       ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_extractor_api_key
-      NILEAIR_EXTRACTOR_MODEL: claude-haiku-5-5
+      NILEAIR_LLM_PROVIDER: zai
+      NILEAIR_EXTRACTOR_MODEL: glm-5.3-flash
       NILEAIR_SANDBOX_INBOX: /inbox
       NILEAIR_SANDBOX_OUTBOX: /outbox
     secrets: [anthropic_extractor_api_key, db_svc_intake]

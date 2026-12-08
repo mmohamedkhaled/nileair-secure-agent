@@ -58,7 +58,7 @@ testpaths = ["tests"]
 pythonpath = ["packages", "services"]
 addopts = "-ra --strict-markers"
 markers = [
-    "live: calls the real Claude API; skipped unless pytest is run with --live",
+    "live: calls the real model provider; skipped unless pytest is run with --live",
 ]
 
 [tool.ruff]

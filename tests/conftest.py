@@ -6,7 +6,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--live",
         action="store_true",
         default=False,
-        help="run tests marked 'live' against the real Claude API (needs ANTHROPIC_API_KEY)",
+        help="run tests marked 'live' against the real model provider (needs ANTHROPIC_API_KEY)",
     )
 
 

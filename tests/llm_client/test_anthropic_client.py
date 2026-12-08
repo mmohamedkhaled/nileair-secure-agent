@@ -22,6 +22,7 @@ def env(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", DUMMY_KEY)
     monkeypatch.setenv("NILEAIR_AGENT_MODEL", "claude-sonnet-5-5")
     monkeypatch.setenv("NILEAIR_EXTRACTOR_MODEL", "claude-haiku-5-5")
+    monkeypatch.delenv("NILEAIR_LLM_PROVIDER", raising=False)  # Anthropic unless a test says
 
 
 def message(content, stop_reason="end_turn", **usage):
@@ -38,14 +39,17 @@ def message(content, stop_reason="end_turn", **usage):
 
 
 class FakeAPI:
-    """Mock transport: records request bodies, answers with the next canned response."""
+    """Mock transport: records each request body and where it was sent, and answers with the
+    next canned response."""
 
     def __init__(self, *responses):
         self.responses = list(responses)
         self.bodies = []
+        self.urls = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.bodies.append(json.loads(request.content))
+        self.urls.append(str(request.url))
         r = self.responses.pop(0)
         if isinstance(r, Exception):
             raise r
@@ -196,3 +200,98 @@ def test_sdk_client_has_no_retries_and_a_fixed_timeout():
 
 def test_conforms_to_the_interface():
     assert isinstance(AnthropicClient(), LLMClient)
+
+
+# --- provider (M1, R7): who serves the Messages API ----------------------------------
+
+ZAI = settings.PROVIDERS["zai"]
+ANTHROPIC = settings.PROVIDERS["anthropic"]
+
+
+def test_anthropic_is_the_provider_unless_another_is_named(monkeypatch):
+    # The SDK follows ANTHROPIC_BASE_URL when the client leaves the URL to it. The client
+    # doesn't: the URL comes from settings.PROVIDERS, so this value changes nothing.
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://stray-env-value.example")
+    api = FakeAPI((200, message([{"type": "text", "text": "hi"}])))
+    api.client().chat(system="SYS", messages=MESSAGES, tools=TOOLS)
+    assert api.urls == [f"{ANTHROPIC.base_url}/v1/messages"]
+
+
+def test_zai_provider_sends_to_zais_endpoint(monkeypatch):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", "zai")
+    api = FakeAPI((200, message([{"type": "text", "text": "hi"}])))
+    api.client().chat(system="SYS", messages=MESSAGES, tools=TOOLS)
+    assert api.urls == [f"{ZAI.base_url}/v1/messages"]
+
+
+@pytest.mark.parametrize("value", ["openai", "Z AI", "bedrock", "z.ai"])
+def test_a_provider_the_client_does_not_know_refuses_to_start(monkeypatch, value):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", value)
+    with pytest.raises(ProviderError, match="NILEAIR_LLM_PROVIDER must be one of"):
+        AnthropicClient()
+
+
+def test_provider_names_ignore_case_and_surrounding_space(monkeypatch):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", "  ZAI ")
+    assert AnthropicClient().provider == ZAI
+
+
+def test_a_blank_provider_means_anthropic(monkeypatch):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", "   ")
+    assert AnthropicClient().provider == ANTHROPIC
+
+
+# --- extractor on a provider that does not enforce the schema (C-4) -------------------
+
+THINKING = {"type": "thinking", "thinking": "Reading the receipt.", "signature": "sig-abc"}
+DATA = {"expense_type": "meal", "total_cents": 1250}
+
+
+def test_extract_json_on_zai_puts_the_schema_in_the_prompt(monkeypatch):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", "zai")
+    api = FakeAPI((200, message([THINKING, {"type": "text", "text": json.dumps(DATA)}])))
+    reply = api.client().extract_json(system="SYS", messages=MESSAGES, schema=RECEIPT_SCHEMA)
+    body = api.bodies[0]
+    assert body["output_config"] == {"effort": "low"}  # `format` would be accepted, not applied
+    assert body["system"].startswith("SYS\n\n" + settings.JSON_INSTRUCTION)
+    assert body["system"].endswith(json.dumps(RECEIPT_SCHEMA, separators=(",", ":")))
+    assert "tools" not in body and "tool_choice" not in body
+    assert reply.data == DATA  # the thinking block is left out; only the text is parsed
+
+
+@pytest.mark.parametrize(
+    "fence", ["```json\n{}\n```", "```\n{}\n```", "```JSON\r\n{}\r\n```", "  {}\n"]
+)
+def test_extract_json_on_zai_accepts_the_object_even_inside_a_code_fence(monkeypatch, fence):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", "zai")
+    api = FakeAPI((200, message([{"type": "text", "text": fence.format(json.dumps(DATA))}])))
+    reply = api.client().extract_json(system="S", messages=MESSAGES, schema=RECEIPT_SCHEMA)
+    assert reply.data == DATA
+
+
+@pytest.mark.parametrize(
+    ("text", "stop_reason"),
+    [
+        (f"Sure, here it is:\n```json\n{json.dumps(DATA)}\n```", "end_turn"),  # prose first
+        (f"```json\n{json.dumps(DATA)}\n```\nHope that helps.", "end_turn"),  # prose after
+        ("```json\n[1, 2]\n```", "end_turn"),  # not an object
+        ('```json\n{"a": 1', "max_tokens"),  # cut off
+        ("", "refusal"),
+    ],
+)
+def test_extract_json_on_zai_rejects_anything_but_one_object(monkeypatch, text, stop_reason):
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", "zai")
+    api = FakeAPI((200, message([{"type": "text", "text": text}], stop_reason=stop_reason)))
+    with pytest.raises(ProviderError):
+        api.client().extract_json(system="S", messages=MESSAGES, schema=RECEIPT_SCHEMA)
+
+
+def test_extract_json_on_anthropic_keeps_the_forced_schema_and_bare_json_only():
+    # Nothing changes for Anthropic: the schema is enforced by the API and the reply is
+    # held to bare JSON, so a code fence is still an error.
+    fenced = f"```json\n{json.dumps(DATA)}\n```"
+    api = FakeAPI((200, message([{"type": "text", "text": fenced}])))
+    with pytest.raises(ProviderError, match="not valid JSON"):
+        api.client().extract_json(system="SYS", messages=MESSAGES, schema=RECEIPT_SCHEMA)
+    assert api.bodies[0]["system"] == "SYS"  # no instruction added
+    assert api.bodies[0]["output_config"]["format"]["schema"] == RECEIPT_SCHEMA

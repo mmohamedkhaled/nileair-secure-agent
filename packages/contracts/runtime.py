@@ -131,6 +131,8 @@ class Env(StrEnum):
     IN_SANDBOX = "NILEAIR_IN_SANDBOX"  # "1" only inside the parser sandbox (T-29)
     PARSER_OCR = "NILEAIR_PARSER_OCR"  # "tesseract" (default) or "off" (tests only)
     ALERT_SMTP_TO = "NILEAIR_ALERT_SMTP_TO"  # supervisors' alert inbox (Mailpit only)
+    # Added 7 Dec 2026 (Khaled): which provider serves the Messages API (llm_client.settings)
+    LLM_PROVIDER = "NILEAIR_LLM_PROVIDER"
 
 
 SANDBOX_JOB_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
