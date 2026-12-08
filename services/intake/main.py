@@ -14,9 +14,10 @@ Everything comes from K8 (``contracts.runtime``) and the container's settings:
 - the embedding model, through Rinal's checksum loader (C-20). Without it, partner uploads
   answer 503 and receipts still work.
 
-Status, stated plainly: the stores (uploads D1, facts D2, partner index D9) are in this
-process's memory until their Postgres versions exist. Receipts and partner uploads work, but
-another container cannot yet read these facts or chunks.
+The stores are in Postgres (8 Dec 2026), as svc_intake: uploads and raw files (D1), facts
+(D2) and the partner index (D9). So the gateway, the booking service and staff review read
+what intake writes, and retrieval searches the partner chunks. ``memory_stores`` keeps them
+in this process, for tests and the one-process demo.
 """
 
 from __future__ import annotations
@@ -65,12 +66,13 @@ def sweep(folder: Path) -> int:
 
 
 def load_partner_embedder() -> Embedder | None:
-    """The real model through the checksum loader, or None if it cannot be loaded here."""
-    from retrieval.embedder import BgeEmbedder
+    """The embedding model the searches use (``retrieval.embedder.from_env``: the checked
+    model, or the end-to-end run's local one), or None if it cannot be loaded here."""
+    from retrieval.embedder import from_env
     from supplychain.models import ModelIntegrityError
 
     try:
-        return BgeEmbedder.from_checked_model(os.environ.get(Env.MODEL_CACHE_DIR) or None)
+        return from_env()
     except ImportError:
         logger.warning("intake.partner_uploads_off cause=no_model_library")
     except (OSError, ModelIntegrityError):
@@ -85,10 +87,34 @@ def _partner_ids(seed: Path) -> set[str]:
     return {p.partner_id for p in fixtures.partners}
 
 
+def postgres_stores() -> tuple:
+    """D2 facts, D1 uploads and raw files, and the D9 partner index, as svc_intake."""
+    import dbkit
+    from contracts.runtime import Service
+    from intake.pg_stores import PostgresCaseFactsStore, PostgresRawStore, PostgresUploadStore
+    from retrieval.pg_index import PostgresVectorIndex
+
+    def connect():
+        return dbkit.connect(Service.INTAKE)
+
+    return (
+        PostgresCaseFactsStore(connect),
+        PostgresUploadStore(connect),
+        PostgresRawStore(connect),
+        PostgresVectorIndex(connect, "d9_partner.chunks"),
+    )
+
+
+def memory_stores() -> tuple:
+    """The same stores in this process: for tests and the one-process demo."""
+    return InMemoryCaseFactsStore(), UploadStore(), RawStore(), InMemoryVectorIndex()
+
+
 def build(
     *,
     llm: LLMClient | None = None,
     embedder_loader: Callable[[], Embedder | None] = load_partner_embedder,
+    stores: Callable[[], tuple] = postgres_stores,
 ) -> FastAPI:
     caller_key = read_secret(CALLER_KEY_SECRET)
     partner_ids = _partner_ids(Path(os.environ.get(SEED_FILE_ENV, "seed/fixtures_v0.json")))
@@ -99,15 +125,16 @@ def build(
     runner = SandboxRunner(inbox, outbox)
     events = EventLog(Path(os.environ.get(EVENTS_ENV, "/events/intake.jsonl")))
     if llm is None:
-        from llm_client.anthropic_client import AnthropicClient
+        from llm_client.factory import from_env
 
-        llm = AnthropicClient()
+        llm = from_env()
+    facts, uploads, raw, partner_index = stores()
     pipeline = ReceiptPipeline(
         runner=runner,
         llm=llm,
-        facts=InMemoryCaseFactsStore(),
-        uploads=UploadStore(),
-        raw=RawStore(),
+        facts=facts,
+        uploads=uploads,
+        raw=raw,
         policy=ReceiptPolicy.load(),
         events=events,
     )
@@ -118,7 +145,7 @@ def build(
         partner_uploads = PartnerUploads(
             runner=runner,
             embedder=embedder,
-            index=InMemoryVectorIndex(),
+            index=partner_index,
             partner_ids=partner_ids,
             events=events,
         )

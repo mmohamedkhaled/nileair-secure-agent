@@ -10,23 +10,25 @@ Everything comes from K8 (``contracts.runtime``) and the container's settings:
 - the policy corpus (``NILEAIR_POLICY_DIR``, default ``/app/policy``), the reviewed files
   from ``main`` (C-19): no policy files, no start.
 
-Status, stated plainly: the policy index is built in memory from those files at start-up,
-and the partner index is empty, because partner chunks live in svc-intake's memory. Both move
-to Postgres (D4 written by CI only, D9 written by intake) with the database versions.
+The indexes are in Postgres (8 Dec 2026): D4, written by CI's policy ingest only (C-19), and
+D9, written by intake's partner uploads only, both read here as svc_retrieval. With an empty
+D4 the service does not start. ``file_indexes`` builds the policy index in this process from
+the files instead, for tests and the one-process demo.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI
 
-from contracts.runtime import Env, read_secret
+from contracts.runtime import read_secret
 from retrieval.client import CALLER_KEY_SECRET
-from retrieval.embedder import BgeEmbedder, Embedder
-from retrieval.index import InMemoryVectorIndex
+from retrieval.embedder import Embedder, from_env
+from retrieval.index import InMemoryVectorIndex, VectorIndex
 from retrieval.ingest import build_policy_index, load_policy_docs
 from retrieval.search import SearchService
 from retrieval.service import create_retrieval_app
@@ -38,7 +40,7 @@ logger = logging.getLogger("retrieval")
 
 def load_embedder() -> Embedder:
     try:
-        return BgeEmbedder.from_checked_model(os.environ.get(Env.MODEL_CACHE_DIR) or None)
+        return from_env()  # the checked model; the end-to-end run's local one on request
     except ImportError:
         raise RuntimeError(
             "the embedding model library is not installed (the 'embeddings' extra); "
@@ -46,16 +48,40 @@ def load_embedder() -> Embedder:
         ) from None
 
 
-def build(*, embedder: Embedder | None = None) -> FastAPI:
-    caller_key = read_secret(CALLER_KEY_SECRET)
+def postgres_indexes(embedder: Embedder) -> tuple[VectorIndex, VectorIndex]:
+    """D4 (written by CI only) and D9 (written by intake only), read as svc_retrieval."""
+    import dbkit
+    from contracts.runtime import Service
+    from retrieval.pg_index import PostgresVectorIndex
+
+    def connect():
+        return dbkit.connect(Service.RETRIEVAL)
+
+    return (PostgresVectorIndex(connect, "d4_policy.chunks"),
+            PostgresVectorIndex(connect, "d9_partner.chunks"))  # fmt: skip
+
+
+def file_indexes(embedder: Embedder) -> tuple[VectorIndex, VectorIndex]:
+    """The policy index built in this process from the reviewed files, and no partner
+    chunks: for tests and the one-process demo."""
     policy_dir = Path(os.environ.get(POLICY_DIR_ENV, "/app/policy"))
-    docs = load_policy_docs(policy_dir) if policy_dir.is_dir() else []
-    if not docs:
+    if not policy_dir.is_dir() or not load_policy_docs(policy_dir):
         raise RuntimeError(f"no policy files in {policy_dir} (set {POLICY_DIR_ENV})")
+    return build_policy_index(policy_dir, embedder), InMemoryVectorIndex()
+
+
+def build(
+    *,
+    embedder: Embedder | None = None,
+    indexes: Callable[[Embedder], tuple[VectorIndex, VectorIndex]] = postgres_indexes,
+) -> FastAPI:
+    caller_key = read_secret(CALLER_KEY_SECRET)
     embedder = embedder if embedder is not None else load_embedder()
-    policy = build_policy_index(policy_dir, embedder)
-    search = SearchService(embedder=embedder, policy=policy, partner=InMemoryVectorIndex())
-    logger.info("retrieval.start policy_docs=%d", len(docs))
+    policy, partner = indexes(embedder)
+    if not policy.owners():  # never answer without policy: CI's ingest writes D4 first
+        raise RuntimeError("the policy index (D4) is empty: run the policy ingest first")
+    search = SearchService(embedder=embedder, policy=policy, partner=partner)
+    logger.info("retrieval.start")
     app = create_retrieval_app(search=search, caller_key=caller_key)
     app.state.search = search
     return app
