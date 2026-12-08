@@ -113,3 +113,20 @@ def test_the_alert_service_reads_these_rows_and_finds_the_chain_intact():
     seen = PostgresAuditSource(database_conninfo(Service.ALERTS)).events()
     assert [e.hash for e in seen] == [e.hash for e in log.events()]
     assert check_chain(seen, None) == []
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"amount": 1e22},  # jsonb gives back an integer
+        {"amount": 1.5e300},
+        {"amount": -0.0},
+        {"when": datetime(2026, 12, 8, 9, 0, tzinfo=UTC)},  # not JSON at all
+    ],
+)
+def test_model_written_args_never_break_the_chain(log, args):
+    """Args are model-written. Whatever numbers they hold, the stored row must hash to what
+    was chained, or one tool call makes the alerts report a forged log (final review)."""
+    event = log.append(actor=Actor.AGENT, tool=ToolName.GET_BOOKING, args=args,
+                       status=ToolCallStatus.OK)  # fmt: skip
+    assert log.verify() and log.events()[-1].hash == event.hash

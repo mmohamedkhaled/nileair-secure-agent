@@ -15,6 +15,7 @@ import json
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 
 import psycopg
@@ -24,6 +25,10 @@ from contracts.audit import GENESIS, Actor, AuditEvent, event_hash
 from contracts.token import ToolName
 from contracts.tool_calls import ToolCallStatus
 from gateway.audit import MAX_ARGS_JSON, AuditWriteError
+
+# Model-written args may hold values that are not JSON (a datetime): store them as text,
+# as the size check counts them.
+_dumps = partial(json.dumps, default=str)
 
 _COLUMNS = ("seq", "audit_id", "at", "actor", "session_id", "case_id", "tool", "args",
             "status", "detail", "prev_hash", "hash")  # fmt: skip
@@ -55,6 +60,10 @@ class PostgresAuditLog:
         try:
             with self._connect() as conn, conn.transaction():
                 conn.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK,))
+                if args is not None:  # chain exactly what jsonb will give back (1e22 -> int)
+                    args = conn.execute(
+                        "SELECT %s::jsonb", (Jsonb(args, dumps=_dumps),)
+                    ).fetchone()[0]
                 last = conn.execute(
                     "SELECT seq, hash FROM d6_audit.events ORDER BY seq DESC LIMIT 1"
                 ).fetchone()
@@ -75,6 +84,7 @@ class PostgresAuditLog:
                 event = draft.model_copy(update={"hash": event_hash(draft)})
                 row = event.model_dump(mode="python")
                 row["args"] = Jsonb(row["args"]) if row["args"] is not None else None
+                # (already normalised above, so this stores the same value that was hashed)
                 conn.execute(
                     f"INSERT INTO d6_audit.events ({', '.join(_COLUMNS)}) "  # noqa: S608 - fixed columns
                     f"VALUES ({', '.join(['%s'] * len(_COLUMNS))})",
