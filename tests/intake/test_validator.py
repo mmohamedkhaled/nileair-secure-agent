@@ -1,0 +1,96 @@
+"""C-5: conversion to USD and the checks that decide a fact's flags. Window: 6-8 Nov 2026."""
+
+from datetime import date
+
+import pytest
+
+from contracts.case_facts import CaseFact, FactFlag
+from intake.models import DisruptionWindow
+from intake.rates import ReceiptPolicy
+from intake.schema import ReceiptExtraction
+from intake.validator import validate
+
+WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))
+POLICY = ReceiptPolicy.load()
+
+
+def ex(**over):
+    base = {
+        "readable": True,
+        "expense_type": "meal",
+        "currency": "EGP",
+        "expense_date": date(2026, 11, 6),
+        "total_cents": 170000,
+        "line_item_cents": [170000],
+        "confidence": "high",
+    }
+    return ReceiptExtraction(**{**base, **over})
+
+
+def paid(expense_type, usd_cents, day=date(2026, 11, 6)):
+    return CaseFact(fact_id="old", case_id="C1", upload_sha256="b" * 64, expense_type=expense_type,
+                    amount_cents=usd_cents, currency="USD", expense_date=day)  # fmt: skip
+
+
+def test_rates_and_caps_load_from_the_settings_file():
+    assert POLICY.usd_cents(170000, "EGP", date(2026, 11, 6)) == 3400  # 1 USD = 50 EGP
+    assert POLICY.usd_cents(1000, "EUR", date(2026, 11, 6)) == 1100  # 1 EUR = 1.10 USD
+    assert POLICY.usd_cents(3333, "USD", date(2026, 11, 6)) == 3333
+    assert POLICY.usd_cents(25, "EGP", date(2026, 11, 6)) == 1  # 0.5 cents rounds half up
+    assert (POLICY.meal_per_day, POLICY.transport_per_day, POLICY.other_receipted_per_case) == (
+        5000,
+        4000,
+        2500,
+    )
+    with pytest.raises(KeyError):
+        POLICY.usd_cents(100, "GBP", date(2026, 11, 6))
+
+
+def test_clean_meal_converts_with_no_flags():
+    v = validate(ex(), WINDOW, [], POLICY)
+    assert v.usd_cents == 3400 and v.flags == frozenset()
+
+
+def test_line_items_must_add_up():
+    assert (
+        FactFlag.TOTAL_MISMATCH in validate(ex(line_item_cents=[100000]), WINDOW, [], POLICY).flags
+    )
+
+
+def test_low_confidence():
+    assert FactFlag.LOW_CONFIDENCE in validate(ex(confidence="low"), WINDOW, [], POLICY).flags
+
+
+def test_window_edges():
+    late = ex(expense_date=date(2026, 11, 9))
+    assert FactFlag.DATE_OUTSIDE_WINDOW in validate(late, WINDOW, [], POLICY).flags
+    edge = ex(expense_date=date(2026, 11, 8))
+    assert FactFlag.DATE_OUTSIDE_WINDOW not in validate(edge, WINDOW, [], POLICY).flags
+
+
+def test_year_9999_is_outside_window():  # Review Focus 4
+    v = validate(ex(expense_date=date(9999, 12, 31)), WINDOW, [], POLICY)
+    assert FactFlag.DATE_OUTSIDE_WINDOW in v.flags
+
+
+def test_hotel_receipts_are_not_covered():
+    assert FactFlag.NOT_COVERED in validate(ex(expense_type="hotel"), WINDOW, [], POLICY).flags
+
+
+def test_meal_cap_counts_the_same_day_only():
+    over = validate(ex(), WINDOW, [paid("meal", 2000)], POLICY)  # 3400 + 2000 > 5000
+    assert FactFlag.AMOUNT_OVER_LIMIT in over.flags
+    other_day = validate(ex(), WINDOW, [paid("meal", 2000, date(2026, 11, 7))], POLICY)
+    assert other_day.flags == frozenset()
+    taxi_same_day = validate(ex(), WINDOW, [paid("transport", 3000)], POLICY)
+    assert taxi_same_day.flags == frozenset()
+
+
+def test_transport_and_essentials_caps():
+    taxi = ex(expense_type="transport", currency="USD", total_cents=4100, line_item_cents=[4100])
+    assert FactFlag.AMOUNT_OVER_LIMIT in validate(taxi, WINDOW, [], POLICY).flags
+    charger = ex(expense_type="other_receipted", currency="USD", total_cents=600,
+                 line_item_cents=[600], expense_date=date(2026, 11, 8))  # fmt: skip
+    earlier = [paid("other_receipted", 2000, date(2026, 11, 6))]
+    assert FactFlag.AMOUNT_OVER_LIMIT in validate(charger, WINDOW, earlier, POLICY).flags
+    assert validate(charger, WINDOW, [], POLICY).flags == frozenset()

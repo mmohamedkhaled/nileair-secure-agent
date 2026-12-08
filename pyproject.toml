@@ -29,6 +29,18 @@ dependencies = [
     # (github.com/joke2k/faker), MIT, releases since 0.0.2 to 40.69.0, depends only on tzdata.
     # 40.63 is the newest the 7-day cooldown allows (RG-20); it writes the same fixtures.
     "Faker>=40.63,<41",
+    # Intake parser (Ganna), runs in the parser sandbox (C-29). Admission check (C-27)
+    # 4 Dec 2026, all read from PyPI metadata and the project repos:
+    # pdfplumber by jsvine (github.com/jsvine/pdfplumber), MIT, pulls pdfminer.six (MIT);
+    # pypdfium2 by pypdfium2-team, BSD-3-Clause/Apache-2.0 (bundles PDFium);
+    # Pillow (python-pillow), MIT-CMU. Not PyMuPDF: AGPL-3.0 conflicts with our MIT licence.
+    "pdfplumber>=0.11.11,<0.12",
+    "pypdfium2>=5.15,<6",
+    "Pillow>=13,<14",
+    # OCR (Ganna), parser sandbox only. Admission check (C-27) 4 Dec 2026: PyPI "pytesseract"
+    # by madmaze (github.com/madmaze/pytesseract), Apache-2.0, needs packaging and Pillow.
+    # The Tesseract program itself comes from the OS package (M1 SC03, RG-17).
+    "pytesseract>=0.3.13,<0.4",
 ]
 
 [project.optional-dependencies]
