@@ -18,7 +18,7 @@ rotate="${1:-}"
 umask 022
 mkdir -p "$dir" && chmod 700 "$dir"
 
-rand() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
+rand() { "${PYTHON:-python3}" -c 'import secrets; print(secrets.token_urlsafe(32))'; }
 
 write() {  # name, value
   local f="$dir/$1"
@@ -34,7 +34,7 @@ done
 write mcp_gateway_identity "$(rand)"
 
 if [[ ! -s "$dir/token_signing.key" || "$rotate" == "--rotate" ]]; then
-  PYTHONPATH=packages python3 -m contracts.token keygen "$dir" >/dev/null
+  PYTHONPATH=packages "${PYTHON:-python3}" -m contracts.token keygen "$dir" >/dev/null
   chmod 644 "$dir/token_signing.key" "$dir/token_signing.pub"
   echo "wrote    $dir/token_signing.key and .pub (K1 signing pair)"
 else
