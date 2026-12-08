@@ -123,7 +123,8 @@ services:
     networks:
       edge:
         ipv4_address: 172.30.0.10
-    depends_on: [svc-webapp]
+      partner: {}   # to svc-intake, for /v1/partner-uploads only (RG-34)
+    depends_on: [svc-webapp, svc-intake]
 
   ops-proxy:   # this machine only: staff dashboard 127.0.0.1:8081, mail UI 127.0.0.1:8025
     # Docker publishes no port for a container whose networks are all internal, so svc-staff
@@ -203,7 +204,7 @@ services:
       - sandbox_outbox:/outbox
       - intake_events:/events            # hidden-text flags for svc-alerts (R-05b)
       - ../seed:/app/seed:ro             # K7 fixtures: the partners' IDs (RG-32)
-    networks: [backend, data, egress, edge]   # edge: partners reach /v1/partner-uploads (RG-34)
+    networks: [backend, data, egress, partner]   # partner: nginx's one route here (RG-34)
 
   svc-retrieval:
     <<: *service
@@ -328,6 +329,7 @@ networks:
   mail: {internal: true}
   egress: {}
   ops_edge: {}                  # ops-proxy only: carries its two 127.0.0.1 ports
+  partner: {internal: true}     # proxy and svc-intake: partner uploads (RG-34)
   staff_ui: {internal: true}    # ops-proxy and svc-staff
   mail_ui: {internal: true}     # ops-proxy and Mailpit
 

@@ -95,6 +95,7 @@ nginx sets `X-Forwarded-For` to the address it saw (it never appends a client-su
 | `data` | Postgres and services with a role | no |
 | `mail` | Mailpit, svc-webapp, svc-notify, svc-alerts | no |
 | `ops_edge` | ops-proxy only (its two 127.0.0.1 ports) | yes |
+| `partner` | proxy, svc-intake: nginx's one route, `/v1/partner-uploads` (RG-34). Intake is not on `edge`, the network that carries the public port. | no |
 | `staff_ui` | ops-proxy, svc-staff | no |
 | `mail_ui` | ops-proxy, Mailpit | no |
 
