@@ -22,6 +22,13 @@ dependencies = [
     "jinja2>=3.1,<4",
     "uvicorn>=0.30,<1",
     "python-multipart>=0.0.18,<0.1",  # form parsing; 0.0.18 fixed a security advisory
+    # Temporary (Ganna, 4 Dec 2026; RG-25 for Rinal's lockfile): opentelemetry-api 1.46.0
+    # changed get_logger() and breaks FastAPI 0.165's telemetry, failing 47 web tests.
+    "opentelemetry-api<1.46",
+    # Seed data (Ganna). Admission check (C-27) 4 Dec 2026: PyPI "Faker" by joke2k
+    # (github.com/joke2k/faker), MIT, releases since 0.0.2 to 40.69.0, depends only on tzdata.
+    # 40.63 is the newest the 7-day cooldown allows (RG-20); it writes the same fixtures.
+    "Faker>=40.63,<41",
 ]
 
 [project.optional-dependencies]
@@ -55,7 +62,7 @@ where = ["packages"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["packages", "services"]
+pythonpath = ["packages", "services", "."]  # "." for seed/ (Ganna)
 addopts = "-ra --strict-markers"
 markers = [
     "live: calls the real Claude API; skipped unless pytest is run with --live",
