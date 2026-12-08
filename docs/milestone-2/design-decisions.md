@@ -1004,3 +1004,11 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Controls:** C-10; T-7.
 - **Decided:** Khaled asked for the best option; this is it.
 
+### DD-114 · Space-separated thousands joined before the extractor reads them
+- **Decision:** `intake.extractor.build_user_message` joins thousands split by spaces in an amount that directly follows a currency (`EGP|USD|EUR|LE|E£|$|€`): `EGP 1 700.00` becomes `EGP 1700.00`. The extractor prompt also says that a space between digit groups separates thousands.
+- **Why:** In the 8 Dec real-model runs, glm-5.3-flash read "EGP 1 700.00" as 700.00 in R0 and R2. That left a payable fact of 14.00 USD instead of 34.00 USD, with no flag (real-model-attack-testing.md). Ganna's write-up names removing the separators as one of two fixes.
+- **Rejected:** Joining every "1-3 digits, space, 3 digits" group. On a receipt line "Qty 2 450.00" (two items at 450.00) that would read 2450.00 and overpay. Only the amount after a currency is joined, so a line item with no currency in front keeps its space, and the prompt line covers it. Ganna's other fix, flagging a fact whose amount is not printed in the text layer, is stronger but larger; it is left to her (RQ-29).
+- **Unchanged:** The hidden-text check and redaction work on the text before it is joined. Joining happens only in the message to the reader, and only after redaction.
+- **Residual risk:** An amount with no currency directly in front ("Total 1 700.00 EGP") depends on the prompt line alone. The fix is not yet measured on the real model; R0–R4 should be run again.
+- **Controls:** C-4, C-5.
+- **Decided:** Khaled asked for the best option; this is it. The code is in Ganna's slice, so her approval as code owner is needed (RQ-29).

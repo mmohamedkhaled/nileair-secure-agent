@@ -39,6 +39,7 @@ These are the things Khaled's slice needs from other team members: a change in t
 | RQ-14 | Review the draft receipt schema (`llm_client/receipt_schema.py`): the currencies (EGP, USD, EUR), the `confidence` field, and line items. Then move the final version into intake. | It keeps C-28 (no free-text field) and maps onto K5 `CaseFact`. Range checks belong in the validator (C-5). | DD-10 | Open |
 | RQ-15 | Optional: reuse `llm_client.redaction` before extractor calls. | C-15 asks for PII redaction from documents too, before every provider call. | DD-22 | Open |
 | RQ-16 | Publish the K7 seed fixtures for Layla's NA-417 case (with NA-419 as the alternative). | The web app and harness use their own synthetic test data until then; the demo needs the shared fixtures. | — | Open |
+| RQ-29 | Review and approve the extractor change in `services/intake/extractor.py` (joins "EGP 1 700.00" into "EGP 1700.00" before the reader sees it, plus one prompt line). Then run R0–R4 again on glm-5.3-flash to confirm the misreads are gone. Optionally, add your other fix: flag a fact whose amount is not printed in the text layer. | The 8 Dec runs read "EGP 1 700.00" as 700.00 (14 USD paid instead of 34 USD). Segment 4 of the demo shows that amount. The file is in your slice, so the PR needs your approval. | DD-114 | Open (new, demo fixes) |
 
 ## Rinal Mohamed: platform, CI and supply chain (K8)
 
