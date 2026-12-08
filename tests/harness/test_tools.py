@@ -6,7 +6,8 @@ import pytest
 
 from contracts.token import ToolName
 from contracts.tool_calls import TOOL_ARGS
-from harness.tools import DESCRIPTIONS, input_schema, tool_schemas
+from harness.tools import DESCRIPTIONS, EMAIL_TEMPLATES, input_schema, tool_schemas
+from notifier.compose import TEMPLATES
 
 # Argument names that must never appear: these values come from the token and case state.
 FORBIDDEN_WORDS = ("amount", "cents", "price", "pnr", "case", "recipient", "approver", "status")
@@ -56,3 +57,11 @@ def test_every_tool_has_a_short_description_with_no_numbers():
 def test_definitions_have_the_api_shape():
     for tool in tool_schemas(set(ToolName)):
         assert set(tool) == {"name", "description", "input_schema"}
+
+
+def test_send_email_names_exactly_the_notifiers_templates():
+    """The model must know the valid IDs, or the email step fails on a guessed one."""
+    assert set(EMAIL_TEMPLATES) == set(TEMPLATES)
+    description = DESCRIPTIONS[ToolName.SEND_EMAIL]
+    for template_id in TEMPLATES:
+        assert template_id in description

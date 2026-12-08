@@ -17,6 +17,15 @@ from typing import Any
 from contracts.token import ToolName
 from contracts.tool_calls import TOOL_ARGS
 
+# The notifier's closed list of email templates (notifier/compose.py TEMPLATES), with when
+# to use each. The gateway enforces the list; this only tells the model what it contains,
+# so the email step doesn't fail on a guessed ID. A test keeps the two lists equal.
+EMAIL_TEMPLATES: dict[str, str] = {
+    "rebook_confirmation": "after a rebooking",
+    "voucher_summary": "after vouchers",
+    "case_update": "anything else",
+}
+
 DESCRIPTIONS: dict[ToolName, str] = {
     ToolName.SEARCH_POLICY: (
         "Search NileAir's disruption policy and partner hotel and meal listings. Returns a "
@@ -44,7 +53,9 @@ DESCRIPTIONS: dict[ToolName, str] = {
     ),
     ToolName.SEND_EMAIL: (
         "Send the templated confirmation email to the passenger, with an optional short "
-        "plain-text note."
+        "plain-text note. template_id must be one of: "
+        + "; ".join(f"{tid} ({when})" for tid, when in EMAIL_TEMPLATES.items())
+        + ". Any other ID is refused."
     ),
     ToolName.REQUEST_APPROVAL: (
         "File an item for a supervisor when policy requires approval. Only a supervisor can "

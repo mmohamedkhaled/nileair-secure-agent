@@ -993,3 +993,14 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Rejected:** Reading the base URL from the environment (one variable instead of two, but open to that redirect). A second client for Z.AI (the APIs are compatible, so one client and a table are enough).
 - **Controls:** C-38, C-15; R7.
 - **Decided:** Proposed, accepted.
+
+## Demo fixes (8 Dec 2026)
+
+### DD-113 · The send_email description lists the three template IDs
+- **Decision:** The `send_email` description the model sees now names the notifier's three template IDs, with when to use each: `rebook_confirmation` (after a rebooking), `voucher_summary` (after vouchers), `case_update` (anything else). The list lives in `harness.tools.EMAIL_TEMPLATES`. A test fails if it stops matching `notifier.compose.TEMPLATES`.
+- **Why:** The model was never told the valid IDs. It guessed one, the booking service refused it, and after three failures in a row Layla's case went to staff. That broke the happy path in segment 2 of the demo.
+- **Rejected:** A `Literal`/enum on `SendEmailArgs.template_id` in K2. It would also generate the list into the schema, but it changes Khalil's contract and every consumer's, the night before the demo. Importing the notifier from the harness was also rejected: the harness would then depend on another service's code. The test gives the same guarantee without that dependency.
+- **Unchanged:** The gateway and booking service still check the ID against the closed list (C-10). The description tells the model the list; it does not enforce it. The description still has no digits and stays under 300 characters (T-7).
+- **Controls:** C-10; T-7.
+- **Decided:** Khaled asked for the best option; this is it.
+
