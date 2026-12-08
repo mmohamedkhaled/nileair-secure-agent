@@ -7,7 +7,7 @@ Written 8 Dec 2026 on the Postgres branch. The web app hosts the agent harness i
 - the harness: the LLM client from its settings (``llm_client.factory``), the gateway over
   HTTP (``HttpGateway``), conversation memory in Postgres as svc_harness with one case per
   transaction (R-02);
-- K3 in process, on the shared Postgres booking service (as svc_booking): eligibility, the
+- K3 in process, on the shared Postgres booking service (as svc_webapp): eligibility, the
   booking directory, rebooking confirmations with the session (R-M6a), the ledger (R-M6b),
   disruption windows for receipts;
 - login-code emails through Mailpit; rate limits and the login backoff in Postgres
@@ -52,7 +52,7 @@ def build() -> FastAPI:
     def webapp_db():
         return dbkit.connect(Service.WEBAPP)
 
-    core = PostgresBookingService(lambda: dbkit.connect(Service.BOOKING))
+    core = PostgresBookingService(webapp_db)  # K3 in process, as svc_webapp (C-38)
     limits = postgres_limits(webapp_db)
     harness = Harness(
         llm=llm_from_env(),

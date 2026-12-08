@@ -7,7 +7,8 @@ Written 8 Dec 2026 on the Postgres branch. Everything comes from K8:
   write access to decisions or the kill switch (R-03);
 - case facts (D2) read as svc_gateway (TB-7a);
 - policy search through svc-retrieval (``HttpRetrieval``, caller key ``retrieval_caller_key``);
-- K3 in process, on the shared Postgres booking service (as svc_booking, Mansour's tables),
+- K3 in process, on the shared Postgres booking service (as svc_gateway, with the grants of
+  Mansour's booking/sql/003, so the booking role's password stays in svc-booking, C-38),
   with receipts read from D2 and email through svc-notify (``notify_caller_key``);
 - the MCP flight server in process behind its identity and pinned manifest (C-16), with the
   bookable flights as its inventory. Compose's separate svc-mcp is not used yet.
@@ -39,12 +40,9 @@ def build() -> FastAPI:
     def gateway_db():
         return dbkit.connect(Service.GATEWAY)
 
-    def booking_db():
-        return dbkit.connect(Service.BOOKING)
-
-    core = PostgresBookingService(
-        booking_db,
-        facts=PostgresCaseFactsStore(booking_db),  # RG-08: K3 reads payable facts itself
+    core = PostgresBookingService(  # K3 in process, as svc_gateway (booking/sql/003, C-38)
+        gateway_db,
+        facts=PostgresCaseFactsStore(gateway_db),  # RG-08: K3 reads payable facts itself
         mailer=HttpNotifier(
             os.environ.get(NOTIFY_URL_ENV, "http://svc-notify:8000"),
             read_secret(NOTIFY_CALLER_SECRET),

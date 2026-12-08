@@ -9,7 +9,7 @@ containers.
   switch therefore reaches svc-gateway on its next call.
 - **The audit log (D6):** the same append-only chain the gateway writes (R-M4d).
 - **K3 bookings and ledger:** Mansour's tables, through the shared booking service, as
-  svc_booking.
+  svc_staff (booking/sql/003).
 - **Transcripts (D3):** read only.
 - **Case facts and the receipt queue (D1/D2):** previews only, never raw uploads (C-11).
 
@@ -40,12 +40,9 @@ def build():
     def staff_db():
         return dbkit.connect(Service.STAFF)
 
-    def booking_db():
-        return dbkit.connect(Service.BOOKING)
-
-    booking = PostgresBookingService(
-        booking_db,
-        facts=PostgresCaseFactsStore(booking_db),
+    booking = PostgresBookingService(  # K3 in process, as svc_staff (C-38)
+        staff_db,
+        facts=PostgresCaseFactsStore(staff_db),
         mailer=HttpNotifier(
             os.environ.get("NILEAIR_NOTIFY_URL", "http://svc-notify:8000"),
             read_secret(NOTIFY_CALLER_SECRET),
