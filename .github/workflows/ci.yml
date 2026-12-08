@@ -38,7 +38,32 @@ jobs:
         run: ruff check .
       - name: Format (ruff format --check, RQ-20)
         run: ruff format --check .
+      # The real database for tests/infra/test_alerts_postgres.py: the pinned Compose image,
+      # initialised by infra/postgres/init with fresh secrets, each mounted one by one as
+      # Compose does (the secrets folder itself is 0700).
+      - name: Postgres with the platform's roles and audit table (C-25, C-33)
+        run: |
+          infra/scripts/make-secrets.sh > /dev/null
+          mounts=()
+          for f in secrets/postgres_superuser_password secrets/db_*; do
+            mounts+=(-v "$PWD/$f:/run/secrets/$(basename "$f"):ro")
+          done
+          docker run -d --name pg -p 127.0.0.1:5432:5432 "${mounts[@]}" \
+            -v "$PWD/infra/postgres/init:/docker-entrypoint-initdb.d:ro" \
+            -e POSTGRES_USER=postgres -e POSTGRES_DB=nileair \
+            -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_superuser_password \
+            -e POSTGRES_INITDB_ARGS="--auth-host=scram-sha-256 --auth-local=peer" \
+            pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+          for _ in $(seq 60); do
+            docker exec pg pg_isready -q -h 127.0.0.1 -U postgres -d nileair && exit 0
+            sleep 1
+          done
+          docker logs pg; exit 1
       - name: Tests, with verification evidence in JUnit XML (RQ-21)
+        env:
+          NILEAIR_TEST_PG: "1"
+          POSTGRES_HOST: 127.0.0.1
+          NILEAIR_SECRETS_DIR: secrets
         run: pytest --junitxml=build/junit.xml
       - name: Verification evidence to the job summary
         if: always()
