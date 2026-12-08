@@ -588,17 +588,11 @@ def create_app(deps: Deps, *, secure_cookies: bool = True) -> FastAPI:
         )
         if item is None or not visible(s, item.case_id):
             return not_found(s)
-        if fields.get("decision") == "approve":
-            log(s, "approved receipt", case_id=item.case_id, args={"fact_id": fact_id})
-            deps.receipts.approve(fact_id, s.staff_id)
-        elif fields.get("decision") == "decline" and fields.get("reason_code") in DECLINE_CODES:
-            log(
-                s,
-                "declined receipt",
-                case_id=item.case_id,
-                args={"fact_id": fact_id, "reason": fields["reason_code"]},
-            )
-            deps.receipts.decline(fact_id, s.staff_id, fields["reason_code"])
+        decision = fields.get("decision")
+        if decision == "approve":
+            args = {"fact_id": fact_id}
+        elif decision == "decline" and fields.get("reason_code") in DECLINE_CODES:
+            args = {"fact_id": fact_id, "reason": fields["reason_code"]}
         else:
             return page(
                 s,
@@ -606,6 +600,28 @@ def create_app(deps: Deps, *, secure_cookies: bool = True) -> FastAPI:
                 400,
                 title="Choose a decision",
                 text="Approve, or decline with a reason.",
+            )
+        # Written before the attempt (C-33), so it records the attempt, not the outcome.
+        log(s, f"receipt decision: {decision}", case_id=item.case_id, args=args)
+        try:
+            if decision == "approve":
+                deps.receipts.approve(fact_id, s.staff_id)
+            else:
+                deps.receipts.decline(fact_id, s.staff_id, fields["reason_code"])
+        except ValueError as exc:  # intake refused: over a cap, a copy already paid, decided
+            refused = str(exc)[:200]
+            log(
+                s,
+                "receipt decision refused",
+                case_id=item.case_id,
+                args={**args, "refused": refused},
+            )
+            return page(
+                s,
+                "message.html",
+                409,
+                title="Receipt not changed",
+                text=f"The receipt desk refused this decision: {refused}.",
             )
         return RedirectResponse(f"/cases/{item.case_id}", status_code=303)
 

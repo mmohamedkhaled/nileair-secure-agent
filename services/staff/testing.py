@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
 from booking.ops import OpsInbox
-from booking.testing import DEP, FakeFacts, world
+from booking.testing import DEP, LAYLA_CASE, FakeFacts, world
+from contracts.case_facts import CaseFact
 from contracts.seed import StaffRole
 from contracts.token import generate_keypair
 from gateway.audit import AuditLog
@@ -66,10 +67,40 @@ class Clock:
         return self.now
 
 
-class DashLab:
-    def __init__(self, facts=()) -> None:
-        from datetime import UTC, datetime
+RECEIPT_PNG = b"\x89PNG\r\n\x1a\n" + b"page 1, re-encoded by intake's sandbox"
 
+
+def receipt_desk(fact: CaseFact | None = None, preview: bytes | None = RECEIPT_PNG):
+    """Intake's real receipt-review desk (RG-12) holding one upload, U-1, in Layla's case.
+
+    With ``fact``, the upload became that fact; give it a flag to put it in the review queue.
+    Without, the upload waits for a person because extraction failed. ``preview`` is the PNG
+    intake's sandbox re-encoded, or None when there is none yet.
+    """
+    from intake.facts_store import InMemoryCaseFactsStore
+    from intake.models import DisruptionWindow, Reason, UploadKind, UploadRecord, UploadStatus
+    from intake.rates import ReceiptPolicy
+    from intake.review import ReceiptReview
+    from intake.store import RawStore, UploadStore
+
+    at = datetime(2026, 11, 6, 21, 0, tzinfo=UTC)
+    facts, uploads, raw = InMemoryCaseFactsStore(), UploadStore(), RawStore()
+    if fact is not None:
+        facts.add(fact)
+    uploads.add(UploadRecord(
+        upload_id="U-1", case_id=LAYLA_CASE, sha256="a" * 64, kind=UploadKind.PDF, size=10,
+        received_at=at, status=UploadStatus.FACT_CREATED if fact else UploadStatus.NEEDS_REVIEW,
+        reason=None if fact else Reason.EXTRACTOR_FAILED, dhash=None,
+        window=DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8)),
+        fact_id=fact.fact_id if fact else None,
+    ))  # fmt: skip
+    if preview is not None:
+        raw.put("U-1/preview.png", preview)
+    return ReceiptReview(facts, uploads, raw, ReceiptPolicy.load(), clock=lambda: at)
+
+
+class DashLab:
+    def __init__(self, facts=(), receipts=None) -> None:
         self.clock = Clock()
         self.facts = FakeFacts(list(facts))
         self.mail = FakeTransport()
@@ -94,6 +125,7 @@ class DashLab:
                 ops=self.ops,
                 transcripts=self.transcripts,
                 facts=self.facts,
+                receipts=receipts,
                 clock=self.clock,
             )
         )
