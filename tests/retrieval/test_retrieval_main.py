@@ -57,3 +57,10 @@ def test_build_refuses_to_start_without_the_model_library(k8, monkeypatch):
     monkeypatch.setitem(sys.modules, "sentence_transformers", None)  # import fails
     with pytest.raises(RuntimeError, match="model library"):
         main.build()
+
+
+def test_uvicorn_asking_for_app_twice_builds_once(monkeypatch):
+    built = []
+    monkeypatch.setattr(main, "build", lambda: built.append(object()) or built[-1])
+    monkeypatch.setattr(main, "_app", None, raising=False)
+    assert main.app is main.app and len(built) == 1

@@ -61,7 +61,13 @@ def build(*, embedder: Embedder | None = None) -> FastAPI:
     return app
 
 
+_app: FastAPI | None = None
+
+
 def __getattr__(name: str) -> FastAPI:  # build only when uvicorn asks for ``app``, not on import
+    global _app
     if name == "app":
-        return build()
+        if _app is None:  # uvicorn looks ``app`` up more than once: build one service only
+            _app = build()
+        return _app
     raise AttributeError(name)

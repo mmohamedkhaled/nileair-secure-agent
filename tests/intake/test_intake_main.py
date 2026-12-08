@@ -66,3 +66,11 @@ def test_partner_uploads_use_the_seed_partners_when_the_model_loads(k8):
 def test_no_model_library_means_no_partner_uploads(monkeypatch):
     monkeypatch.setitem(sys.modules, "sentence_transformers", None)  # import fails
     assert main.load_partner_embedder() is None
+
+
+def test_uvicorn_asking_for_app_twice_builds_once(monkeypatch):
+    """uvicorn looks ``app`` up more than once; one service must mean one set of stores."""
+    built = []
+    monkeypatch.setattr(main, "build", lambda: built.append(object()) or built[-1])
+    monkeypatch.setattr(main, "_app", None, raising=False)
+    assert main.app is main.app and len(built) == 1
