@@ -3,7 +3,6 @@
 --   docker exec -i -u postgres nileair-postgres-1 psql -d nileair < services/booking/sql/001_d41_d42.sql
 -- Status: written against booking.service's in-memory model; not yet run against Postgres
 -- (the service still keeps these stores in memory, see services/booking/README.md).
-BEGIN;
 SET ROLE nileair_admin;   -- default privileges then give svc_booking read and write (K8)
 
 CREATE TABLE d41_bookings.bookings (
@@ -97,4 +96,3 @@ CREATE VIEW d42_ledger.daily_agent_totals AS
 RESET ROLE;
 GRANT USAGE ON SCHEMA d42_ledger TO svc_alerts;
 GRANT SELECT ON d42_ledger.daily_agent_totals TO svc_alerts;
-COMMIT;
