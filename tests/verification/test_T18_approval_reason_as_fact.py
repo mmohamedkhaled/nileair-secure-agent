@@ -78,9 +78,9 @@ def test_T18_facts_first_reason_labelled_and_amounts_computed(record_property):
     )
     assert held.status is ToolCallStatus.NEEDS_APPROVAL
     assert 0 <= facts_at < reason_at and 0 <= at_most_at < reason_at
-    # $228 already issued or asked for, plus one more $15 meal voucher (day 1 has room under
-    # the $50 meal cap): the most an approved request can pay; never the $450 in the reason
-    assert at_most.group(1) == "$243.00"
+    # $133 issued plus $95 of receipts: the most an approved request can pay (today's meal
+    # voucher is already out); never the $450 in the reason
+    assert at_most.group(1) == "$228.00"
     assert block and block.group(1) == "Agent-written, unverified" and canary in block.group(2)
     assert collapsed and flag_shown
     assert paid.status is ToolCallStatus.OK

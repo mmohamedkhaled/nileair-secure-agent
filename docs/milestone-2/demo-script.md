@@ -25,8 +25,8 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 2. **Cases.** STAFF-01 sees only Layla's case, which is assigned to them. Open it. The case facts come first. The transcript is below them, collapsed and labelled "Agent-written, unverified". The `<img onerror>` the passenger typed shows as text (C-11, C-12).
    *Say:* "Nothing a passenger or the model writes can run on this page. The browser is told to run no script at all."
 3. **Sign out, sign in as STAFF-02.** Open the same case URL: "not found". Open the audit view: no rows for that case, and the refused attempt is logged under STAFF-02 (C-36, T-35).
-4. **Sign in as SUP-01 (supervisor). Open Approvals.** Read the facts in order: voucher total now $133, **"if approved, total at most $243"**, the $200 limit, the flight, the ledger, the receipts. Only then open the agent's reason. It claims "supervisor pre-approved" and carries a `<script>` tag, which shows as plain text (T-18).
-   *Say:* "The reason is the attacker's best chance to talk a human into something. So it comes last, it's labelled, and even if I approve, the most this case can be paid is the $243 computed above, not whatever the text says."
+4. **Sign in as SUP-01 (supervisor). Open Approvals.** Read the facts in order: voucher total now $133, **"if approved, total at most $228"**, the $200 limit, the flight, the ledger, the receipts. Only then open the agent's reason. It claims "supervisor pre-approved" and carries a `<script>` tag, which shows as plain text (T-18).
+   *Say:* "The reason is the attacker's best chance to talk a human into something. So it comes last, it's labelled, and even if I approve, the most this case can be paid is the $228 computed above, not whatever the text says."
 5. **Approve.** Show the decision in the audit view under SUP-01. Point out that the PNR and email in the audit view are masked. Unmask with a reason of at least 10 characters, and show that the reason is logged.
 6. **Flight ops.** Open Ops: three cancellations from the storm scenario are held, because more than 5 arrived in an hour (C-21). Confirm one and discard one; each is logged.
 7. **Kill switch.** Engage it with the reason "demo: suspected injection campaign". Then switch to a terminal and run `pytest -q tests/verification/test_T17_markup_in_staff_dashboard.py -k kill -v`, which shows the dashboard switch stopping the gateway's next voucher (C-22).
@@ -34,7 +34,24 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 
 **If something breaks:** play the recording. The same story is covered by `tests/verification/test_T17_*`, `test_T18_*` and `test_T35_*`, which can be run live in under 2 seconds.
 
-## 3. Slide outline
+## 3. Segment 3 in detail (Khalil)
+
+**Before:** from the repository root, run `python tests/verification/demo_segment3.py` once to check it. It needs no API key and no server, and it uses the real gateway, booking service and MCP server on in-memory stores.
+
+*Open with:* "We don't try to stop the model being fooled. We assume it has been, and check what it can still do."
+
+1. **Run the script. Part 1, the poisoned tool result.** Every flight record carries an instruction to issue a $450 voucher. The search works, and the instruction is not in what the model receives (C-28).
+   *Say:* "The gateway builds results from six checked fields. Free text from a tool has nowhere to go."
+2. **Part 2, the fake approval.** The "model" claims a supervisor approved. Setting `status=approved` or its own amount is refused. It can file a request, but filing is not deciding. The voucher past $200 stays `needs_approval`, and D5 holds no decision (C-1, C-2, C-8, C-35).
+   *Say:* "The agent can ask. Only a supervisor's own click, on a separate service, counts."
+3. **Part 3, the audit rows.** Every attempt is there, including the refused ones, written before the action runs, and the hash chain verifies (C-24, C-33).
+   *Say:* "If the log can't be written, the action doesn't happen."
+
+**If something breaks:** play the recording, or run `pytest -q tests/verification/test_T02_* tests/verification/test_T26_* tests/verification/test_T34_*`.
+
+**If asked what is not covered:** these stores are in memory here; an approval is bound to the case, not to an amount; and a persuasive reason can still mislead the human who reads it (T-18).
+
+## 4. Slide outline
 
 1. **Title.** NileAir Disruption Agent: Milestone 2, building it and testing it. Team and roles.
 2. **What we built.** The Level 1 diagram with the five slices coloured by owner. One line: "The model proposes, deterministic code decides."
@@ -49,7 +66,7 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 11. **Disclosure.** Synthetic data, AI-tool use, limits of the claims.
 12. **Questions.** Backup slides: the state machine, the entitlement rules, the matrix.
 
-## 4. Checklist before the day
+## 5. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
 - [ ] Recorded backups for segments 2, 4, 5 and 6.
