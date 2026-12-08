@@ -13,6 +13,7 @@ the agent never reads a half-answer.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -31,6 +32,7 @@ TIMEOUT_S = 10.0
 MAX_REPLY_BYTES = 64 * 1024  # four chunks of at most 4,000 characters each, as JSON
 
 Send = Callable[[urllib.request.Request, float], tuple[int, bytes]]
+logger = logging.getLogger("gateway")
 
 
 class RetrievalUnavailable(RuntimeError):
@@ -72,10 +74,16 @@ class HttpRetrieval:
         try:
             status, data = self.send(request, self.timeout_s)
         except OSError as e:  # URLError and timeouts are OSErrors
-            raise RetrievalUnavailable("retrieval unreachable") from e
-        if status != 200:
-            raise RetrievalUnavailable(f"retrieval answered {status}")
+            raise _unavailable(type(e).__name__) from e
+        if status != 200:  # 401 means the two sides hold different caller keys
+            raise _unavailable(f"http_{status}")
         try:
             return SearchResult.model_validate_json(data)
-        except ValidationError as e:
-            raise RetrievalUnavailable("retrieval answered something else") from e
+        except ValidationError as e:  # includes a forged second partner chunk (C-7)
+            raise _unavailable("bad_reply") from e
+
+
+def _unavailable(cause: str) -> RetrievalUnavailable:
+    """Log why (never the key or the query), for the error the gateway will refuse on."""
+    logger.warning("gateway.retrieval_unavailable cause=%s", cause)
+    return RetrievalUnavailable(f"retrieval unavailable: {cause}")

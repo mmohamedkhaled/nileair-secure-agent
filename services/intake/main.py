@@ -54,9 +54,13 @@ def sweep(folder: Path) -> int:
     """Delete every file in a sandbox folder; return how many. A missing folder is empty."""
     removed = 0
     for path in folder.glob("*") if folder.is_dir() else []:
-        if path.is_file():
+        if not path.is_file():
+            continue
+        try:
             path.unlink(missing_ok=True)
             removed += 1
+        except OSError:  # harmless to leave (job IDs are random); a crash loop is not
+            logger.warning("intake.sweep_skipped folder=%s", folder.name)
     return removed
 
 

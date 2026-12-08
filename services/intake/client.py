@@ -74,9 +74,17 @@ class HttpReceiptIntake:
         )
         try:
             status, data = self.send(request, self.timeout_s)
-            if status != 200:
-                raise ValueError(f"intake answered {status}")
+        except OSError as e:  # URLError and timeouts are OSErrors
+            return self._unavailable(case_id, type(e).__name__)
+        if status != 200:  # 401 means the two sides hold different caller keys
+            return self._unavailable(case_id, f"http_{status}")
+        try:
             return decode_outcome(json.loads(data))
-        except (OSError, ValueError) as e:  # URLError and timeouts are OSErrors
-            logger.warning("webapp.intake_unavailable case=%s cause=%s", case_id, type(e).__name__)
-            return SubmitOutcome(UploadStatus.REJECTED, None, Reason.PARSER_UNAVAILABLE)
+        except ValueError:
+            return self._unavailable(case_id, "bad_reply")
+
+    @staticmethod
+    def _unavailable(case_id: str, cause: str) -> SubmitOutcome:
+        """Log why (never the key or the file), and tell the passenger to try again."""
+        logger.warning("webapp.intake_unavailable case=%s cause=%s", case_id, cause)
+        return SubmitOutcome(UploadStatus.REJECTED, None, Reason.PARSER_UNAVAILABLE)

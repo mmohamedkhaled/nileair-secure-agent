@@ -74,3 +74,21 @@ def test_uvicorn_asking_for_app_twice_builds_once(monkeypatch):
     monkeypatch.setattr(main, "build", lambda: built.append(object()) or built[-1])
     monkeypatch.setattr(main, "_app", None, raising=False)
     assert main.app is main.app and len(built) == 1
+
+
+def test_a_file_the_sweep_cannot_delete_does_not_stop_start_up(tmp_path, monkeypatch, caplog):
+    """Review of step 3: leftovers are harmless (job IDs are random); a crash loop is not."""
+    (tmp_path / "stuck.json").write_bytes(b"{}")
+    (tmp_path / "old.bin").write_bytes(b"%PDF")
+    real_unlink = Path.unlink
+
+    def unlink(self, missing_ok=False):
+        if self.name == "stuck.json":
+            raise PermissionError("owned by another user")
+        return real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    caplog.set_level("WARNING", logger="intake")
+    assert main.sweep(tmp_path) == 1
+    assert [p.name for p in tmp_path.iterdir()] == ["stuck.json"]
+    assert "intake.sweep_skipped" in caplog.text

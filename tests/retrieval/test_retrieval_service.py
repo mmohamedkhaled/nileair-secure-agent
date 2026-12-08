@@ -122,3 +122,19 @@ def test_the_client_is_built_from_k8_settings(tmp_path, monkeypatch):
     retrieval = HttpRetrieval.from_env()
     assert retrieval.url == "http://retrieval.internal:8000/v1/search"
     assert retrieval.caller_key == KEY
+
+
+def test_the_client_logs_why_retrieval_failed(caplog):
+    caplog.set_level("WARNING", logger="gateway")
+    retrieval = HttpRetrieval("http://svc-retrieval:8000", KEY, send=lambda r, t: (401, b""))
+    with pytest.raises(RetrievalUnavailable):
+        retrieval.search("hotel")
+    assert "cause=http_401" in caplog.text and KEY not in caplog.text and "hotel" not in caplog.text
+
+
+def test_the_health_check_never_waits_for_search_work(door):
+    import inspect
+
+    client, _ = door
+    endpoint = next(r.endpoint for r in client.app.routes if getattr(r, "path", "") == "/healthz")
+    assert inspect.iscoroutinefunction(endpoint)

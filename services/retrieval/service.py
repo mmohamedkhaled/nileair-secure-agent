@@ -42,7 +42,7 @@ def create_retrieval_app(*, search: Retrieval, caller_key: str) -> FastAPI:
     expected = caller_key.encode()
 
     @app.get("/healthz")
-    def healthz() -> dict:
+    async def healthz() -> dict:
         return {"ok": True}
 
     @app.post("/v1/search")

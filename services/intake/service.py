@@ -66,7 +66,7 @@ def create_intake_app(
     expected = caller_key.encode()
 
     @app.get("/healthz")
-    def healthz() -> dict:
+    async def healthz() -> dict:
         return {"ok": True}
 
     @app.post("/v1/receipts")

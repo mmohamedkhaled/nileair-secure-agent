@@ -153,3 +153,21 @@ def test_partner_uploads_answer_503_when_disabled(door):
     client, _ = door
     r = client.post("/v1/partner-uploads", content=b"a,b\n", headers={"Content-Type": "text/csv"})
     assert r.status_code == 503 and r.json() == {"error": "partner_uploads_unavailable"}
+
+
+def test_the_client_logs_why_intake_failed(caplog):
+    """A wrong caller key must not look like a flaky parser in the logs (review of step 3)."""
+    caplog.set_level("WARNING", logger="webapp")
+    intake = HttpReceiptIntake("http://svc-intake:8000", KEY, send=lambda r, t: (401, b""))
+    intake.submit_receipt(CASE, WINDOW, b"%PDF-1.7", None)
+    assert "cause=http_401" in caplog.text and KEY not in caplog.text
+
+
+def test_the_health_check_never_waits_for_receipt_work(door):
+    """Receipts hold worker threads for up to ~70 s; /healthz must not queue behind them, or
+    Compose would restart a busy service and lose its in-memory stores (review of step 3)."""
+    import inspect
+
+    client, _ = door
+    endpoint = next(r.endpoint for r in client.app.routes if getattr(r, "path", "") == "/healthz")
+    assert inspect.iscoroutinefunction(endpoint)  # runs on the event loop, not the thread pool
