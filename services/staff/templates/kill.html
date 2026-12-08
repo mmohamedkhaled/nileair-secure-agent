@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Kill switch{% endblock %}
+{% block main %}
+<h1>Kill switch</h1>
+<p>Status: <strong>{{ "ENGAGED: the gateway refuses every agent action" if kill.engaged else "off: the agent may act within its limits" }}</strong>. Last changed by {{ kill.changed_by }} at {{ kill.changed_at.strftime("%Y-%m-%d %H:%M UTC") }}.</p>
+<form method="post" action="/kill">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <input type="hidden" name="engage" value="{{ "0" if kill.engaged else "1" }}">
+  <p><label>Reason (logged) <input name="reason" minlength="10" maxlength="300" required size="60"></label></p>
+  <button type="submit">{{ "Release the kill switch" if kill.engaged else "Engage the kill switch: stop all agent actions" }}</button>
+</form>
+{% endblock %}

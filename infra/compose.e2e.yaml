@@ -1,0 +1,52 @@
+# The end-to-end test run on a laptop. NOT FOR PRODUCTION. Added 8 Dec 2026 (Postgres branch).
+#
+#   docker compose -f infra/compose.yaml -f infra/compose.e2e.yaml --profile app up -d --build
+#   (infra/scripts/e2e.sh does this and then runs the checks)
+#
+# It swaps the paid and downloaded models for Omar's local Ollama on the host machine:
+#   - qwen2.5:7b for the agent (svc-webapp's harness) and the receipt extractor (svc-intake);
+#   - nomic-embed-text for policy and partner search (the policy-ingest job, svc-retrieval
+#     and svc-intake's partner uploads all use the same model, as they must).
+# Ollama's models are not checked by Rinal's loader (C-20), so only this file turns them on;
+# infra/compose.yaml alone keeps Anthropic and the checked bge model.
+
+x-ollama-host: &ollama-host
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+services:
+  svc-webapp:
+    <<: *ollama-host
+    environment:
+      NILEAIR_LLM_PROVIDER: ollama
+      NILEAIR_OLLAMA_URL: http://host.docker.internal:11434
+      NILEAIR_AGENT_MODEL: qwen2.5:7b
+      NILEAIR_COOKIE_SECURE: "0"          # plain http://localhost:8080 on the laptop
+
+  svc-intake:
+    <<: *ollama-host
+    environment:
+      NILEAIR_LLM_PROVIDER: ollama
+      NILEAIR_OLLAMA_URL: http://host.docker.internal:11434
+      NILEAIR_EXTRACTOR_MODEL: qwen2.5:7b
+      NILEAIR_EMBEDDER: ollama
+
+  svc-staff:
+    environment:
+      NILEAIR_COOKIE_SECURE: "0"          # plain http://127.0.0.1:8081 on the laptop
+
+  svc-retrieval:
+    <<: *ollama-host
+    environment:
+      NILEAIR_EMBEDDER: ollama
+      NILEAIR_OLLAMA_URL: http://host.docker.internal:11434
+    networks: [backend, data, egress]     # egress: only to reach Ollama on the host
+
+  policy-ingest:
+    <<: *ollama-host
+    environment:
+      NILEAIR_EMBEDDER: ollama
+      NILEAIR_OLLAMA_URL: http://host.docker.internal:11434
+    networks: [data, egress]
+
+  svc-mcp:                                # the MCP server runs inside the gateway for now,
+    deploy: {replicas: 0}                 # so this container is not started

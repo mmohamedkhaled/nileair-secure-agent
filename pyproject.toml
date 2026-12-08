@@ -22,9 +22,40 @@ dependencies = [
     "jinja2>=3.1,<4",
     "uvicorn>=0.30,<1",
     "python-multipart>=0.0.18,<0.1",  # form parsing; 0.0.18 fixed a security advisory
+    # Temporary (Ganna, 4 Dec 2026; RG-25 for Rinal's lockfile): opentelemetry-api 1.46.0
+    # changed get_logger() and breaks FastAPI 0.165's telemetry, failing 47 web tests.
+    "opentelemetry-api<1.46",
+    # Seed data (Ganna). Admission check (C-27) 4 Dec 2026: PyPI "Faker" by joke2k
+    # (github.com/joke2k/faker), MIT, releases since 0.0.2 to 40.69.0, depends only on tzdata.
+    # 40.63 is the newest the 7-day cooldown allows (RG-20); it writes the same fixtures.
+    "Faker>=40.63,<41",
+    # Intake parser (Ganna), runs in the parser sandbox (C-29). Admission check (C-27)
+    # 4 Dec 2026, all read from PyPI metadata and the project repos:
+    # pdfplumber by jsvine (github.com/jsvine/pdfplumber), MIT, pulls pdfminer.six (MIT);
+    # pypdfium2 by pypdfium2-team, BSD-3-Clause/Apache-2.0 (bundles PDFium);
+    # Pillow (python-pillow), MIT-CMU. Not PyMuPDF: AGPL-3.0 conflicts with our MIT licence.
+    "pdfplumber>=0.11.11,<0.12",
+    "pypdfium2>=5.15,<6",
+    "Pillow>=13,<14",
+    # OCR (Ganna), parser sandbox only. Admission check (C-27) 4 Dec 2026: PyPI "pytesseract"
+    # by madmaze (github.com/madmaze/pytesseract), Apache-2.0, needs packaging and Pillow.
+    # The Tesseract program itself comes from the OS package (M1 SC03, RG-17).
+    "pytesseract>=0.3.13,<0.4",
+    # Postgres driver (svc-alerts reads D6 and writes alerts_state, Rinal; also intake, RG-20).
+    # Admission check (C-27) 7 Dec 2026: PyPI "psycopg" (psycopg 3) by Daniele Varrazzo,
+    # github.com/psycopg/psycopg, LGPL-3.0, 65 releases since 2021. The admission check says
+    # REVIEW (name close to psycopg2): intended, psycopg 3 is psycopg2's successor by the same
+    # author. The [binary] extra bundles libpq, so the slim images need no system package.
+    "psycopg[binary]>=3.3,<4",
 ]
 
 [project.optional-dependencies]
+# The real embedding model for retrieval (Ganna); not needed by tests or CI, which use the
+# hashing embedder. Admission check (C-27) 4 Dec 2026: PyPI "sentence-transformers",
+# github.com/huggingface/sentence-transformers (Nils Reimers, Tom Aarsen / Hugging Face),
+# Apache-2.0; pulls torch, transformers and huggingface-hub. Weights load only through
+# Rinal's checksum loader: pinned revision, SHA-256, safetensors only (C-20, RG-22).
+embeddings = ["sentence-transformers>=6.3,<7"]
 dev = [
     "pytest>=8",
     "ruff>=0.8",
@@ -55,7 +86,7 @@ where = ["packages"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["packages", "services"]
+pythonpath = ["packages", "services", "."]  # "." for seed/ (Ganna)
 addopts = "-ra --strict-markers"
 markers = [
     "live: calls the real model provider; skipped unless pytest is run with --live",
@@ -76,4 +107,5 @@ known-first-party = ["contracts"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
+"infra/e2e/**" = ["S101"]  # the end-to-end checks assert, as tests do
 "packages/contracts/runtime.py" = ["S105"]  # env-var *names*, not secrets

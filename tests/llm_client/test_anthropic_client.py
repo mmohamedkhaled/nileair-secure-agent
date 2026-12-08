@@ -185,11 +185,16 @@ def test_api_key_comes_only_from_the_environment(monkeypatch):
         AnthropicClient()
 
 
-@pytest.mark.parametrize("var", ["NILEAIR_AGENT_MODEL", "NILEAIR_EXTRACTOR_MODEL"])
-def test_model_ids_come_only_from_the_environment(monkeypatch, var):
+@pytest.mark.parametrize(
+    ("var", "attr"),
+    [("NILEAIR_AGENT_MODEL", "agent_model"), ("NILEAIR_EXTRACTOR_MODEL", "extractor_model")],
+)
+def test_model_ids_come_only_from_the_environment(monkeypatch, var, attr):
+    """A missing model name fails the call that needs it (RG-29: not the whole client)."""
     monkeypatch.delenv(var)
+    client = AnthropicClient()
     with pytest.raises(ProviderError, match=var):
-        AnthropicClient()
+        getattr(client, attr)
 
 
 def test_sdk_client_has_no_retries_and_a_fixed_timeout():
@@ -295,3 +300,28 @@ def test_extract_json_on_anthropic_keeps_the_forced_schema_and_bare_json_only():
         api.client().extract_json(system="SYS", messages=MESSAGES, schema=RECEIPT_SCHEMA)
     assert api.bodies[0]["system"] == "SYS"  # no instruction added
     assert api.bodies[0]["output_config"]["format"]["schema"] == RECEIPT_SCHEMA
+
+
+def test_the_extractor_side_starts_with_only_its_own_model_name(monkeypatch):
+    """RG-29: svc-intake gets NILEAIR_EXTRACTOR_MODEL only; building the client must not
+    demand the agent's model too. A call that needs a missing name still fails clearly."""
+    from llm_client.anthropic_client import AnthropicClient
+    from llm_client.interface import ProviderError
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.delenv("NILEAIR_AGENT_MODEL", raising=False)
+    monkeypatch.setenv("NILEAIR_EXTRACTOR_MODEL", "claude-haiku-5-5")
+    client = AnthropicClient()
+    assert client.extractor_model == "claude-haiku-5-5"
+    with pytest.raises(ProviderError, match="NILEAIR_AGENT_MODEL"):
+        client.chat(system="s", messages=[{"role": "user", "content": "hi"}], tools=[])
+
+
+@pytest.mark.parametrize("value", ["zai", "anthropic", " ZAI ", ""])
+def test_the_factory_builds_the_messages_api_client_for_every_listed_provider(monkeypatch, value):
+    from llm_client import factory
+
+    monkeypatch.setenv("NILEAIR_LLM_PROVIDER", value)
+    client = factory.from_env()
+    assert isinstance(client, AnthropicClient)
+    assert client.provider == settings.provider()

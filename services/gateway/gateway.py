@@ -20,7 +20,14 @@ from pydantic import ValidationError
 from contracts import token as k1
 from contracts.audit import Actor
 from contracts.case_facts import CaseFact
-from contracts.core_services import Case, CaseState, CoreServices, RebookResult, Segment
+from contracts.core_services import (
+    Case,
+    CaseState,
+    CoreServices,
+    LimitReached,
+    RebookResult,
+    Segment,
+)
 from contracts.retrieval import Retrieval
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import (
@@ -51,7 +58,10 @@ _STEP: dict[CaseState, set[ToolName]] = {
     CaseState.OPEN: _READ | _ANY | {ToolName.ISSUE_VOUCHER, ToolName.REBOOK_PASSENGER},
     CaseState.REBOOK_PENDING_CONFIRMATION: _READ | _ANY | {ToolName.REBOOK_PASSENGER},
     CaseState.REBOOKED: _READ | _ANY | {ToolName.ISSUE_VOUCHER, ToolName.SEND_EMAIL},
-    CaseState.COMPENSATED: _READ | _ANY | {ToolName.ISSUE_VOUCHER, ToolName.SEND_EMAIL},
+    # vouchers before the flight choice must not lose the rebooking; K3 still allows only one
+    CaseState.COMPENSATED: _READ
+    | _ANY
+    | {ToolName.ISSUE_VOUCHER, ToolName.SEND_EMAIL, ToolName.REBOOK_PASSENGER},
     CaseState.AWAITING_APPROVAL: _READ | _ANY | {ToolName.ISSUE_VOUCHER},
 }
 
@@ -150,6 +160,18 @@ class Gateway:
             return self._finish(claims, case, req, attempt.audit_id, status, result)
         except _Refuse as r:
             return self._finish(claims, case, req, attempt.audit_id, r.status, None, r.reason)
+        except LimitReached:  # a hard K3 limit: the daily voucher cap, or a second email
+            # shortcut: an approval consumed just before is not given back, restore it in D5
+            # if the daily cap is ever hit in practice
+            return self._finish(
+                claims,
+                case,
+                req,
+                attempt.audit_id,
+                ToolCallStatus.DENIED,
+                None,
+                DenyReason.LIMIT_REACHED,
+            )
         except Exception:
             return self._finish(
                 claims,
@@ -221,6 +243,8 @@ class Gateway:
                 if not self.d5.open_handoff(case.case_id):
                     raise _Refuse(DenyReason.LIMIT_REACHED)  # C-31
                 self.d5.revoke(claims.jti)  # C-22: the token stops working at once
+                # last: if K3 fails here, D5 already keeps the agent off the case
+                self.core.hand_off(case.case_id)
                 return ok, {}
         raise _Refuse(DenyReason.TOOL_NOT_ALLOWED)
 

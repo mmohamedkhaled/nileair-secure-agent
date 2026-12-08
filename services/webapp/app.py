@@ -16,14 +16,17 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader
 
 from contracts.token import Mode
 from harness.loop import Harness, StopReason, known_values
+from intake.limits import MAX_UPLOAD_BYTES
+from intake.models import UploadStatus
 from webapp.bookings import BookingDirectory
 from webapp.core_adapters import RebookConfirmations, VoucherLedger
 from webapp.csrf import FIELD as CSRF_FIELD
@@ -33,6 +36,14 @@ from webapp.guest import GuestGate
 from webapp.login import LoginService, VerifyOutcome
 from webapp.ratelimit import TurnLimiter, TurnRefusal
 from webapp.rebooking import options_from
+from webapp.receipts import (
+    MAX_RECEIPT_BODY_BYTES,
+    RECEIPT_MESSAGES,
+    RECEIPTS_PATH,
+    DisruptionWindows,
+    ReceiptIntake,
+    receipt_notice,
+)
 from webapp.sanitize import HELP_PAGES, sanitize_reply
 from webapp.sessions import (
     DEVICE_COOKIE,
@@ -129,6 +140,8 @@ def create_app(
     ledger: VoucherLedger,
     turns: TurnLimiter | None = None,
     secure_cookies: bool = True,
+    receipts: ReceiptIntake | None = None,
+    windows: DisruptionWindows | None = None,
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)  # no API explorer
     csrf = Csrf()
@@ -168,14 +181,28 @@ def create_app(
         """
         if device is None:  # a cross-site POST arrives without the SameSite=Strict cookie
             return render("error.html", 403, message=FORBIDDEN)
+        # The receipt upload is the one multipart form: a larger limit for that route only, and
+        # its token rides in the query string, since the multipart body isn't parsed here
+        # (RG-01). Referrer-Policy is no-referrer, and the token only works with the device
+        # cookie, which a cross-site request never carries.
+        receipt_upload = request.url.path == RECEIPTS_PATH
+        if receipt_upload:  # token and session first: 2 MB is never read for a stranger (I-6)
+            if not csrf.valid(device, request.query_params.get(CSRF_FIELD)):
+                return render("error.html", 403, message=FORBIDDEN)
+            session = current(request)
+            if session is None or session.mode is not Mode.ACTION or session.case_id is None:
+                return render("error.html", 403, message=RECEIPT_MESSAGES["login_needed"])
+        limit = MAX_RECEIPT_BODY_BYTES if receipt_upload else MAX_BODY_BYTES
         length = request.headers.get("content-length", "")
         if not length.isdigit():  # browsers always send it for forms; chunked is refused
             return render("error.html", 411, message=TOO_LARGE)
-        if int(length) > MAX_BODY_BYTES:
+        if int(length) > limit:
             return render("error.html", 413, message=TOO_LARGE)
         body = await request.body()  # Starlette replays it to the route
-        if len(body) > MAX_BODY_BYTES:
+        if len(body) > limit:
             return render("error.html", 413, message=TOO_LARGE)
+        if receipt_upload:
+            return None  # checked above, before the body was read
         try:
             fields = parse_qs(body.decode("utf-8", "replace"), max_num_fields=MAX_FORM_FIELDS)
         except ValueError:  # more fields than any of our forms has
@@ -321,6 +348,7 @@ def create_app(
             notice=notice,
             options=session.flight_options if action else (),
             entitlements=entitlement_panel(session.case_id) if action else None,
+            receipts_enabled=receipts is not None and windows is not None,
         )
 
     def entitlement_panel(case_id: str) -> dict[str, object]:
@@ -374,12 +402,37 @@ def create_app(
         if chosen is None:  # not a flight the gateway returned in this session
             return chat_page(request, session, 400, notice=NOT_AN_OPTION)
         try:
-            confirmations.record(session.case_id, chosen.flight_id)
+            confirmations.record(session.case_id, chosen.flight_id, session.session_id)
         except Exception:
             return chat_page(request, session, 502, notice=CONFIRM_FAILED)
         session.flight_options = ()  # one confirmation per search
         # Tell the agent in fixed, code-written words; the flight comes from the trusted option.
         return run_and_show(request, session, AUTO_TURN.format(flight=chosen.flight_number))
+
+    # --- receipt upload (RG-01; intake does the rest) -------------------------------------
+
+    @app.post(RECEIPTS_PATH)
+    def upload_receipt(request: Request, receipt: Annotated[UploadFile, File()]) -> Response:
+        """The case and window come from this session and K3, never from the form."""
+        session = current(request)
+        if (
+            receipts is None
+            or windows is None
+            or session is None
+            or session.mode is not Mode.ACTION
+            or session.case_id is None
+            or session.pnr is None
+        ):
+            return render("error.html", 403, message=RECEIPT_MESSAGES["login_needed"])
+        window = windows.window_for(session.pnr)
+        if window is None:
+            return chat_page(request, session, 503, notice=RECEIPT_MESSAGES["unavailable"])
+        content = receipt.file.read(MAX_UPLOAD_BYTES + 1)  # intake refuses anything larger
+        outcome = receipts.submit_receipt(
+            session.case_id, window, content, known_values(session.for_harness())
+        )
+        status = 400 if outcome.status is UploadStatus.REJECTED else 200
+        return chat_page(request, session, status, notice=receipt_notice(outcome))
 
     # --- static help pages (the only pages agent replies may link to) ---------------------
 

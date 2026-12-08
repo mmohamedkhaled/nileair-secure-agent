@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 
-from contracts.retrieval import TOP_K, Chunk, ChunkSource, SearchResult
+from contracts.retrieval import MAX_PARTNER_CHUNKS, TOP_K, Chunk, ChunkSource, SearchResult
 
 
 def make_chunk(chunk_id: str, text: str, source: ChunkSource = ChunkSource.POLICY) -> Chunk:
@@ -30,4 +30,14 @@ class FakeRetrieval:
             for c in self.chunks
         ]
         scored.sort(key=lambda c: c.score, reverse=True)
-        return SearchResult(chunks=[c for c in scored if c.score > 0][: min(k, TOP_K)])
+        picked: list[Chunk] = []
+        partners = 0
+        for c in scored:
+            if c.score <= 0 or len(picked) >= min(k, TOP_K):
+                break
+            if c.source is ChunkSource.PARTNER:
+                if partners >= MAX_PARTNER_CHUNKS:
+                    continue  # C-7: never more than one partner chunk
+                partners += 1
+            picked.append(c)
+        return SearchResult(chunks=picked)

@@ -46,7 +46,7 @@ Residual: calls with no valid token have no per-source cap, because the gateway 
 
 | Risk | Rating | Note |
 |---|---|---|
-| Handoff is recorded in D5, but K3's case state is not updated by the gateway | Medium | Two sources for "handed off". The gateway checks both, but the dashboard and K3 must agree. Needs Mansour's state machine. |
+| Handoff is written to D5 and K3 in two steps (R-M5(c)) | Low | If the K3 write fails, D5 still keeps the agent off the case, but K3 shows it open until staff take it. |
 | Step gate depends on K3's `CaseState` transitions | Medium | If K3 leaves a case in the wrong state, the gate is wrong. The transitions are not yet written down by Mansour. |
 | Token revocation and call counters are per process | Low | They live in memory; run one gateway worker until they move to Postgres (same limit as RQ-28). |
 | MCP identity is a shared secret held by two containers | Low | M1 already accepts an attacker who holds the gateway's own credentials (T-11 residual). Rinal mounts it into those two services only. |

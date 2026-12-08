@@ -14,7 +14,7 @@ INFRA = Path(__file__).resolve().parents[2] / "infra"
 COMPOSE = yaml.safe_load((INFRA / "compose.yaml").read_text())
 SERVICES = COMPOSE["services"]
 INIT = (INFRA / "postgres" / "init" / "10-roles.sh").read_text()
-NOT_OURS = {"postgres", "mailpit", "proxy"}  # third-party images with their own users
+NOT_OURS = {"postgres", "mailpit", "proxy", "ops-proxy"}  # third-party images with their own users
 
 
 def _secret_names(svc):
@@ -33,10 +33,34 @@ def test_secrets_are_mounted_exactly_where_k8_says(record_property):
         for s in who:
             expected.setdefault(k8.container_of(s).value, set()).add(str(secret))
     for name, svc in SERVICES.items():
-        if name == "postgres":
-            continue  # sets every role's password at first start, and nothing else
+        if name == "postgres" or name in JOBS:
+            continue  # postgres sets every role's password once; the jobs are checked below
         assert _secret_names(svc) == expected.get(name, set()), name
     record_property("controls", "C-38")
+
+
+# One-shot jobs (Postgres branch, 8 Dec 2026): the only holders of these two secrets.
+JOBS = {"db-migrate": {"postgres_superuser_password"}, "policy-ingest": {"db_ci_pipeline"}}
+
+
+def test_each_one_shot_job_holds_one_secret_runs_once_and_stays_internal():
+    """The superuser password reaches the migration job only; the policy index's writer
+    (ci_pipeline, C-19) the ingest job only. Neither runs again or reaches the internet."""
+    internal = {n for n, v in COMPOSE["networks"].items() if (v or {}).get("internal")}
+    for name, secrets in JOBS.items():
+        job = SERVICES[name]
+        assert _secret_names(job) == secrets, name
+        assert job["restart"] == "no" and set(job["networks"]) <= internal, name
+    holders = {n for n, svc in SERVICES.items() if "postgres_superuser_password" in
+               _secret_names(svc)}  # fmt: skip
+    assert holders == {"postgres", "db-migrate"}
+
+
+def test_the_ops_feed_sends_its_scenario_once_and_stays_down():
+    """python -m opsfeed.main sends one scenario and exits 0. Restarted unless-stopped, it
+    replayed the NA417 cancellation every few seconds until C-21's hourly cap held them
+    all for staff. It retries only while svc-booking is not yet listening."""
+    assert SERVICES["svc-opsfeed"]["restart"].startswith("on-failure")
 
 
 def test_postgres_holds_only_database_passwords():
@@ -68,14 +92,34 @@ def test_our_services_are_hardened(name):
 
 
 def test_published_ports():
-    published = {
-        n: p for n, s in SERVICES.items() for p in s.get("ports", [])
-    }  # one port each at most
+    published = {n: s["ports"] for n, s in SERVICES.items() if s.get("ports")}
     assert published == {
-        "proxy": "8080:8080",
-        "mailpit": "127.0.0.1:8025:8025",
-        "svc-staff": "127.0.0.1:8081:8000",
+        "proxy": ["8080:8080"],
+        "ops-proxy": ["127.0.0.1:8081:8081", "127.0.0.1:8025:8025"],
     }
+
+
+def test_every_published_port_is_on_a_network_docker_publishes():
+    """Docker publishes nothing for a container whose networks are all internal: svc-staff
+    (8081) and Mailpit (8025) listed ports but answered nobody (found 8 Dec 2026)."""
+    internal = {n for n, v in COMPOSE["networks"].items() if (v or {}).get("internal")}
+    for name, svc in SERVICES.items():
+        if svc.get("ports"):
+            assert _networks(svc) - internal, name
+
+
+def test_the_staff_and_mail_ui_forwarder_holds_nothing_and_reaches_only_them():
+    """ops-proxy publishes the two this-machine-only ports. It holds no secret and shares
+    one internal network with svc-staff and one with Mailpit, so neither of those two
+    reaches the internet itself (M1 Section 2)."""
+    ops = SERVICES["ops-proxy"]
+    assert not ops.get("secrets") and not ops.get("profiles")
+    members = {net: {n for n, s in SERVICES.items() if net in _networks(s)}
+               for net in ("staff_ui", "mail_ui")}  # fmt: skip
+    assert members == {"staff_ui": {"svc-staff", "ops-proxy"},
+                       "mail_ui": {"mailpit", "ops-proxy"}}  # fmt: skip
+    assert COMPOSE["networks"]["staff_ui"]["internal"] is True
+    assert COMPOSE["networks"]["mail_ui"]["internal"] is True
 
 
 def test_only_the_gateway_shares_a_network_with_mcp():
@@ -92,7 +136,7 @@ def _networks(svc):
 def test_only_webapp_and_intake_reach_the_internet():
     internal = {n for n, v in COMPOSE["networks"].items() if (v or {}).get("internal")}
     outside = {n for n, s in SERVICES.items() if _networks(s) - internal}
-    assert outside == {"proxy", "svc-webapp", "svc-intake"}
+    assert outside == {"proxy", "ops-proxy", "svc-webapp", "svc-intake"}
 
 
 def test_webapp_runs_one_worker_and_trusts_only_the_proxy():
@@ -119,3 +163,21 @@ def test_audit_log_is_insert_only():
 def test_only_ci_writes_the_policy_index():
     writers = re.findall(r"grant_rw\('d4_policy',\s*'(\w+)'\)", INIT)
     assert writers == [k8.CI_DB_ROLE]
+
+
+def test_every_named_volume_a_service_writes_starts_owned_by_the_service_user():
+    """A named volume copies its owner from the image's folder on first use; a folder the
+    image lacks starts as root's, and uid 10001 cannot write it. /events was missing, so
+    intake's hidden-text flags never reached svc-alerts (found 8 Dec 2026)."""
+    dockerfile = (INFRA / "docker" / "Dockerfile.service").read_text()
+    chowned = set()
+    for line in re.findall(r"chown 10001:10001 ([^\n&]+)", dockerfile):
+        chowned |= set(line.split())
+    named = set(COMPOSE.get("volumes", {}))
+    for name, svc in SERVICES.items():
+        if name in NOT_OURS:
+            continue
+        for v in svc.get("volumes", []):
+            source, target, *mode = v.split(":")
+            if source in named and mode != ["ro"]:
+                assert target in chowned, (name, target)

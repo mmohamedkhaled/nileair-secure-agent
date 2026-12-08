@@ -88,6 +88,14 @@ class Secret(StrEnum):
     AGENT_API_KEY = "anthropic_agent_api_key"
     EXTRACTOR_API_KEY = "anthropic_extractor_api_key"
     MCP_GATEWAY_IDENTITY = "mcp_gateway_identity"
+    # Added 8 Dec 2026 (Postgres branch; RG-31, R-M1 to R-M3):
+    INTAKE_CALLER_KEY = "intake_caller_key"  # the web app's key for intake's receipt door
+    RETRIEVAL_CALLER_KEY = "retrieval_caller_key"  # the gateway's key for the search door
+    PARTNER_KEYS = "partner_keys.json"  # hashes of partner upload keys (C-26)
+    STAFF_ACCOUNTS = "staff_accounts.json"  # password hashes and TOTP secrets (C-18)
+    OPSFEED_SIGNING_KEY = "opsfeed_signing.key"  # the ops feed signs events (C-21)
+    OPSFEED_SIGNING_PUB = "opsfeed_signing.pub"  # the booking service verifies them
+    NOTIFY_CALLER_KEY = "notify_caller_key"  # who may ask svc-notify to send email (C-10)
 
 
 # Which services may see each secret (C-38). The Compose file must match this exactly.
@@ -97,6 +105,16 @@ SECRET_MOUNTS: dict[str, frozenset[Service]] = {
     Secret.AGENT_API_KEY: frozenset({Service.HARNESS}),  # separate project and cap (M1 T13)
     Secret.EXTRACTOR_API_KEY: frozenset({Service.INTAKE}),
     Secret.MCP_GATEWAY_IDENTITY: frozenset({Service.GATEWAY, Service.MCP}),  # C-16
+    Secret.INTAKE_CALLER_KEY: frozenset({Service.WEBAPP, Service.INTAKE}),
+    Secret.RETRIEVAL_CALLER_KEY: frozenset({Service.GATEWAY, Service.RETRIEVAL}),
+    Secret.PARTNER_KEYS: frozenset({Service.INTAKE}),
+    Secret.STAFF_ACCOUNTS: frozenset({Service.STAFF}),
+    Secret.OPSFEED_SIGNING_KEY: frozenset({Service.OPSFEED}),
+    Secret.OPSFEED_SIGNING_PUB: frozenset({Service.BOOKING}),
+    # K3 runs in process wherever it is called, and its send_email reaches svc-notify.
+    Secret.NOTIFY_CALLER_KEY: frozenset(
+        {Service.NOTIFY, Service.BOOKING, Service.GATEWAY, Service.STAFF}
+    ),
     **{db_password_secret(s): frozenset({s}) for s in Service if s not in SERVICES_WITHOUT_DB},
 }
 
