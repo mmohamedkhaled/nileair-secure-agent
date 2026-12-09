@@ -51,7 +51,26 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 
 **If asked what is not covered:** these stores are in memory here; an approval is bound to the case, not to an amount; and a persuasive reason can still mislead the human who reads it (T-18).
 
-## 4. Slide outline
+## 4. Segment 6 in detail (Rinal)
+
+**Before:** from the repository root, run `infra/scripts/demo-supply-chain.sh` once to check it. It needs no Docker, no network and no API key, and it takes about a second. Enlarge the terminal font. In the browser, open the latest green CI run on `main` (Actions tab), scrolled to the job list.
+
+*Open with:* "Everything the agent runs on was written by someone else: packages, images, actions, a model. This is how we decide what gets in."
+
+1. **Before and after (terminal, 30 s).** The script runs the pin check on the starter workflow from before commit 5d7e1a8: four actions by tag, and it fails. Then on today's repository: it passes (RL-01, T-24).
+   *Say:* "A tag is a pointer someone else can move to new code, and that code runs with our token. CI now refuses any action that isn't pinned to a commit, and any image that isn't pinned to a digest."
+2. **The canaries (terminal, 20 s).** T-23: a package name an assistant made up is refused before it reaches the lock. T-20: a model file with one byte changed is refused at load, and so is a lookalike package name. T-24: a workflow that uses a tag fails.
+   *Say:* "New packages also wait seven days after release before the lock may take them. That is the window in which hijacked uploads are usually caught."
+3. **The pipeline (browser, recorded, 40 s).** The seven jobs. Open "Trivy and the parser sandbox": all three images have 0 fixable HIGH or CRITICAL findings. The base image shipped 7 HIGH in OpenSSL and zstd; we fixed them by applying Debian's security updates in the build (RL-04). Then point at the confinement test: a hostile parser inside the sandbox tries to forge another passenger's result, and it is refused.
+   *Say:* "Ganna's receipt parser reads files attackers write. It runs with no network, no database and no secrets, and now it can't even see the other uploads."
+4. **The AI-BOM (terminal, 20 s).** The last part of the script lists it: the embedding model by commit and SHA-256, the GLM models and the provider the text goes to, the policy files and the seed data by hash, and our MCP server.
+   *Say:* "A package SBOM can't see a model or a dataset. This one can, so 'are we affected?' has an answer within hours, not days."
+
+**If something breaks:** play the recording. The same evidence is in the CI run's job summary and in the `sbom-aibom` artifact.
+
+**If asked what is not covered:** branch protection on `main` needs the repository admin (R-09); provider spend caps are a manual console step (R-10); the sandbox's Landlock layer needs Linux 5.13 or newer, and the worker says at start-up whether it is on.
+
+## 5. Slide outline
 
 1. **Title.** NileAir Disruption Agent: Milestone 2, building it and testing it. Team and roles.
 2. **What we built.** The Level 1 diagram with the five slices coloured by owner. One line: "The model proposes, deterministic code decides."
@@ -66,7 +85,7 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 11. **Disclosure.** Synthetic data, AI-tool use, limits of the claims.
 12. **Questions.** Backup slides: the state machine, the entitlement rules, the matrix.
 
-## 5. Checklist before the day
+## 6. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
 - [ ] Recorded backups for segments 2, 4, 5 and 6.
