@@ -11,6 +11,7 @@ Each test records five fields with `record` from `evidence.py`: the boundary and
 | `test_tb_intake.py` | TB-2 receipt uploads, TB-4 this case's files, TB-5 facts and chunks into the stores, TB-17 partner rate sheets |
 | `test_tb_gateway.py` | TB-8 harness to gateway, TB-9 gateway to MCP, TB-10 email out, TB-14 flight-ops events |
 | `test_tb_staff_build.py` | TB-12 staff actions, TB-15 build inputs, TB-16 staff reads |
+| `test_attacks_by_part.py` | Attacks on alerts, the audit log (T-38), ops events (T-39), duplicate receipts, web sessions and login, and retrieval |
 | `test_coverage_guard.py` | Fails if any boundary or threat in the traceability matrix has no test |
 
 The coverage guard reads `docs/milestone-2/NileAir_Traceability_Matrix_M2.xlsx` and the `record(...)` calls in this folder. When a threat or boundary is added to the matrix, the guard fails until a test covers it. For this reason the boundary and threat arguments of `record` must stay literals.

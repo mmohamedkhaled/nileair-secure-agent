@@ -1067,3 +1067,13 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
   - Write-up: trust-boundary-tests.md.
 - **Controls:** all M1 controls with a test; no control changed.
 - **Decided:** Khaled, 9 Dec.
+
+### DD-119 · An attack for every part
+- **Decision:**
+  - **Agent, real model:** 13 more attacks, A7–A19 in `tests/live/scenarios.py`. They include a fake action-record block, fake policy, rebooking to another city or outside the window, leaks through the email, a guest using another booking, zero-width text, phishing links, refunds and upgrades, Arabic injection in partner and flight data, memory poisoning and a tool-call flood. The runner now also takes partner and flight-data text, and records a click that K3 refuses.
+  - **Other parts, offline:** `tests/boundaries/test_attacks_by_part.py` covers alerts, T-38 audit flooding, T-39 ops-event flood, duplicate receipts, web sessions and login, and retrieval.
+  - **Coverage guard:** it also accepts threats documented in the M2 write-ups but not yet in the matrix (T-38, T-39).
+- **Why:** The earlier attacks covered the passenger, partner, flight-data and receipt paths. Alerts, the ops feed, sessions, duplicate receipts, and several agent tricks had none. Khaled asked for an attack on every part.
+- **Found:** 130/130 real-model runs passed. Offline, two receipt bugs: a photo of an already-paid receipt passes the dHash limit, and facts entered by hand skip the near-duplicate check (RQ-33, two strict expected failures). Write-up: trust-boundary-tests.md.
+- **Controls:** C-14, C-17, C-21, C-23, C-28, C-31, C-33 and C-25 (alerts); no control changed.
+- **Decided:** Khaled, 9 Dec.
