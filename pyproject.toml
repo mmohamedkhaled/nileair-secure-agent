@@ -55,7 +55,12 @@ dependencies = [
 # github.com/huggingface/sentence-transformers (Nils Reimers, Tom Aarsen / Hugging Face),
 # Apache-2.0; pulls torch, transformers and huggingface-hub. Weights load only through
 # Rinal's checksum loader: pinned revision, SHA-256, safetensors only (C-20, RG-22).
-embeddings = ["sentence-transformers>=6.3,<7"]
+# torch is named here only so that [tool.uv.sources] can take it from PyTorch's CPU index on
+# Linux (RG-33, Rinal, 9 Dec 2026): PyPI's Linux torch pulls 18 NVIDIA CUDA packages (about
+# 3 GB) that a CPU-only container never uses. Admission check (C-27): same project and
+# version (torch 2.15.0, BSD-3-Clause, the PyTorch Foundation), served by download.pytorch.org
+# with hashes and upload times, so the cooldown below still applies.
+embeddings = ["sentence-transformers>=6.3,<7", "torch>=2.15,<3"]
 dev = [
     "pytest>=8",
     "ruff>=0.8",
@@ -80,6 +85,16 @@ environments = [
     "sys_platform == 'darwin'",
     "sys_platform == 'win32'",
 ]
+
+# PyTorch's CPU-only wheels (RG-33). "explicit" means this index serves torch and nothing
+# else, so no other package can be substituted from it (dependency confusion).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.setuptools.packages.find]
 where = ["packages"]

@@ -145,10 +145,26 @@ def test_partners_reach_intake_through_a_network_only_the_proxy_shares():
     assert on_edge == {"proxy", "svc-webapp"}
 
 
-def test_only_webapp_and_intake_reach_the_internet():
+def test_only_webapp_intake_and_the_model_fetch_job_reach_the_internet():
     internal = {n for n, v in COMPOSE["networks"].items() if (v or {}).get("internal")}
     outside = {n for n, s in SERVICES.items() if _networks(s) - internal}
-    assert outside == {"proxy", "ops-proxy", "svc-webapp", "svc-intake"}
+    assert outside == {"proxy", "ops-proxy", "svc-webapp", "svc-intake", "model-fetch"}
+
+
+def test_the_model_fetch_job_holds_nothing_and_is_the_only_writer_of_the_model_cache():
+    """RG-33: the one container that downloads the model reaches only the internet, holds no
+    secret and no database network, runs once, and runs the checksum loader (C-20)."""
+    job = SERVICES["model-fetch"]
+    assert job["restart"] == "no" and not _secret_names(job)
+    assert _networks(job) == {"egress"}
+    assert job["command"] == ["python", "-m", "supplychain.models"]
+    writers = {n for n, svc in SERVICES.items() for v in svc.get("volumes", [])
+               if v.split(":")[0] == "models" and not v.split(":")[2:3] == ["ro"]}  # fmt: skip
+    assert writers == {"model-fetch"}
+    for name in ("svc-retrieval", "svc-intake", "policy-ingest"):  # all embed with one model
+        svc = SERVICES[name]
+        assert svc["build"]["args"]["REQUIREMENTS"] == "embeddings", name
+        assert svc["depends_on"]["model-fetch"]["condition"] == "service_completed_successfully"
 
 
 def test_webapp_runs_one_worker_and_trusts_only_the_proxy():
