@@ -175,9 +175,9 @@ hf-xet==1.8.0 ; (platform_machine == 'AMD64' or platform_machine == 'ARM64' or p
     --hash=sha256:a584a7b3268da62f23c3187cc7201ca01f7b610985a36b1b6119c66bccb0383c \
     --hash=sha256:e00d8f60170cd3dd55d98306e41dbaf28b27ff1bcfefbfa84279d197221be83e
     # via huggingface-hub
-httpcore2==2.16.2 ; sys_platform == 'darwin' or sys_platform == 'linux' or sys_platform == 'win32' \
-    --hash=sha256:16051ae2a42f776007543f32de9349a317b23d2cbb4e1456b4bac0e88b87419a \
-    --hash=sha256:6c519d0f7b44f7269fa9bbb4d2763db395a4a2370f046d8e8e0a4b38227815d2
+httpcore2==2.17.0 ; sys_platform == 'darwin' or sys_platform == 'linux' or sys_platform == 'win32' \
+    --hash=sha256:72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f \
+    --hash=sha256:cf652b1f8e892ada4ab189b395c444ca3afbea4cb9a05f9a8359431228c0d040
     # via httpx2
 httpx2==2.16.2 ; sys_platform == 'darwin' or sys_platform == 'linux' or sys_platform == 'win32' \
     --hash=sha256:748b615678f07d8e3b183efe81ad13b655ca88bfc56ce4589219b2d442860574 \
