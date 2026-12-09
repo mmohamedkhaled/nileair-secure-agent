@@ -189,7 +189,8 @@ services:
     <<: *service
     build:
       <<: *build
-      args: {SERVICE: svc-intake}
+      args: {SERVICE: svc-intake, REQUIREMENTS: embeddings}   # partner chunks (RG-33)
+    mem_limit: 1g        # torch and the embedding model
     command: ["uvicorn", "intake.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     environment:
       <<: *env
@@ -198,19 +199,26 @@ services:
       NILEAIR_EXTRACTOR_MODEL: glm-5.3-flash
       NILEAIR_SANDBOX_INBOX: /inbox
       NILEAIR_SANDBOX_OUTBOX: /outbox
+      NILEAIR_MODEL_CACHE_DIR: /models
+      HF_HUB_OFFLINE: "1"   # models come only from the checked cache (supplychain.models)
     secrets: [anthropic_extractor_api_key, db_svc_intake, intake_caller_key, partner_keys.json]
     volumes:
       - sandbox_inbox:/inbox
       - sandbox_outbox:/outbox
       - intake_events:/events            # hidden-text flags for svc-alerts (R-05b)
       - ../seed:/app/seed:ro             # K7 fixtures: the partners' IDs (RG-32)
+      - models:/models:ro                # the checked embedding model (RG-33)
+    depends_on:
+      model-fetch:
+        condition: service_completed_successfully
     networks: [backend, data, egress, partner]   # partner: nginx's one route here (RG-34)
 
   svc-retrieval:
     <<: *service
     build:
       <<: *build
-      args: {SERVICE: svc-retrieval}
+      args: {SERVICE: svc-retrieval, REQUIREMENTS: embeddings}   # RG-33
+    mem_limit: 1g        # torch and the embedding model
     command: ["uvicorn", "retrieval.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     environment:
       <<: *env
@@ -221,6 +229,8 @@ services:
       - models:/models:ro
     depends_on:          # D4 must hold the policy before retrieval answers (C-19)
       policy-ingest:
+        condition: service_completed_successfully
+      model-fetch:       # and the checked model must be in the cache (RG-33)
         condition: service_completed_successfully
     networks: [backend, data]
 
@@ -302,7 +312,8 @@ services:
     profiles: ["app"]
     build:
       <<: *build
-      args: {SERVICE: policy-ingest}
+      args: {SERVICE: policy-ingest, REQUIREMENTS: embeddings}   # RG-33
+    mem_limit: 1g
     command: ["python", "-m", "retrieval.ingest", "/app/policy"]
     environment:
       POSTGRES_HOST: postgres
@@ -316,7 +327,26 @@ services:
     depends_on:
       db-migrate:
         condition: service_completed_successfully
+      model-fetch:
+        condition: service_completed_successfully
     networks: [data]
+
+  model-fetch:   # RG-33: download the pinned embedding model once, check it, then exit
+    <<: *hardening
+    restart: "no"
+    profiles: ["app"]
+    build:
+      <<: *build
+      args: {SERVICE: model-fetch, REQUIREMENTS: embeddings}
+    # supplychain.models: full commit, allow-listed file types (no pickle), SHA-256 of every
+    # file and the safetensors header (C-20, T-20, T-25). A copy already checked is reused.
+    command: ["python", "-m", "supplychain.models"]
+    environment:
+      NILEAIR_MODEL_CACHE_DIR: /models
+      HF_HOME: /tmp/hf   # the hub client's own cache; the root filesystem is read-only
+    volumes:
+      - models:/models   # the only writer; every other service mounts it read-only
+    networks: [egress]   # Hugging Face only: no database, no secret, no other service
 
 networks:
   edge:
