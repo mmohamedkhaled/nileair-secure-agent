@@ -33,6 +33,7 @@ def dollars(cents: int) -> str:
         ),
         ("compensation.md", f"up to {dollars(rules.MEAL_DAILY_CAP_CENTS)} per day"),
         ("compensation.md", f"worth {dollars(rules.MEAL_VOUCHER_CENTS)}"),
+        ("compensation.md", "at most one partner meal voucher per day"),
         ("compensation.md", f"up to {dollars(rules.TRANSPORT_DAILY_CAP_CENTS)} per day"),
         ("compensation.md", f"up to {dollars(rules.ESSENTIALS_CASE_CAP_CENTS)} per case"),
         ("compensation.md", f"would go over {dollars(CASE_CAP_CENTS)}"),

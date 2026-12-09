@@ -30,7 +30,8 @@ from gateway.audit_pg import PostgresAuditLog
 from gateway.d5_pg import PostgresD5
 from gateway.gateway import Gateway
 from intake.pg_stores import PostgresCaseFactsStore
-from mcp_flights.server import FlightServer, McpFlightsClient, manifest_hash
+from mcp_flights.pin import PINNED_MANIFEST_SHA256
+from mcp_flights.server import FlightServer, McpFlightsClient
 from retrieval.client import HttpRetrieval
 
 NOTIFY_URL_ENV = "NILEAIR_NOTIFY_URL"
@@ -50,7 +51,7 @@ def build() -> FastAPI:
     )
     identity = read_secret(Secret.MCP_GATEWAY_IDENTITY)
     inventory = [s.model_dump(mode="json") for s in core.bookable_flights()]
-    flights = McpFlightsClient(FlightServer(inventory, core, identity), identity, manifest_hash())
+    flights = McpFlightsClient(FlightServer(inventory, core, identity), identity, PINNED_MANIFEST_SHA256)
     gateway = Gateway(
         k1.load_public_key(secret_path(Secret.TOKEN_SIGNING_PUB)),
         core,

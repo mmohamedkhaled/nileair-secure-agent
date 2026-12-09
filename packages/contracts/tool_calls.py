@@ -1,6 +1,6 @@
 """K2 - Tool-call API. Provider: Khalil (gateway). Consumer: Khaled (harness).
 
-Status: DRAFT - Khalil to confirm by Fri 20 Nov 2026.
+Status: in force since the freeze on Fri 20 Nov 2026.
 
 Endpoint: ``POST /v1/tool-calls``. The harness attaches the capability token itself (K1);
 the model never sees it. Argument shapes below come from the M1 tool inventory (Table 5).

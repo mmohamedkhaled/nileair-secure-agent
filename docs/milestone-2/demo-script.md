@@ -76,7 +76,7 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 2. **What we built.** The Level 1 diagram with the five slices coloured by owner. One line: "The model proposes, deterministic code decides."
 3. **What changed since M1.** Six items: no temperature; C-13 wording; C-17 in two places; MCP without a database role; `jti` used for revocation; the approval page shows what an approval can pay. Plus new threats T-38 and T-39.
 4. **Controls in code.** Table of the top ten threats, each with its control and where it lives (from the matrix).
-5. **Verification method.** One verification test per threat, a canary input, expected versus observed recorded in the JUnit XML. 658 tests on 7 Dec.
+5. **Verification method.** One verification test per threat, a canary input, expected versus observed recorded in the JUnit XML. More than 1,200 tests (1,225 collected locally, all green in CI on 9 Dec).
 6. **Results.** Pass on the real components versus on fakes versus in CI; state honestly what was not run (Postgres, Compose, Mailpit).
 7. **Demo** (segments 2 to 6).
 8. **Supply chain.** Lockfile with a cooldown, pinned actions, SBOM and AI-BOM, the advisory drill (Rinal).

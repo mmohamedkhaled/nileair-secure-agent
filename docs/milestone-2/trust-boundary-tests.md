@@ -6,7 +6,7 @@ Every test sends a harmless, letters-only canary and records five fields: threat
 
 ## Coverage
 
-All 20 trust boundaries in the matrix and all 37 threats have a test.
+All 20 trust boundaries in the matrix and all 39 threats have a test.
 
 | Boundary | What crosses | Tests | Threats named |
 |---|---|---|---|

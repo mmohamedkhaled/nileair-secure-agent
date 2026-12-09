@@ -12,8 +12,8 @@ The design principle is **the model proposes; deterministic code disposes.** Eve
 
 | Milestone | Scope | Status |
 |---|---|---|
-| 1. Design & Threat Model | DFDs (L0–L2), 20 trust-boundary IDs, 37 STRIDE threats, risk assessment, defense design, permission model, supply-chain inventory | Submitted. See [`docs/milestone-1/`](docs/milestone-1/) |
-| 2. Finished Product | Working application, control verification tests, CI security gates, SBOM/AI-BOM, system card | In progress |
+| 1. Design & Threat Model | DFDs (L0–L2), 20 trust-boundary IDs, 39 STRIDE threats (37 in M1, 2 added in M2), risk assessment, defense design, permission model, supply-chain inventory | Submitted. See [`docs/milestone-1/`](docs/milestone-1/) |
+| 2. Finished Product | Working application, control verification tests, CI security gates, SBOM/AI-BOM, system card | Report due 9 Dec 2026; start at [`docs/milestone-2/final-security-report.md`](docs/milestone-2/final-security-report.md) |
 
 ## Architecture at a glance
 

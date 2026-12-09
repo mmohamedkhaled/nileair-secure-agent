@@ -9,9 +9,9 @@ Team Mayday Mitigators. Limit: 30 pages excluding appendices (brief, section 5.6
 ## Front matter
 
 - Team, roles and one-paragraph system summary (from `README.md` and `system-card.md`).
-- Counts must agree everywhere: **39 threats** (T-1 to T-39), controls C-1 to C-38,
-  trust boundaries TB-1 to TB-20. Fix the older "37 threats" wording before submitting.
-- Test count: take the number from the final CI run, not from older documents (they say 658; the tree has about 900).
+- Counts agree everywhere (checked 9 Dec): **39 threats** (T-1 to T-39), controls C-1 to C-38,
+  trust boundaries TB-1 to TB-20.
+- Test count: more than 1,200 tests collected locally; quote the number from the final CI run.
 
 ## 1. Threat-model revision
 
@@ -31,9 +31,9 @@ Team Mayday Mitigators. Limit: 30 pages excluding appendices (brief, section 5.6
 - **Required:** for each: how, where (file, module, configuration), deviations from M1.
 - **Source:** matrix sheet "Traceability Matrix", columns "implementation" and
   "deviation"; `traceability-reconciliation.md`; `design-decisions.md`.
-- **Missing:** matrix rows for T-1, T-3, T-8, T-13, T-22, T-28, T-32, T-36 are blank, and
-  T-4, T-5, T-26, T-27 are partly blank. Fill them first: this section is generated from them.
-  Update the C-13 wording (3 per device, 10 per code).
+- **Done 9 Dec:** every matrix row is filled and the C-13 wording is updated. **Missing:** generate
+  this section from the matrix columns O (implementation) and the deviation notes; re-run the
+  suite on the Postgres stores before replacing "in-process stores" in the results.
 
 ## 3. Verification evidence
 
@@ -43,7 +43,7 @@ Team Mayday Mitigators. Limit: 30 pages excluding appendices (brief, section 5.6
   `live-scenario-testing.md`, JUnit XML from CI, `real-model-attacks/`.
 - **Missing:** a table threat -> test file -> canary -> expected vs observed -> run
   (CI run ID). Replace "Pass on fakes" results with the real-service run where one exists.
-  Fix "all 37 threats" in `trust-boundary-tests.md`.
+
 
 ## 4. Supply-chain remediation
 
@@ -73,18 +73,14 @@ Team Mayday Mitigators. Limit: 30 pages excluding appendices (brief, section 5.6
 
 - **Required:** system card (Appendix B template), audit-trail design, responsible-disclosure statement.
 - **Source:** `system-card.md`, `audit-trail-design.md`, `disclosure-statement.md`.
-- **Missing:** system card must follow Appendix B's ten sections (add the monitoring and
-  incident-response and the reporting-issues sections); remove "658 tests" and "Postgres
-  not yet evaluated". Use one spelling of the Security Architect's name across files.
+- **Done 9 Dec:** the system card follows Appendix B's ten sections and the name is "Omar Khalil" everywhere. **Missing:** check it stays within four pages.
 
 ## 8. Residual risk
 
 - **Required:** accepted and open risks, plainly, each with its business consequence.
 - **Source:** `residual-risk.md`.
-- **Missing:** refresh to final status (it is dated 7 Dec: unmerged branches, "matrix row to
-  fill"); known open items to list honestly: note-filter gaps (comma-separated phone,
-  ideographic dot, asterisk separators), the policy text lacking the one-meal-voucher-a-day
-  rule, login backoff against supervisor accounts, any CS staff confirming held ops events.
+- **Done 9 Dec:** evidence column refreshed; staff login backoff and any-staff ops confirmation added
+  as residual risks. **Missing:** accept or fix the two staff items.
 
 ## 9. Lessons learned and contribution log
 
@@ -97,8 +93,8 @@ C. SBOM and AI-BOM. D. Supply-chain remediation log. E. Runbook. F. Revised DFDs
 
 ## Before submitting
 
-- [ ] Matrix: no blank rows for Critical/High threats; T-38 and T-39 added; C-26 used or dropped.
-- [ ] Counts (threats, tests, controls) identical in README, report, system card, slides.
+- [x] Matrix: no blank rows; T-38 and T-39 added; C-26 used (T-22 row).
+- [x] Counts identical in README, system card, trust-boundary tests, demo script (9 Dec). [ ] Check the slides.
 - [ ] `docs/milestone-2/README.md` lists the real deliverables; README status updated.
 - [ ] Page count of sections 1-9 is 30 or fewer.
 - [ ] Slides and demo script updated (10 minutes plus 5 of Q&A; three controls on canary inputs).

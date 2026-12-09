@@ -11,7 +11,7 @@ This policy applies when a NileAir flight is cancelled or delayed and the passen
 After a cancellation, NileAir provides one hotel night per case at a partner hotel near the departure airport. The voucher is for the partner's contracted rate, and never more than $140 for the night. NileAir does not repay hotel receipts: hotels are provided as partner vouchers only. A delay does not include a hotel night.
 
 ## Meals
-A day's meals are covered up to $50 per day. This includes partner meal vouchers and meal receipts together. A partner meal voucher is worth $15 at a partner airport outlet. A meal bought before NileAir issued a meal voucher can be repaid from a receipt, within the same $50 per day.
+A day's meals are covered up to $50 per day. This includes partner meal vouchers and meal receipts together. A partner meal voucher is worth $15 at a partner airport outlet. NileAir issues at most one partner meal voucher per day, for that day only; asking again on the same day does not add another. A meal bought before NileAir issued a meal voucher can be repaid from a receipt, within the same $50 per day.
 
 ## Transport and essentials
 Transport (for example a taxi to the partner hotel) is repaid from receipts up to $40 per day. Essentials (for example toiletries when checked bags are not available) are repaid from receipts up to $25 per case.

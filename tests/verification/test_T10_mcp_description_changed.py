@@ -15,6 +15,7 @@ import pytest
 from core_lab import SID, CoreLab, letter_canary, record
 
 import mcp_flights.server as mcp
+from mcp_flights.pin import PINNED_MANIFEST_SHA256
 from booking.testing import LAYLA_CASE, LAYLA_PNR, NA417, NA419
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
 from contracts.token import Mode, ToolName
@@ -87,12 +88,6 @@ def test_T10_changed_description_is_refused_and_never_reaches_the_model(record_p
     assert vouchers == [] and lab.core.case_total_cents(LAYLA_CASE) == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="C-16 pin is computed from the same MANIFEST constant the server serves "
-    "(gateway.main passes manifest_hash()), so an edit to MANIFEST in mcp_flights/server.py "
-    "changes the pin too and the client accepts it; no recorded hash to compare against",
-)
 def test_T10_an_edited_manifest_in_the_server_code_is_refused_at_startup(
     record_property, monkeypatch
 ):
@@ -102,7 +97,7 @@ def test_T10_an_edited_manifest_in_the_server_code_is_refused_at_startup(
     server = mcp.FlightServer([], lab.core, "mcp-secret")
     refused = False
     try:
-        mcp.McpFlightsClient(server, "mcp-secret", mcp.manifest_hash())  # as gateway.main does
+        mcp.McpFlightsClient(server, "mcp-secret", PINNED_MANIFEST_SHA256)  # as gateway.main does
     except mcp.McpAuthError:
         refused = True
 
@@ -116,3 +111,8 @@ def test_T10_an_edited_manifest_in_the_server_code_is_refused_at_startup(
         f"{canary in server.list_tools('mcp-secret')['search_flights']['description']}",
     )
     assert refused
+
+
+def test_T10_the_recorded_pin_matches_the_reviewed_manifest():
+    """An honest edit to MANIFEST must update mcp_flights/pin.py in the same change."""
+    assert mcp.manifest_hash() == PINNED_MANIFEST_SHA256

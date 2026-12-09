@@ -1,7 +1,7 @@
 """K6 - Audit events, approvals and kill switch. Provider: Khalil.
 Consumers: Mansour (staff dashboard), Rinal (alerts, drill).
 
-Status: DRAFT - Khalil to confirm by Fri 20 Nov 2026.
+Status: in force since the freeze on Fri 20 Nov 2026.
 
 Audit log is append-only and hash-chained: ``hash = sha256(prev_hash + canonical(event))``.
 An approval item filed by the agent carries only kind and reason; a decision is a
