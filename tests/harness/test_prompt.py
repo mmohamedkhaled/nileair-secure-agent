@@ -47,6 +47,6 @@ def test_round_two_rules():
     repeated a partner's price (F1, I2)."""
     prompt = system_prompt(Mode.ACTION)
     assert "is that request: do it" in prompt
-    assert 'ticks "Email me a copy"' in prompt and "here in chat, or by email" in prompt
+    assert 'ticked "Email me a copy"' in prompt and "here in chat, or by email" in prompt
     assert "vouchers need no receipt" in prompt and "get_entitlements" in prompt
     assert "Never repeat their prices or rates" in prompt

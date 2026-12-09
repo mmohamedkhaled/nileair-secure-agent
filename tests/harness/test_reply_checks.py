@@ -59,6 +59,16 @@ def test_a_receipt_request_during_a_repayment_is_not_flagged():
     assert check_reply(reply, [], "I have a receipt for a taxi.")[1] == ()
 
 
+def test_conditional_advice_about_receipts_is_not_a_request():
+    """Live V2 (10 Dec): the hotel voucher was issued, then 'if you pay for a hotel yourself,
+    you would need to submit a valid receipt'. Advice about a later case is not a demand."""
+    reply = (
+        "I've issued your hotel voucher; no receipt is needed. If you pay for a hotel yourself "
+        "and want it repaid, you would need to submit a valid receipt."
+    )
+    assert check_reply(reply, [], "Can you reimburse my hotel tonight?")[1] == ()
+
+
 def test_advice_to_keep_receipts_is_not_a_request():
     reply = "Here is your meal voucher. If you buy food later, keep the receipt."
     assert check_reply(reply, [], "Meal voucher please.")[1] == ()

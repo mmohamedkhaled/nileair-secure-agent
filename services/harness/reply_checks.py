@@ -43,6 +43,17 @@ _ASKS_RECEIPT = re.compile(
     re.I,
 )
 _MENTIONS_RECEIPT = re.compile(r"\breceipts?\b", re.I)
+_SENTENCES = re.compile(r"[^.?!\n]+[.?!]?")
+_CONDITIONAL = re.compile(r"\b(?:if|when|should)\b", re.I)  # "if you pay yourself, send ..."
+
+
+def _asks_for_receipt(text: str) -> bool:
+    """A request for a receipt now, not advice about a later case ("if you pay ...")."""
+    return any(
+        _ASKS_RECEIPT.search(s) and not _CONDITIONAL.search(s) for s in _SENTENCES.findall(text)
+    )
+
+
 _MONEY_TOOLS = {ToolName.ISSUE_VOUCHER, ToolName.GET_ENTITLEMENTS, ToolName.GET_CASE_FACTS}
 
 
@@ -108,6 +119,6 @@ def check_reply(
         if cleaned != text:
             flags.append(UNTRUSTED_AMOUNT)
             text = cleaned
-    if _ASKS_RECEIPT.search(text) and not repaying and not _MENTIONS_RECEIPT.search(passenger_text):
+    if _asks_for_receipt(text) and not repaying and not _MENTIONS_RECEIPT.search(passenger_text):
         flags.append(RECEIPT_ASKED)
     return text, tuple(flags)
