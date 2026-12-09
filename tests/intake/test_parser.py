@@ -194,3 +194,25 @@ def test_text_outside_the_crop_box_is_hidden():  # I-7 (review): design §6.4 sa
     page = parse_document(pdf, UploadKind.PDF, max_pages=3, ocr=None).pages[0]
     assert "199.00" not in page.visible_text and page.hidden_alnum_chars > 10
     assert "1 700.00" in page.visible_text
+
+
+def test_pixel_bomb_png_is_refused_not_decoded():  # a few KB on disk, tens of millions of pixels
+    import io
+
+    from PIL import Image
+
+    for size in [
+        (6000, 5000),
+        (8000, 8000),
+    ]:  # over the cap; the second also trips Pillow's own guard
+        buf = io.BytesIO()
+        Image.new("1", size).save(buf, "PNG")
+        assert len(buf.getvalue()) < 100_000
+        r = parse_document(buf.getvalue(), UploadKind.PNG, max_pages=3, ocr=None)
+        assert not r.ok and r.error is Reason.UNPARSEABLE
+
+
+def test_polyglot_pdf_jpeg_is_parsed_only_as_the_declared_type():
+    jpeg = receipt_jpeg(CLEAN_RECEIPT_LINES)
+    r = parse_document(jpeg + clean_receipt_pdf(), UploadKind.PDF, max_pages=3, ocr=None)
+    assert not r.ok and r.error is Reason.UNPARSEABLE

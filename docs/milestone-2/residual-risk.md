@@ -45,7 +45,7 @@ Status keys:
 | 26 | T-36 Lockout and code flooding | 12 High | 3×2=6 Medium | C-37 Pass (real web app); DD-93/96 | 6 Medium |
 | 27 | T-32 Forged request bypasses the click | 12 High | 2×3=6 Medium | C-32, C-9 Pass (real web app) | 6 Medium |
 | 28 | T-16 Rebooking without recorded consent | 12 High | 3×1=3 Low | C-17 Pass (real K3, real gateway and MCP) | 3 Low |
-| 29 | T-10 MCP tool description changed | 10 Medium | 1×5=5 Low | C-16 Pass (`test_T10`): a manifest changed at runtime, or an edit to the server source, is refused; the pin is a recorded hash in `services/mcp_flights/pin.py` (RQ-31 closed 9 Dec, local run, CI pending) | 5 Low |
+| 29 | T-10 MCP tool description changed | 10 Medium | 1×5=5 Low | C-16 Pass (`test_T10`): a manifest changed at runtime, or an edit to the server source, is refused; the pin is a recorded hash in `services/mcp_flights/pin.py` (RQ-31 closed 9 Dec; local run, and all seven CI jobs green on PR #25 that day) | 5 Low |
 | 30 | T-25 Pickle model file runs code | 10 Medium | 1×5=5 Low | C-20 CI | 5 Low |
 | 31 | T-37 LLM provider outage | 9 Medium | **Accepted**, 3×3=9 Medium | Fallback to the human queue (Khaled) | 9 Medium, accepted |
 | 32 | T-19 Policy cap raised through a merge | 10 Medium | 1×5=5 Low | C-19 Partial (CODEOWNERS, two-reviewer check); `test_policy_matches_rules.py` also fails if policy text and `rules.py` drift | 5 Low |

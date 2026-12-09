@@ -76,8 +76,8 @@ Supporting tests: `tests/booking/` (entitlement, service, ops, gateway end to en
 
 ## 4. Not verified
 
-- **Postgres.** Both SQL files (`services/booking/sql`, `services/staff/sql`) are written but have not been run. The grants in R-M4 are not in place, and the stores are in memory.
-- **Mailpit and Compose.** The notifier is tested with a fake transport. `MailpitSender` and the HTTP path from booking to notifier have not run against the real containers.
+- **Postgres.** The booking and alerts tests run against the real pinned Postgres image in CI on every build (`tests/booking/test_service_on_postgres.py`, `tests/infra/test_alerts_postgres.py`, `NILEAIR_TEST_PG=1`), and the `db-migrate` job applies each service's SQL (closed 8 Dec, see residual-risk.md). Not run on the author's laptop: Docker was not available there on 10 Dec.
+- **Mailpit and Compose.** Run on 10 Dec on a laptop with Docker: the whole stack (`compose.yaml --profile app`, Postgres, Mailpit, parser sandbox, the paid models glm-5.4 and glm-5.3-flash) came up and `infra/e2e/check.py` passed 12 of 12 checks. These include passenger login with the code from Mailpit, a chat turn through harness, gateway and Postgres (6 audited tool calls), the kill switch, the audit hash chain, a hidden-text receipt flagged and alerted by email, and a partner rate sheet into D9. The one thing found: `svc-mcp` crash-looped because `mcp_flights.main` does not exist (the gateway runs the flight server in-process), so Compose now declares it with `replicas: 0`. Still not run: the Compose stack under load, and the `svc-mcp` container as its own service.
 - **The real model.** These tests start from tool calls the model has already made. Whether the model writes the note or reason is Khaled's canary runs.
 - **Ganna's K5 store and review queue.** These tests use a fake facts store. Wiring follows her PR (R-M7).
 - **One flaky test elsewhere.** One full-suite run failed once and did not reproduce in 25 reruns. It looks like the hex canary in Khaled's T-13 (RG-26); my tests use letters-only canaries.

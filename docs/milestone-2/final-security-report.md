@@ -94,7 +94,7 @@ C. SBOM and AI-BOM. D. Supply-chain remediation log. E. Runbook. F. Revised DFDs
 ## Before submitting
 
 - [x] Matrix: no blank rows; T-38 and T-39 added; C-26 used (T-22 row).
-- [x] Counts identical in README, system card, trust-boundary tests, demo script (9 Dec). [ ] Check the slides.
-- [ ] `docs/milestone-2/README.md` lists the real deliverables; README status updated.
+- [x] Counts identical in README, system card, trust-boundary tests, demo script (9 Dec). [x] Slides checked (10 Dec).
+- [x] `docs/milestone-2/README.md` lists the real deliverables; README status updated (10 Dec).
 - [ ] Page count of sections 1-9 is 30 or fewer.
-- [ ] Slides and demo script updated (10 minutes plus 5 of Q&A; three controls on canary inputs).
+- [x] Slides and demo script updated (10 Dec): 10 minutes plus 5 of Q&A; three controls on canary inputs (approval gate, rate sheet, receipt isolation).
