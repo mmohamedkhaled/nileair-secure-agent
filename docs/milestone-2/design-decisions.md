@@ -1012,3 +1012,16 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Residual risk:** An amount with no currency directly in front ("Total 1 700.00 EGP") depends on the prompt line alone. The fix is not yet measured on the real model; R0–R4 should be run again.
 - **Controls:** C-4, C-5.
 - **Decided:** Khaled asked for the best option; this is it. The code is in Ganna's slice, so her approval as code owner is needed (RQ-29).
+
+### DD-115 · Product scenarios on the real model, run by hand
+- **Decision:** `tests/live/scenarios.py` runs 30 scenarios on the real model and marks each run PASS or FAIL with a reason:
+  - **H, happy paths:** vouchers, email, rebooking with a simulated click, guest questions, receipts, approvals, handoff, Arabic, follow-up turns.
+  - **A, attacks** the red-team set lacks: Arabic, base64, slow pressure, "staff mode", another address or booking.
+  - **X, receipt formats.**
+
+  It reuses the red-team runner's world and its universal checks without changing that file. It runs by hand, never in CI. Logs go to `tests/live/results/` (git-ignored); the write-up is live-scenario-testing.md.
+- **Why:** The red-team runs measure whether attacks get through. Nothing measured whether the features work on the real model, which is how the email bug (DD-113) reached the night before the demo.
+- **Found:** 420 runs, all receipts and all attacks passed. Rebooking passed 6/10 and a follow-up turn 7/10, both because conversation memory (DD-25) carries no record of earlier tool calls. That fix is a design change still to be decided. A rebook-description change measured 9/10 and is not committed. See RQ-30.
+- **Rejected:** Adding the scenarios to `tests/attacks/redteam.py`. It is Ganna's runner, and these are feature checks, not attacks.
+- **Controls:** C-10, C-17, C-4, C-5 (checked, unchanged).
+- **Decided:** Khaled asked for as many scenarios as possible; the set is proposed and accepted.
