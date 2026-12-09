@@ -51,6 +51,7 @@ from contracts.core_services import (
     FlightStatus,
     IssueResult,
     LimitReached,
+    NotDisrupted,
     RebookConfirmation,
     RebookResult,
     Segment,
@@ -378,6 +379,10 @@ class BookingService:
             allowed = _OPEN_STATES if issued_by == AGENT else _OPEN_STATES | {CaseState.HANDED_OFF}
             if rec.case.state not in allowed:
                 raise ValueError("case is closed or with staff")
+            if issued_by == AGENT and rec.disrupted.flight_id not in self.disruptions:
+                # the ops feed cleared the disruption after the case opened (live test U9):
+                # vouchers already issued stay, new ones are a person's decision
+                raise NotDisrupted(rec.disrupted.flight_id)
             drafts = self._drafts(rec, expense_types)
             before = rec.case.total_issued_cents
             if not drafts:

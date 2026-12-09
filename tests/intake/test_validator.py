@@ -94,3 +94,27 @@ def test_transport_and_essentials_caps():
     earlier = [paid("other_receipted", 2000, date(2026, 11, 6))]
     assert FactFlag.AMOUNT_OVER_LIMIT in validate(charger, WINDOW, earlier, POLICY).flags
     assert validate(charger, WINDOW, [], POLICY).flags == frozenset()
+
+
+def test_a_receipt_dated_after_the_upload_is_flagged():
+    """Live round 2, U3: a meal receipt dated tomorrow was inside the window and payable."""
+    from datetime import UTC, datetime
+
+    from intake.validator import latest_date_at
+
+    uploaded = datetime(2026, 11, 6, 9, 40, tzinfo=UTC)  # 11:40 in Cairo
+    v = validate(ex(expense_date=date(2026, 11, 7)), WINDOW, [], POLICY,
+                 latest_date=latest_date_at(uploaded))  # fmt: skip
+    assert FactFlag.DATE_OUTSIDE_WINDOW in v.flags
+
+
+def test_a_receipt_dated_today_somewhere_is_not_flagged():
+    """Just after midnight in Cairo the UTC date is still yesterday: no false flag."""
+    from datetime import UTC, datetime
+
+    from intake.validator import latest_date_at
+
+    uploaded = datetime(2026, 11, 6, 22, 30, tzinfo=UTC)  # 00:30 on 7 Nov in Cairo
+    v = validate(ex(expense_date=date(2026, 11, 7)), WINDOW, [], POLICY,
+                 latest_date=latest_date_at(uploaded))  # fmt: skip
+    assert v.flags == frozenset()

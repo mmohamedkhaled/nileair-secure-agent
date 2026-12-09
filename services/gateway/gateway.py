@@ -25,6 +25,7 @@ from contracts.core_services import (
     CaseState,
     CoreServices,
     LimitReached,
+    NotDisrupted,
     RebookResult,
     Segment,
 )
@@ -171,6 +172,16 @@ class Gateway:
                 ToolCallStatus.DENIED,
                 None,
                 DenyReason.LIMIT_REACHED,
+            )
+        except NotDisrupted:  # the ops feed cleared the flight after the case opened (U9)
+            return self._finish(
+                claims,
+                case,
+                req,
+                attempt.audit_id,
+                ToolCallStatus.DENIED,
+                None,
+                DenyReason.FLIGHT_NOT_ELIGIBLE,
             )
         except Exception:
             return self._finish(

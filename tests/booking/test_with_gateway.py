@@ -8,10 +8,10 @@ from datetime import timedelta
 
 import pytest
 
-from booking.testing import DEP, LAYLA_CASE, LAYLA_PNR, NA419, FakeFacts, fact, world
+from booking.testing import DEP, LAYLA_CASE, LAYLA_PNR, NA417, NA419, FakeFacts, fact, world
 from contracts import token as k1
 from contracts.audit import Decision
-from contracts.core_services import CaseState
+from contracts.core_services import CaseState, FlightStatus
 from contracts.fakes.retrieval import FakeRetrieval, make_chunk
 from contracts.token import ToolName
 from contracts.tool_calls import ApprovalKind, DenyReason, ToolCallRequest, ToolCallStatus
@@ -112,6 +112,15 @@ def test_over_cap_needs_a_d5_decision_then_pays_the_computed_amount():
 def test_amounts_and_unknown_types_are_refused(args):
     s = Stack()
     assert s.call(ToolName.ISSUE_VOUCHER, args).reason == DenyReason.INVALID_ARGS
+    assert s.core.list_vouchers(LAYLA_CASE) == []
+
+
+def test_a_cleared_disruption_is_refused_as_not_eligible():
+    """Live round 2, U9: the ops feed sets NA-417 back to scheduled mid-conversation."""
+    s = Stack()
+    s.core.apply_ops_status(NA417, FlightStatus.SCHEDULED, s.now)
+    resp = s.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel"]})
+    assert (resp.status, resp.reason) == (DENIED, DenyReason.FLIGHT_NOT_ELIGIBLE)
     assert s.core.list_vouchers(LAYLA_CASE) == []
 
 

@@ -13,6 +13,7 @@ from contracts.core_services import (
     CoreServices,
     FlightStatus,
     LimitReached,
+    NotDisrupted,
 )
 from contracts.tool_calls import ExpenseType as E
 from notifier.sender import FakeTransport, Notifier
@@ -313,6 +314,25 @@ def test_ops_status_updates_bookings_and_disruptions(svc):
     assert svc.disruptions[NA417].status is FlightStatus.DELAYED
     svc.apply_ops_status(NA417, FlightStatus.SCHEDULED, when)
     assert NA417 not in svc.disruptions
+
+
+def test_no_new_agent_vouchers_once_the_disruption_is_cleared(svc):
+    """Live round 2, U9: after the ops feed set NA-417 back to scheduled, the agent still got
+    a hotel night. Vouchers already issued stay; new ones are a person's decision."""
+    first = svc.issue_vouchers(LAYLA_CASE, frozenset({E.MEAL}))
+    svc.apply_ops_status(NA417, FlightStatus.SCHEDULED, DEP)
+    with pytest.raises(NotDisrupted):
+        svc.issue_vouchers(LAYLA_CASE, frozenset({E.HOTEL}))
+    assert [ln.voucher_id for ln in svc.list_vouchers(LAYLA_CASE)] == [
+        ln.voucher_id for ln in first.lines
+    ]
+    staff = svc.issue_by_staff(LAYLA_CASE, frozenset({E.HOTEL}), staff_id="CS-07", supervisor=False)
+    assert staff.result.lines  # a person can still decide
+
+
+def test_a_delay_after_a_cancellation_keeps_the_case_disrupted(svc):
+    svc.apply_ops_status(NA417, FlightStatus.DELAYED, DEP)
+    assert svc.issue_vouchers(LAYLA_CASE, frozenset({E.MEAL})).lines  # still disrupted
 
 
 def test_loads_k7_fixtures_including_the_new_lists():

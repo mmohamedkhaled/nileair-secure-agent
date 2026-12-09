@@ -49,6 +49,11 @@ class LimitReached(Exception):
     """A hard limit that no approval lifts: the daily cap, or a second email on a case."""
 
 
+class NotDisrupted(Exception):
+    """The case's flight is no longer disrupted: the ops feed set it back to scheduled after
+    the case opened. The agent gets no new vouchers; staff still can (round-2 live test U9)."""
+
+
 class FlightStatus(StrEnum):
     SCHEDULED = "scheduled"
     DELAYED = "delayed"
