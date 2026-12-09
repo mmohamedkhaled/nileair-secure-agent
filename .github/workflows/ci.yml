@@ -120,14 +120,23 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/runtime"
           "$RUNNER_TEMP/runtime/bin/pip" install --require-hashes --no-deps -r requirements/runtime.txt
-      - name: Python SBOM (CycloneDX 1.6, with hashes and licences)
+      # The images with the embedding model (retrieval, intake, policy-ingest, model-fetch)
+      # install requirements/embeddings.txt instead (RG-33): torch and the model's packages
+      # need their own SBOM and licence check.
+      - name: Embeddings environment exactly as those images install it
+        run: |
+          python -m venv "$RUNNER_TEMP/embeddings"
+          "$RUNNER_TEMP/embeddings/bin/pip" install --require-hashes --no-deps -r requirements/embeddings.txt
+      - name: Python SBOMs (CycloneDX 1.6, with hashes and licences)
         run: |
           mkdir -p build/bom
           cyclonedx-py environment "$RUNNER_TEMP/runtime/bin/python" \
             --of JSON --spec-version 1.6 -o build/bom/sbom.cdx.json
+          cyclonedx-py environment "$RUNNER_TEMP/embeddings/bin/python" \
+            --of JSON --spec-version 1.6 -o build/bom/sbom-embeddings.cdx.json
       - name: AI-BOM and image BOM
         run: PYTHONPATH=packages python -m supplychain.bom --out build/bom
-      - name: Validate all three against the CycloneDX 1.6 schema
+      - name: Validate every BOM against the CycloneDX 1.6 schema
         run: |
           python - <<'EOF'
           import pathlib, sys
@@ -142,7 +151,9 @@ jobs:
           sys.exit(bad)
           EOF
       - name: Licence report (fails on GPL/AGPL in a runtime dependency)
-        run: PYTHONPATH=packages python -m supplychain.licenses build/bom/sbom.cdx.json
+        run: >
+          PYTHONPATH=packages python -m supplychain.licenses
+          build/bom/sbom.cdx.json build/bom/sbom-embeddings.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: sbom-aibom

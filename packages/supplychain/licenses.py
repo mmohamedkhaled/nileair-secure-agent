@@ -1,7 +1,10 @@
 """License report from the Python SBOM (M1 Section 10: "the SBOM license report in CI will
 confirm each one"). Owner: Rinal.
 
-    python -m supplychain.licenses build/bom/sbom.cdx.json
+    python -m supplychain.licenses build/bom/sbom.cdx.json build/bom/sbom-embeddings.cdx.json
+
+One report per SBOM: the runtime environment (every service image) and the embeddings
+environment (the images with torch, RG-33).
 
 The repository is MIT and public. A strong-copyleft licence (GPL, AGPL) in a runtime
 dependency fails the check; LGPL is allowed (we run it unmodified and distribute nothing:
@@ -42,7 +45,7 @@ def classify(names: list[str]) -> str:
     return "permissive"
 
 
-def report(sbom: dict) -> tuple[str, list[str]]:
+def report(sbom: dict, title: str = "SBOM") -> tuple[str, list[str]]:
     rows, blocked = [], []
     for c in sorted(sbom.get("components", []), key=lambda c: c.get("name", "").lower()):
         names = licences_of(c)
@@ -53,7 +56,7 @@ def report(sbom: dict) -> tuple[str, list[str]]:
         if kind == "strong-copyleft":
             blocked.append(c.get("name", "?"))
     head = [
-        "### License report (SBOM)",
+        f"### License report ({title})",
         "",
         "| Package | Version | Licence | Class |",
         "|---|---|---|---|",
@@ -63,12 +66,14 @@ def report(sbom: dict) -> tuple[str, list[str]]:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    sbom = json.loads(Path(args[0]).read_text(encoding="utf-8"))
-    text, blocked = report(sbom)
-    print(text)
-    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(summary, "a", encoding="utf-8") as f:
-            f.write(text)
+    blocked = []
+    for path in map(Path, args):
+        text, found = report(json.loads(path.read_text(encoding="utf-8")), path.name)
+        blocked += [f"{name} ({path.name})" for name in found]
+        print(text)
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write(text)
     if blocked:
         print(f"::error::strong-copyleft licence in runtime dependencies: {', '.join(blocked)}")
         return 1
