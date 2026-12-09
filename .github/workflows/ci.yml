@@ -214,14 +214,15 @@ jobs:
               print(("PASS " if ok else "FAIL ") + name)
           sys.exit(0 if all(checks.values()) else 1)
           EOF
-      - name: T-29 canary inside the sandbox (runs only once intake's test exists)
+      - name: T-29 canary and the parser child's confinement, inside the sandbox (RG-35)
         if: hashFiles('tests/verification/test_T29_parser_sandbox.py') != ''
         run: |
           docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges:true --user 10001:10001 \
             -v "$PWD/tests:/app/tests:ro" -v "$PWD/pyproject.toml:/app/pyproject.toml:ro" \
             nileair/parser-sandbox:verify \
-            python -m pytest -p no:cacheprovider tests/verification/test_T29_parser_sandbox.py -v
+            python -m pytest -p no:cacheprovider tests/verification/test_T29_parser_sandbox.py \
+              tests/infra/test_sandbox_confinement.py -v
 
   model-integrity:
     name: model checksum and ModelScan (T-20, T-25)

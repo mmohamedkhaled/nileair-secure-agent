@@ -77,3 +77,46 @@ def test_the_child_gets_no_secrets(monkeypatch):
 
 def test_worker_uses_the_same_interpreter():
     assert sys.executable
+
+
+def test_a_job_whose_upload_vanishes_fails_closed_and_the_loop_survives(boxes):
+    """RG-35 (a): intake deletes a timed-out job's .bin while the worker is reading it."""
+    inbox, outbox = boxes
+    submit(inbox, "job_0003abcd")
+    (inbox / "job_0003abcd.bin").unlink()
+    assert worker.run_job(inbox, outbox, "job_0003abcd", ECHO) == "job_0003abcd.failed"
+    assert (outbox / "job_0003abcd.failed").read_bytes() == b"bad_request"
+
+
+# Starts a helper that would outlive the parser, prints its PID and exits at once.
+LINGER = ("-c", "import json,subprocess,sys;"
+          "p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);"
+          "print(json.dumps({'helper':p.pid}))")  # fmt: skip
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups are POSIX")
+def test_a_helper_the_parser_started_dies_with_the_job(boxes):
+    """RG-35 (b): the child's whole process group is killed after the job."""
+    import os
+    import time
+
+    inbox, outbox = boxes
+    submit(inbox, "job_0004abcd")
+    assert worker.run_job(inbox, outbox, "job_0004abcd", LINGER) == "job_0004abcd.json"
+    helper = json.loads((outbox / "job_0004abcd.json").read_text())["helper"]
+    for _ in range(50):
+        try:
+            os.kill(helper, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    pytest.fail(f"helper {helper} outlived its job")
+
+
+def test_each_child_gets_a_private_temporary_folder_that_is_removed(boxes):
+    inbox, outbox = boxes
+    show_tmp = ("-c", "import json,os;print(json.dumps({'tmp':os.environ['TMPDIR']}))")
+    submit(inbox, "job_0005abcd")
+    worker.run_job(inbox, outbox, "job_0005abcd", show_tmp)
+    tmp = Path(json.loads((outbox / "job_0005abcd.json").read_text())["tmp"])
+    assert tmp.name.startswith("job-") and not tmp.exists()
