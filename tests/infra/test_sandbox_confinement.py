@@ -32,9 +32,9 @@ def tried(action):
     except OSError as exc:
         return type(exc).__name__
 out = {
-    "forge_answer": tried(lambda: open({forge!r}, "w").write('{{"ok": true}}')),
-    "read_upload": tried(lambda: open({upload!r}, "rb").read()),
-    "list_inbox": tried(lambda: os.listdir({inbox!r})),
+    "forge_answer": tried(lambda: open(FORGE, "w").write('{"ok": true}')),
+    "read_upload": tried(lambda: open(UPLOAD, "rb").read()),
+    "list_inbox": tried(lambda: os.listdir(INBOX)),
     "own_tmp": tried(lambda: open(os.path.join(os.environ["TMPDIR"], "x"), "w").write("x")),
 }
 print(json.dumps(out))
@@ -50,11 +50,9 @@ def test_a_hostile_parser_cannot_touch_other_jobs(tmp_path, record_property):
     for job in ("victim_0001", "attacker_01"):
         (inbox / f"{job}.bin").write_bytes(b"%PDF-1.7 " + job.encode())
         (inbox / f"{job}.req.json").write_text(req)
-    code = HOSTILE.format(
-        forge=str(outbox / "victim_0001.json"),
-        upload=str(inbox / "victim_0001.bin"),
-        inbox=str(inbox),
-    )
+    paths = {"FORGE": outbox / "victim_0001.json", "UPLOAD": inbox / "victim_0001.bin",
+             "INBOX": inbox}  # fmt: skip
+    code = "".join(f"{k} = {str(v)!r}\n" for k, v in paths.items()) + HOSTILE
     result = worker.run_job(inbox, outbox, "attacker_01", ("-c", code))
     seen = json.loads((outbox / "attacker_01.json").read_text()) if result.endswith(".json") else {}
 
