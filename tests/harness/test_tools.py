@@ -65,3 +65,9 @@ def test_send_email_names_exactly_the_notifiers_templates():
     description = DESCRIPTIONS[ToolName.SEND_EMAIL]
     for template_id in TEMPLATES:
         assert template_id in description
+
+
+def test_rebook_says_to_pass_the_flight_id_not_the_flight_number():
+    """Live runs (DD-116): the model sent "NA-419", the number, and the rebook was refused."""
+    description = DESCRIPTIONS[ToolName.REBOOK_PASSENGER]
+    assert "flight_id" in description and "not the flight number" in description

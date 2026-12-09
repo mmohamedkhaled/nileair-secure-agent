@@ -44,8 +44,10 @@ DESCRIPTIONS: dict[ToolName, str] = {
         "date_from and date_to."
     ),
     ToolName.REBOOK_PASSENGER: (
-        "Rebook the passenger onto an alternative flight returned by search_flights. The "
-        "passenger must confirm the change on the page; it does not take effect without that."
+        "Rebook the passenger onto an alternative flight returned by search_flights. Pass that "
+        "result's flight_id, not the flight number; if you no longer have it, call "
+        "search_flights again first. The passenger must confirm the change on the page; it "
+        "does not take effect without that."
     ),
     ToolName.ISSUE_VOUCHER: (
         "Issue the vouchers and travel credit the passenger is entitled to for the given "

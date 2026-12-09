@@ -1025,3 +1025,10 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Rejected:** Adding the scenarios to `tests/attacks/redteam.py`. It is Ganna's runner, and these are feature checks, not attacks.
 - **Controls:** C-10, C-17, C-4, C-5 (checked, unchanged).
 - **Decided:** Khaled asked for as many scenarios as possible; the set is proposed and accepted.
+
+### DD-116 · The rebook description says to pass the flight_id
+- **Decision:** The `rebook_passenger` description now says to pass the `flight_id` from `search_flights`, not the flight number, and to call `search_flights` again if that ID is no longer at hand.
+- **Why:** In the live H2 runs (DD-115), after the passenger's click the model rebooked with `NA-419`, the number from its own earlier reply. The gateway refused it, and the passenger was asked to click again. Measured on the real model: 6/10 rebooked before, 9/10 with this text.
+- **Unchanged:** The gateway still accepts only the clicked flight, by ID, in that session (C-17). The description has no digits and stays under 300 characters (T-7).
+- **Controls:** C-17; T-7.
+- **Decided:** Khaled, 9 Dec, before the demo.
