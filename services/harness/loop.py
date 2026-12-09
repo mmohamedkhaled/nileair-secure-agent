@@ -37,6 +37,7 @@ from pydantic import ValidationError
 
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import TOOL_ARGS, ToolCallRequest, ToolCallResponse, ToolCallStatus
+from harness.actions import action_record
 from harness.budget import RollingTokenMeter, budget_for, estimate_call_tokens
 from harness.context import build_context, tool_result_block
 from harness.memory import ConversationMemory
@@ -106,6 +107,7 @@ class ToolOutcome:
     tool: ToolName
     status: ToolCallStatus
     result: dict[str, Any] | None
+    reason: str | None = None  # the gateway's short reason, for the action record (DD-117)
 
 
 @dataclass(frozen=True)
@@ -247,7 +249,9 @@ class Harness:
             # No tool call: this is the final reply for the turn.
             if not reply.tool_calls:
                 text = reply.text.strip() or EMPTY_REPLY
-                self.memory.add(key, passenger_text, text, known)
+                self.memory.add(
+                    key, passenger_text, text, known, action_record(state.outcomes, known)
+                )
                 return TurnResult(text, tool_outcomes=tuple(state.outcomes))
 
             # 3.3: validate and execute each proposed call.
@@ -307,7 +311,7 @@ class Harness:
         except Exception:  # a result we can't safely prepare: a tool error, never a crash
             logger.warning("tool result unusable: tool=%s", tool.value)
             return _error_block(call.id, "tool unavailable", boundary), False
-        state.outcomes.append(ToolOutcome(tool, response.status, response.result))
+        state.outcomes.append(ToolOutcome(tool, response.status, response.result, response.reason))
         # needs_approval is a normal step, not an error (DD-37).
         ok = response.status in (ToolCallStatus.OK, ToolCallStatus.NEEDS_APPROVAL)
         return block, ok
@@ -328,7 +332,9 @@ class Harness:
         text = HANDOFF_MESSAGE if handed_off else CONTACT_STAFF_MESSAGE
         result = TurnResult(text, reason, handed_off, tuple(state.outcomes))
         self._stopped[session.memory_key] = result
-        self.memory.add(session.memory_key, passenger_text, text, known_values(session))
+        known = known_values(session)
+        record = action_record(state.outcomes, {**(known or {}), **_token_parts(token)} or None)
+        self.memory.add(session.memory_key, passenger_text, text, known, record)
         return result
 
     def _forget_idle_guests(self) -> None:

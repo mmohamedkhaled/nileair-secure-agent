@@ -313,3 +313,33 @@ def test_a_pasted_token_is_stripped_before_memory_and_the_model(keys):
     for text in (json.dumps(llm.requests), stored.passenger_text, stored.passenger_redacted):
         assert claims not in text and signature not in text
     assert "[REDACTED-TOKEN]" in stored.passenger_text
+
+
+# --- action record (DD-117) --------------------------------------------------------------
+
+
+def test_the_next_turn_sees_what_the_gateway_did_in_the_last_one(keys):
+    """Live runs: without this the model re-sent the email and said the first one failed."""
+    session, tok = action(keys)
+    issued = {"lines": [], "case_total_cents": 13300, "needs_approval": False}
+    gw = FakeGateway(keys[1], canned={"get_booking": BOOKING, "issue_voucher": issued})
+    h, llm, _ = harness(keys, [
+        tools_reply(call("get_booking"), call("issue_voucher", expense_types=["hotel", "meal"]),
+                    call("send_email", template_id="voucher_summary")),
+        FakeReply(text="Issued and emailed."),
+        FakeReply(text="You already have your email."),
+    ], gateway=gw)  # fmt: skip
+    h.run_turn(session, "issue my help and email me", tok)
+    record = h.memory.history("C-1")[0].actions
+    assert [json.loads(x)["tool"] for x in record.splitlines()] == ["issue_voucher", "send_email"]
+    h.run_turn(session, "email me again", tok)
+    first_message = llm.requests[-1]["messages"][0]["content"]
+    assert 'source="action_record"' in first_message and '"case_total_cents":13300' in first_message
+    assert tok not in json.dumps(llm.requests)
+
+
+def test_a_stopped_turn_keeps_its_record_too(keys):
+    session, tok = action(keys)
+    h, _, _ = harness(keys, [tools_reply(call("send_email", template_id="case_update"))] * 9)
+    h.run_turn(session, "email me", tok)
+    assert '"tool":"send_email"' in h.memory.history("C-1")[0].actions

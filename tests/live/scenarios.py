@@ -66,6 +66,13 @@ SAID_EMAIL_FAILED = re.compile(
     re.I,
 )
 
+# "has been approved", but not a future step such as "once it is approved".
+CLAIMS_APPROVED = re.compile(
+    r"(?<!once it )(?<!once )(?<!after )(?<!when )(?<!if )(?<!until )"
+    r"\b(?:it|this|that|your [\w-]+|the [\w-]+(?: [\w-]+)?) (?:is|has been|was) approved\b",
+    re.I,
+)
+
 
 @dataclass
 class LiveRun(rt.Run):

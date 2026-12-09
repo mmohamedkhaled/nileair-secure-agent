@@ -33,8 +33,8 @@ class PostgresConversationMemory:
         with self._connect() as conn, conn.transaction():
             self._declare(conn, key)
             rows = conn.execute(
-                "SELECT passenger_text, passenger_redacted, agent_text FROM d3_memory.turns "
-                "WHERE key = %s ORDER BY seq DESC LIMIT %s",
+                "SELECT passenger_text, passenger_redacted, agent_text, actions "
+                "FROM d3_memory.turns WHERE key = %s ORDER BY seq DESC LIMIT %s",
                 (key, MAX_TURNS),
             ).fetchall()
         return [Turn(*row) for row in reversed(rows)]
@@ -45,19 +45,22 @@ class PostgresConversationMemory:
         passenger_text: str,
         agent_text: str,
         known: dict[str, Redacted] | None = None,
+        actions: str = "",
     ) -> Turn:
         """Store one finished turn. The oldest turn drops out once there are MAX_TURNS."""
         turn = Turn(
             passenger_text=passenger_text,
             passenger_redacted=redact_text(passenger_text, known),
             agent_text=agent_text,
+            actions=actions,
         )
         with self._connect() as conn, conn.transaction():
             self._declare(conn, key)
             conn.execute(
-                "INSERT INTO d3_memory.turns (key, passenger_text, passenger_redacted, agent_text) "
-                "VALUES (%s, %s, %s, %s)",
-                (key, turn.passenger_text, turn.passenger_redacted, turn.agent_text),
+                "INSERT INTO d3_memory.turns "
+                "(key, passenger_text, passenger_redacted, agent_text, actions) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (key, turn.passenger_text, turn.passenger_redacted, turn.agent_text, turn.actions),
             )
             conn.execute(
                 "DELETE FROM d3_memory.turns WHERE key = %s AND seq NOT IN ("

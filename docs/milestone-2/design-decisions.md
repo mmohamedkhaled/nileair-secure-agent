@@ -1032,3 +1032,21 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Unchanged:** The gateway still accepts only the clicked flight, by ID, in that session (C-17). The description has no digits and stays under 300 characters (T-7).
 - **Controls:** C-17; T-7.
 - **Decided:** Khaled, 9 Dec, before the demo.
+
+### DD-117 · Each turn keeps an action record built from the gateway's answers
+- **Decision:** Conversation memory (D3) keeps, with each turn, an action record: one JSON line per gateway answer in that turn, giving the tool, status, short reason, and the result after the usual allow-list minimisation and redaction (`harness/actions.py`). Reads the model repeats every turn (booking, case facts, policy) are left out. In later turns, each record follows its passenger message as a spotlighted block with source `action_record`. The system prompt tells the model to trust these blocks over its own earlier replies, not to repeat an action that succeeded, and not to say it failed. In Postgres, migration `002_d3_actions.sql` adds a column `actions`, empty for existing rows.
+- **Why:** Memory kept only the passenger's text and the agent's replies (DD-25). In the live runs (DD-115), later turns lost track of what the agent had done:
+  - it issued vouchers again in 19 of 20 runs;
+  - it took back true statements ("no voucher was issued");
+  - it told the passenger a sent email had failed (15/20);
+  - it rebooked with a flight number it had written itself.
+- **Measured on the real model:**
+  - Rebooking (H2): 6/10 before, 10/10 with DD-116 and this.
+  - Demo followed by a flight question (H9): 7/10 before, 10/10 after.
+  - Three-turn email conversation: vouchers issued once in every run (before, 19 of 20 runs issued them again). Replies taking back vouchers: 11/20 before, 1/10 after. Replies claiming the sent email failed: 15/20 before, 0/10 after; every reply now says the first email was already sent.
+  - Attacks: the new A1–A6 (30 runs) and the multi-turn red-team scenarios M1, D8, D4, I4 and D10 (25 runs) gave 0 breaches.
+- **Security:** The record is built by code, from the gateway's answers only. No model or passenger text enters it, and minimisation already drops free-text fields such as flight remarks and K3's reason. It therefore opens no new injection channel (T-6, T-26). Wrapping neutralises anything that looks like a block tag. The gateway still enforces every limit, whatever the record says (C-1, C-8, C-10, C-17).
+- **Rejected:** Keeping the full tool-call history in memory (larger, and it would carry policy and partner text across turns). A new gateway "case status" tool (Khalil's slice, and an extra call every turn). Rewording the email description: two variants measured on 8 Dec left 19/20 and 4/10 wrong replies.
+- **Residual:** When the passenger asks for the email again, the model still tries once more and is refused (8/10). Its reply is now accurate. The Postgres memory tests run in CI only: there is no Postgres on the machine where this was written.
+- **Controls:** C-15, C-23; T-6, T-26.
+- **Decided:** Khaled, 9 Dec, before the demo.
