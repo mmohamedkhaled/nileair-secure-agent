@@ -15,13 +15,13 @@ import pytest
 from core_lab import SID, CoreLab, letter_canary, record
 
 import mcp_flights.server as mcp
-from mcp_flights.pin import PINNED_MANIFEST_SHA256
 from booking.testing import LAYLA_CASE, LAYLA_PNR, NA417, NA419
 from contracts.fakes.llm import FakeLLM, FakeReply, FakeToolCall
 from contracts.token import Mode, ToolName
 from contracts.tool_calls import ToolCallStatus
 from harness.loop import CaseSession, Harness
 from harness.tools import tool_schemas
+from mcp_flights.pin import PINNED_MANIFEST_SHA256
 
 ALL_TOOLS = frozenset(ToolName)
 WINDOW = {"date_from": "2026-11-06", "date_to": "2026-11-08"}

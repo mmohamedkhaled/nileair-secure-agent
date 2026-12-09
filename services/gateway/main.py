@@ -51,7 +51,8 @@ def build() -> FastAPI:
     )
     identity = read_secret(Secret.MCP_GATEWAY_IDENTITY)
     inventory = [s.model_dump(mode="json") for s in core.bookable_flights()]
-    flights = McpFlightsClient(FlightServer(inventory, core, identity), identity, PINNED_MANIFEST_SHA256)
+    server = FlightServer(inventory, core, identity)
+    flights = McpFlightsClient(server, identity, PINNED_MANIFEST_SHA256)
     gateway = Gateway(
         k1.load_public_key(secret_path(Secret.TOKEN_SIGNING_PUB)),
         core,

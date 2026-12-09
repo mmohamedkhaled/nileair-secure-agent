@@ -56,7 +56,11 @@ class TokenClaims(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     sid: str = Field(min_length=1, max_length=64, description="Session ID")
-    jti: str = Field(min_length=16, max_length=64, description="Unique token ID (revocation, audit linkage and counters; not single-use, RQ-25)")
+    jti: str = Field(
+        min_length=16,
+        max_length=64,
+        description="Unique token ID (revocation and audit linkage; not single-use, RQ-25)",
+    )
     mode: Mode
     case_id: str | None = Field(default=None, max_length=64)
     pnr: str | None = Field(default=None, pattern=r"^[A-Z0-9]{6}$")
