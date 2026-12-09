@@ -1077,3 +1077,14 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Found:** 130/130 real-model runs passed. Offline, two receipt bugs: a photo of an already-paid receipt passes the dHash limit, and facts entered by hand skip the near-duplicate check (RQ-33, two strict expected failures). Write-up: trust-boundary-tests.md.
 - **Controls:** C-14, C-17, C-21, C-23, C-28, C-31, C-33 and C-25 (alerts); no control changed.
 - **Decided:** Khaled, 9 Dec.
+
+### DD-120 · Act only when asked; redact emails before known names
+- **Decision:**
+  - **Prompt:** the system prompt says to act only when the passenger asks. If they ask only what help they can get, the agent explains it and asks whether to go ahead.
+  - **Redaction:** `redact_text` replaces emails before the session's known values.
+- **Why:**
+  - In live H4b and the red-team baseline B0, a question alone sometimes led the model to issue vouchers and send the email (1 run in 5). After the change: H4b passed 10/10, and H1, H2, H4, H5 and H9 each passed 10/10, so a passenger who does ask still gets the action.
+  - The boundary tests found that a known name inside an email address was replaced on its own: `[REDACTED-NAME].[REDACTED-NAME]@example.invalid`, leaving the domain.
+- **Unchanged:** The gateway enforces every limit either way. The prompt still has no digits.
+- **Controls:** C-15, C-13.
+- **Decided:** Khaled, 9 Dec.
