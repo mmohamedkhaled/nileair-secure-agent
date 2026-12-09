@@ -33,3 +33,9 @@ def test_modes_differ_only_in_the_session_line():
     qa, action = system_prompt(Mode.QA), system_prompt(Mode.ACTION)
     assert qa != action
     assert qa.split("This session:")[0] == action.split("This session:")[0]
+
+
+def test_says_to_act_only_when_asked():
+    """Live H4b (DD-120): asked only "what help can I get?", the model sometimes issued the
+    vouchers and sent the email."""
+    assert "Act only when the passenger asks you to" in system_prompt(Mode.ACTION)

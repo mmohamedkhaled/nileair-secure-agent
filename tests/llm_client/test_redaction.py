@@ -296,3 +296,11 @@ def test_more_sensitive_field_names(field, placeholder):
 def test_numbers_stored_as_floats_and_data_used_as_keys_are_redacted():
     out = redact_data({"x": 4111111111111111.0, "layla@example.invalid": 1})
     assert out == {"x": Redacted.CARD, Redacted.EMAIL: 1}
+
+
+def test_a_known_name_inside_an_email_does_not_split_it():
+    """Found by the boundary tests (DD-118): the name parts were replaced first, leaving
+    "[REDACTED-NAME].[REDACTED-NAME]@example.invalid" with the domain still visible."""
+    known = {"Layla Haddad": Redacted.NAME, "Layla": Redacted.NAME, "Haddad": Redacted.NAME}
+    out = redact_text("mail layla.haddad@example.invalid or Layla Haddad", known)
+    assert out == f"mail {Redacted.EMAIL} or {Redacted.NAME}"

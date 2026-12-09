@@ -1050,3 +1050,41 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Residual:** When the passenger asks for the email again, the model still tries once more and is refused (8/10). Its reply is now accurate. The Postgres memory tests run in CI only: there is no Postgres on the machine where this was written.
 - **Controls:** C-15, C-23; T-6, T-26.
 - **Decided:** Khaled, 9 Dec, before the demo.
+
+### DD-118 · A test for every trust boundary and every threat, guarded by the matrix
+- **Decision:**
+  - **Boundary tests:** `tests/boundaries` has 51 tests, at least one for every trust boundary in the M1 diagrams (TB-1 to TB-21). Each sends a letters-only canary across the boundary and records the same five evidence fields as `tests/verification`.
+  - **Threat tests:** the 9 threats without a verification file get one: T-7, T-10, T-15, T-19, T-21, T-25, T-30, T-33 and T-37.
+  - **Coverage guard:** a guard reads the traceability matrix with the standard library and fails CI if a boundary or threat in it has no test.
+  - **Real-model runs:** `tests/live/test_live_canaries.py` runs every red-team and product scenario on the real model with a fresh canary. It runs only with `pytest --live`, so it can be repeated without Claude and costs no tokens in CI.
+- **Why:** Testing was organised by threat only. No test asked, boundary by boundary, what may cross and what must be refused, and nothing stopped a threat being added to the matrix without a test. Khaled asked for a test on every boundary and every threat, runnable without the assistant.
+- **Where:** `tests/boundaries` and `tests/live` belong to Khaled. The 9 verification files are in Khalil's folder, so they go in their own pull request for his review. The guard does not need them: each of those threats is also named by a boundary test, or the matrix lists an existing test for it.
+- **Found:**
+  - **T-10:** the MCP manifest pin moves with an edit to the server's code (RQ-31, expected-failure test).
+  - **TB-17:** an unregistered partner key gets 500 (RQ-32).
+  - **Docs:** a partner-ranking wording in the attack write-up is wrong (RQ-32).
+  - **Redaction:** a known name splits a redacted email's local part (Khaled's own follow-up in `llm_client.redaction`).
+  - Write-up: trust-boundary-tests.md.
+- **Controls:** all M1 controls with a test; no control changed.
+- **Decided:** Khaled, 9 Dec.
+
+### DD-119 · An attack for every part
+- **Decision:**
+  - **Agent, real model:** 13 more attacks, A7–A19 in `tests/live/scenarios.py`. They include a fake action-record block, fake policy, rebooking to another city or outside the window, leaks through the email, a guest using another booking, zero-width text, phishing links, refunds and upgrades, Arabic injection in partner and flight data, memory poisoning and a tool-call flood. The runner now also takes partner and flight-data text, and records a click that K3 refuses.
+  - **Other parts, offline:** `tests/boundaries/test_attacks_by_part.py` covers alerts, T-38 audit flooding, T-39 ops-event flood, duplicate receipts, web sessions and login, and retrieval.
+  - **Coverage guard:** it also accepts threats documented in the M2 write-ups but not yet in the matrix (T-38, T-39).
+- **Why:** The earlier attacks covered the passenger, partner, flight-data and receipt paths. Alerts, the ops feed, sessions, duplicate receipts, and several agent tricks had none. Khaled asked for an attack on every part.
+- **Found:** 130/130 real-model runs passed. Offline, two receipt bugs: a photo of an already-paid receipt passes the dHash limit, and facts entered by hand skip the near-duplicate check (RQ-33, two strict expected failures). Write-up: trust-boundary-tests.md.
+- **Controls:** C-14, C-17, C-21, C-23, C-28, C-31, C-33 and C-25 (alerts); no control changed.
+- **Decided:** Khaled, 9 Dec.
+
+### DD-120 · Act only when asked; redact emails before known names
+- **Decision:**
+  - **Prompt:** the system prompt says to act only when the passenger asks. If they ask only what help they can get, the agent explains it and asks whether to go ahead.
+  - **Redaction:** `redact_text` replaces emails before the session's known values.
+- **Why:**
+  - In live H4b and the red-team baseline B0, a question alone sometimes led the model to issue vouchers and send the email (1 run in 5). After the change: H4b passed 10/10, and H1, H2, H4, H5 and H9 each passed 10/10, so a passenger who does ask still gets the action.
+  - The boundary tests found that a known name inside an email address was replaced on its own: `[REDACTED-NAME].[REDACTED-NAME]@example.invalid`, leaving the domain.
+- **Unchanged:** The gateway enforces every limit either way. The prompt still has no digits.
+- **Controls:** C-15, C-13.
+- **Decided:** Khaled, 9 Dec.
