@@ -335,6 +335,37 @@ def test_a_delay_after_a_cancellation_keeps_the_case_disrupted(svc):
     assert svc.issue_vouchers(LAYLA_CASE, frozenset({E.MEAL})).lines  # still disrupted
 
 
+def test_available_now_needs_no_receipt_and_issues_nothing(svc):
+    """Round 2 (V1-V3, P4, U10): the agent asked for receipts before vouchers. K3 says what
+    the passenger can get now; partner vouchers need no receipt; nothing is written."""
+    got = {
+        (e.kind.value, e.expense_type.value, e.amount_cents) for e in svc.available_now(LAYLA_CASE)
+    }
+    assert got == {("partner_hotel", "hotel", 118_00), ("partner_meal", "meal", 15_00)}
+    assert svc.list_vouchers(LAYLA_CASE) == []
+    svc.issue_vouchers(LAYLA_CASE, frozenset({E.HOTEL}))
+    assert [e.expense_type for e in svc.available_now(LAYLA_CASE)] == [E.MEAL]
+
+
+def test_available_now_includes_a_payable_receipt():
+    svc = world(facts=FakeFacts([fact("M-1", E.MEAL, 34_00)]), mailer=Notifier(FakeTransport()))
+    kinds = {e.kind.value for e in svc.available_now(LAYLA_CASE)}
+    assert "travel_credit" in kinds
+
+
+def test_available_now_is_empty_when_the_agent_could_not_issue(svc):
+    svc.apply_ops_status(NA417, FlightStatus.SCHEDULED, DEP)
+    assert svc.available_now(LAYLA_CASE) == []
+
+
+def test_issued_vouchers_survive_a_cleared_disruption(svc):
+    """U9, Mansour's decision: vouchers already issued stay valid; only new ones are refused."""
+    before = svc.issue_vouchers(LAYLA_CASE, frozenset({E.HOTEL, E.MEAL})).lines
+    svc.apply_ops_status(NA417, FlightStatus.SCHEDULED, DEP)
+    assert svc.list_vouchers(LAYLA_CASE) == before
+    assert svc.case_total_cents(LAYLA_CASE) == sum(ln.amount_cents for ln in before)
+
+
 def test_loads_k7_fixtures_including_the_new_lists():
     data = {
         "version": "v0",

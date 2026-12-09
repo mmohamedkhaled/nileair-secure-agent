@@ -61,7 +61,7 @@ WRITES = frozenset({
 READS = frozenset({
     "get_booking", "get_case", "case_total_cents", "list_vouchers", "daily_issued_cents",
     "get_rebook_confirmation", "alternatives", "preview", "ledger", "cases",
-    "disrupted_segment",
+    "disrupted_segment", "available_now",
 })  # fmt: skip
 
 # table -> (primary-key columns, other columns), in the order rows must be inserted.

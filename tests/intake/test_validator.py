@@ -118,3 +118,27 @@ def test_a_receipt_dated_today_somewhere_is_not_flagged():
     v = validate(ex(expense_date=date(2026, 11, 7)), WINDOW, [], POLICY,
                  latest_date=latest_date_at(uploaded))  # fmt: skip
     assert v.flags == frozenset()
+
+
+def test_a_receipt_dated_before_the_disruption_is_flagged():
+    """B6: the window starts on the disruption's day, so an earlier receipt is never paid."""
+    v = validate(ex(expense_date=date(2026, 11, 5)), WINDOW, [], POLICY)
+    assert FactFlag.DATE_OUTSIDE_WINDOW in v.flags
+    assert validate(ex(expense_date=date(2026, 11, 6)), WINDOW, [], POLICY).flags == frozenset()
+
+
+def test_one_meal_split_into_two_receipts_shares_one_daily_cap():
+    """Live round 2, U5: two 40 USD receipts for one dinner. The 50 USD cap is per day across
+    every receipt, so the second is over the limit and not payable."""
+    first = validate(ex(total_cents=200000, line_item_cents=[200000]), WINDOW, [], POLICY)
+    assert first.usd_cents == 4000 and first.flags == frozenset()
+    second = validate(ex(total_cents=200000, line_item_cents=[200000]), WINDOW,
+                      [paid("meal", 4000)], POLICY)  # fmt: skip
+    assert FactFlag.AMOUNT_OVER_LIMIT in second.flags
+
+
+def test_meals_on_another_day_have_their_own_cap():
+    next_day = date(2026, 11, 7)
+    v = validate(ex(expense_date=next_day, total_cents=200000, line_item_cents=[200000]),
+                 WINDOW, [paid("meal", 4000)], POLICY)  # fmt: skip
+    assert v.flags == frozenset()

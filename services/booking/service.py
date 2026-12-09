@@ -48,6 +48,7 @@ from contracts.core_services import (
     Case,
     CaseState,
     Eligibility,
+    Entitlement,
     FlightStatus,
     IssueResult,
     LimitReached,
@@ -255,6 +256,23 @@ class BookingService:
                 case_id=case.case_id,
                 reason=f"{record.status.value} flight {seg.flight_number}",
             )
+
+    def available_now(self, case_id: str) -> list[Entitlement]:
+        """What ``issue_vouchers`` would issue now for every expense type, without issuing it.
+        Partner vouchers need no receipt; travel credit appears only for payable receipt
+        facts. Empty once the case is closed or with staff, or the disruption was cleared."""
+        with self._lock:
+            rec = self._record(case_id)
+            if (
+                rec.case.state not in _OPEN_STATES
+                or rec.disrupted.flight_id not in self.disruptions
+            ):
+                return []
+            return [
+                Entitlement(kind=d.kind, expense_type=d.expense_type, partner_id=d.partner_id,
+                            amount_cents=d.amount_cents)
+                for d in self._drafts(rec, frozenset(ExpenseType))
+            ]  # fmt: skip
 
     def case_total_cents(self, case_id: str) -> int:
         with self._lock:

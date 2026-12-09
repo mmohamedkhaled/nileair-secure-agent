@@ -41,13 +41,15 @@ class Session:
     # The latest structured search_flights result: the only flights a passenger can
     # confirm (C-17, DD-83). Kept on the server, never taken from the model's text.
     flight_options: tuple[FlightOption, ...] = ()
+    # The passenger ticked "Email me a copy": only then does the token list send_email.
+    email_ok: bool = False
 
     def for_harness(self) -> CaseSession:
         """What the harness needs: the mode and case, plus values it must redact."""
         return CaseSession(
             session_id=self.session_id,
             mode=self.mode,
-            allowed_tools=tools_for(self.mode),
+            allowed_tools=tools_for(self.mode, email_ok=self.email_ok),
             case_id=self.case_id,
             pnr=self.pnr,
             passenger_name=self.passenger_name,

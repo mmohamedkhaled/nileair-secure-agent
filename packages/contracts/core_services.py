@@ -120,6 +120,16 @@ class VoucherLine(BaseModel):
     issued_by: str | None = None  # "agent", or the staff ID from the dashboard session
 
 
+class Entitlement(BaseModel):
+    """One voucher or repayment the passenger can get right now: what ``issue_vouchers``
+    would issue for this expense type, without issuing it (round 2: V1-V3, P4, U10)."""
+
+    kind: VoucherKind
+    expense_type: ExpenseType
+    partner_id: str | None = None
+    amount_cents: int = Field(ge=0)
+
+
 class IssueResult(BaseModel):
     lines: list[VoucherLine]
     case_total_cents: int
@@ -153,6 +163,7 @@ class CoreServices(Protocol):
         self, case_id: str, expense_types: frozenset[ExpenseType], approved: bool = False
     ) -> IssueResult: ...  # approved=True is set only by the gateway, from D5 (C-8)
     def case_total_cents(self, case_id: str) -> int: ...
+    def available_now(self, case_id: str) -> list[Entitlement]: ...  # read only, no receipt needed
     def hand_off(self, case_id: str) -> Case: ...  # R-M5(c): the gateway's handoff, and staff
     def list_vouchers(self, case_id: str) -> list[VoucherLine]: ...  # RQ-07: ledger, oldest first
     def daily_issued_cents(self, day: date) -> int: ...  # R-07: agent-issued, all cases, UTC day

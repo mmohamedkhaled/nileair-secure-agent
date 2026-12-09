@@ -41,6 +41,7 @@ from harness.actions import action_record
 from harness.budget import RollingTokenMeter, budget_for, estimate_call_tokens
 from harness.context import build_context, tool_result_block
 from harness.memory import ConversationMemory
+from harness.reply_checks import check_reply
 from harness.spotlight import Source, spotlight
 from llm_client.interface import LLMClient, LLMError, ProviderUnavailable, ToolCall
 from llm_client.redaction import Redacted, redact_messages
@@ -116,6 +117,7 @@ class TurnResult:
     stop_reason: StopReason = StopReason.NONE
     handed_off: bool = False
     tool_outcomes: tuple[ToolOutcome, ...] = ()
+    flags: tuple[str, ...] = ()  # harness.reply_checks: what the reply check changed or found
 
 
 class Gateway(Protocol):
@@ -249,10 +251,13 @@ class Harness:
             # No tool call: this is the final reply for the turn.
             if not reply.tool_calls:
                 text = reply.text.strip() or EMPTY_REPLY
+                text, flags = check_reply(text, state.outcomes, passenger_text)  # round 2
+                for flag in flags:
+                    logger.warning("reply flagged: %s mode=%s", flag, session.mode.value)
                 self.memory.add(
                     key, passenger_text, text, known, action_record(state.outcomes, known)
                 )
-                return TurnResult(text, tool_outcomes=tuple(state.outcomes))
+                return TurnResult(text, tool_outcomes=tuple(state.outcomes), flags=flags)
 
             # 3.3: validate and execute each proposed call.
             results = []

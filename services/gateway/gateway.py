@@ -51,6 +51,7 @@ _READ = {
     ToolName.SEARCH_POLICY,
     ToolName.GET_BOOKING,
     ToolName.GET_CASE_FACTS,
+    ToolName.GET_ENTITLEMENTS,
     ToolName.SEARCH_FLIGHTS,
 }
 _ANY = {ToolName.REQUEST_APPROVAL, ToolName.HANDOFF_TO_HUMAN}
@@ -233,6 +234,13 @@ class Gateway:
                         {k: v for k, v in f.model_dump(mode="json").items() if k in keep}
                         for f in facts
                     ]
+                }
+            case ToolName.GET_ENTITLEMENTS:  # computed by K3's rules: no receipt needed
+                return ok, {
+                    "available": [
+                        e.model_dump(mode="json") for e in self.core.available_now(case.case_id)
+                    ],
+                    "case_total_cents": self.core.case_total_cents(case.case_id),
                 }
             case ToolName.SEARCH_FLIGHTS:
                 return ok, {"flights": self._search_flights(claims, args)}

@@ -39,6 +39,11 @@ DESCRIPTIONS: dict[ToolName, str] = {
         "Get the validated receipt facts for this case: expense type, amount, currency and "
         "date. Takes no arguments."
     ),
+    ToolName.GET_ENTITLEMENTS: (
+        "List what the passenger can get right now under NileAir's rules: partner hotel and "
+        "meal vouchers (no receipt needed) and repayment of validated receipts, with amounts. "
+        "Takes no arguments."
+    ),
     ToolName.SEARCH_FLIGHTS: (
         "List alternative flights on the passenger's booked route that depart between "
         "date_from and date_to."

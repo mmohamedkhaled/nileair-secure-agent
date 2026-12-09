@@ -171,9 +171,18 @@ class ReceiptReview:
             latest_date=latest_date_at(record.received_at),
         )
         flags = set(checked.flags)
-        if any(  # the same file already became a fact: never pay it twice (review I-2)
-            other.upload_id != upload_id and other.fact_id and other.sha256 == record.sha256
-            for other in self.uploads.by_sha256(record.sha256)
+        if any(  # the same receipt already became a fact: never pay it twice (review I-2)
+            other.upload_id != upload_id
+            and other.fact_id
+            and (
+                other.sha256 == record.sha256
+                or (  # a re-saved or re-photographed copy: the pipeline's dHash rule (C-34)
+                    record.dhash is not None
+                    and other.dhash is not None
+                    and hamming(record.dhash, other.dhash) <= DHASH_MAX_DISTANCE
+                )
+            )
+            for other in self.uploads.all()
         ):
             flags.add(FactFlag.DUPLICATE)
         fact = CaseFact(
