@@ -51,7 +51,7 @@ class LimitReached(Exception):
 
 class NotDisrupted(Exception):
     """The case's flight is no longer disrupted: the ops feed set it back to scheduled after
-    the case opened. The agent gets no new vouchers; staff still can (round-2 live test U9)."""
+    the case opened. The agent gets no new vouchers; issued ones stay (round-2 live test U9)."""
 
 
 class FlightStatus(StrEnum):

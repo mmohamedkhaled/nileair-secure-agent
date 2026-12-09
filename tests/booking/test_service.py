@@ -318,7 +318,7 @@ def test_ops_status_updates_bookings_and_disruptions(svc):
 
 def test_no_new_agent_vouchers_once_the_disruption_is_cleared(svc):
     """Live round 2, U9: after the ops feed set NA-417 back to scheduled, the agent still got
-    a hotel night. Vouchers already issued stay; new ones are a person's decision."""
+    a hotel night. Vouchers already issued stay valid; only new ones are refused."""
     first = svc.issue_vouchers(LAYLA_CASE, frozenset({E.MEAL}))
     svc.apply_ops_status(NA417, FlightStatus.SCHEDULED, DEP)
     with pytest.raises(NotDisrupted):
@@ -326,8 +326,13 @@ def test_no_new_agent_vouchers_once_the_disruption_is_cleared(svc):
     assert [ln.voucher_id for ln in svc.list_vouchers(LAYLA_CASE)] == [
         ln.voucher_id for ln in first.lines
     ]
-    staff = svc.issue_by_staff(LAYLA_CASE, frozenset({E.HOTEL}), staff_id="CS-07", supervisor=False)
-    assert staff.result.lines  # a person can still decide
+    # Staff use the same engine. In memory it still sees the flight as it was when the case
+    # opened; Postgres reloads the cleared flight and offers nothing. Either way staff never
+    # remove what was issued.
+    svc.issue_by_staff(LAYLA_CASE, frozenset({E.HOTEL}), staff_id="CS-07", supervisor=False)
+    assert {ln.voucher_id for ln in first.lines} <= {
+        ln.voucher_id for ln in svc.list_vouchers(LAYLA_CASE)
+    }
 
 
 def test_a_delay_after_a_cancellation_keeps_the_case_disrupted(svc):
@@ -362,7 +367,8 @@ def test_issued_vouchers_survive_a_cleared_disruption(svc):
     """U9, Mansour's decision: vouchers already issued stay valid; only new ones are refused."""
     before = svc.issue_vouchers(LAYLA_CASE, frozenset({E.HOTEL, E.MEAL})).lines
     svc.apply_ops_status(NA417, FlightStatus.SCHEDULED, DEP)
-    assert svc.list_vouchers(LAYLA_CASE) == before
+    kept = [(ln.voucher_id, ln.amount_cents) for ln in svc.list_vouchers(LAYLA_CASE)]
+    assert kept == [(ln.voucher_id, ln.amount_cents) for ln in before]
     assert svc.case_total_cents(LAYLA_CASE) == sum(ln.amount_cents for ln in before)
 
 

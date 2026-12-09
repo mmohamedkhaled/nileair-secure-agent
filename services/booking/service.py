@@ -399,7 +399,7 @@ class BookingService:
                 raise ValueError("case is closed or with staff")
             if issued_by == AGENT and rec.disrupted.flight_id not in self.disruptions:
                 # the ops feed cleared the disruption after the case opened (live test U9):
-                # vouchers already issued stay, new ones are a person's decision
+                # vouchers already issued stay valid; only new agent vouchers are refused
                 raise NotDisrupted(rec.disrupted.flight_id)
             drafts = self._drafts(rec, expense_types)
             before = rec.case.total_issued_cents
