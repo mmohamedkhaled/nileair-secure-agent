@@ -7,13 +7,13 @@ Every alert links to one section of this page. The anchors are fixed: `services/
 
 ## What is watched and how
 
-`svc-alerts` (`python -m alerts.runner`) runs as the database role `svc_alerts`, which has SELECT on the audit log and nothing else in it. Every 30 seconds it:
+`svc-alerts` (`python -m alerts.runner`) runs as the database role `svc_alerts`. It may SELECT the audit log, SELECT one view of the voucher ledger (the day's total, never the rows), and write its own schema `alerts_state`; nothing else. Every 30 seconds it:
 
 1. reads new rows of `d6_audit.events` (K6) and turns each into a signal:
    - an outcome row (`detail` starting with "result of") for `issue_voucher`, `request_approval` or `handoff_to_human`;
    - any row with status `denied`, which counts as a rejected call;
-2. reads new `intake.hidden_text_flag` lines from intake's event log (RG-23);
-3. reads the day's voucher spend, once the booking service exposes it (RQ-07);
+2. reads new `intake.hidden_text_flag` lines from intake's event log, `/events/intake.jsonl` on the `intake_events` volume, mounted read-only (RG-23, R-05b);
+3. reads the day's agent-issued voucher total from `d42_ledger.daily_agent_totals` (R-07) and compares it with K3's daily cap;
 4. recomputes the whole hash chain, checks that it still contains the last exported head, and exports the new head to `alerts_state.audit_heads`. The gateway cannot write there.
 
 The sliding-window rules count signals per system, per case or per session. Each rule fires **once per window per key**, so a flood produces one alert, not thousands. Alerts go to two places:
@@ -126,22 +126,25 @@ Every incident gets a short record: alert, time, who responded, what was found, 
 
 ## Provider spend caps
 
-C-14's last line of defence: the Anthropic account and each API key have a hard monthly limit. A runaway loop or a stolen key then costs at most that limit, whatever our own code does (RQ-18).
+C-14's last line of defence: the model provider's account and each API key have a hard monthly limit. A runaway loop or a stolen key then costs at most that limit, whatever our own code does (RQ-18).
 
-**Status: not yet set.** This is a manual step in the Anthropic Console, by whoever administers the team's account:
+Two providers are configured (`NILEAIR_LLM_PROVIDER`, Khaled's `llm_client.settings`). Compose uses **Z.AI (GLM)** by default; Anthropic is the alternative. Cap the account Compose actually uses first, and cap the other too if its keys exist at all. Z.AI: set the account's spending limit in its console if one is offered; otherwise keep the account on prepaid credit with automatic top-up off, so the balance is the cap. The steps below are written for the Anthropic Console; follow the same steps in Z.AI's console.
+
+**Status: not yet set (checked 9 Dec 2026).** This is a manual step in the provider's console, by whoever administers the team's account:
 
 1. In the Console, open the organization's **Limits** (billing) settings. Set a monthly spend limit for the organization; for the course, a small amount covering the demo and the model-level runs is enough.
 2. Use two separate API keys, as K8 already assumes:
    - `anthropic_agent_api_key` for the harness;
    - `anthropic_extractor_api_key` for intake.
 
-   Put them in a workspace with its own spend limit if the account offers one, so that one key cannot exhaust the other's budget.
+   The secret files keep these names whichever provider is selected: with Z.AI, they hold the Z.AI keys. Put them in a workspace with its own spend limit if the account offers one, so that one key cannot exhaust the other's budget.
 3. Turn on the Console's usage notification emails. The address should be a supervisor's, not a personal one.
 4. Record the limits and the date set here, and in the traceability matrix (row T-14 / C-14).
 
 | Setting | Value | Set by, date |
 |---|---|---|
-| Organization monthly limit | | |
+| Z.AI: account limit or prepaid balance, top-up off | | |
+| Organization monthly limit (Anthropic) | | |
 | Agent key: workspace or key limit | | |
 | Extractor key: workspace or key limit | | |
 | Usage notifications go to | | |

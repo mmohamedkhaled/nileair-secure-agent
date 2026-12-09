@@ -65,7 +65,7 @@ Status keys:
 |---|---|---|---|---|
 | T-7 Prompt and tool schemas extracted | 10 Medium | They hold no secrets; the $200 threshold is published policy | Product Owner | Before any production use |
 | T-37 Provider outage | 9 Medium | No second provider this milestone; every case falls back to staff | Product Owner | When a second provider is approved |
-| T-38 Calls with no valid token have no per-source cap | 6 Medium | The gateway cannot see addresses; the cap belongs at the reverse proxy | Product Owner, with Rinal | When the proxy cap is built |
+| T-38 Calls with no valid token have no per-source cap | 6 Medium | The gateway cannot see addresses; the cap belongs at the reverse proxy | Product Owner, with Rinal | Rinal, 9 Dec: the gateway is not published, and the edge proxy already caps each client at 10 requests/s (burst 20) and 20 connections (RQ-24). Khalil to decide whether that lowers this to Low ([Rinal's answer](requests-for-other-owners-rinal.md#answer-to-khalils-t-38-residual)) |
 | Audit store as a single point of failure | — | Fail closed is intended (C-33); passengers fall back to staff | Product Owner | With the Postgres audit sink |
 | Daily $5,000 cap stops the agent on a storm day | — | The cap is hard by design (BO-5). Staff can still issue vouchers, and the alert fires first | Product Owner | After the first real storm exercise |
 
@@ -77,9 +77,9 @@ These are new, or sharper than M1 said. Each has an owner and a next step.
 |---|---|---|---|
 | Approval is bound to the case, not to an amount: one approval lets one later request go over $200 | Medium | Khalil, Mansour | **Partly closed:** the supervisor now sees "if approved, total at most $X", computed by the engine. Next: put the pending total into the D5 item and pay at most that |
 | K3 is in process only; on the network it would need a service identity, or any container could pass `approved=True` | Medium (latent) | Mansour, Rinal | R-M4: service identity before K3 goes on HTTP |
-| Stores in memory; SQL schemas and grants written but not run | Medium | Rinal, Mansour | R-M4: run the migrations and test again on Postgres |
+| Stores in memory; SQL schemas and grants written but not run | Closed, 8 Dec | Rinal, Mansour | The `db-migrate` job runs every service's SQL before the services start (#17), and the Postgres tests run in CI on every build |
 | Handed-off state in two places (D5 flag, K3 state) | Low | Khalil | **Partly closed:** the gateway now calls K3 `hand_off` (R-M5(c)). If that call fails, D5 still blocks the agent |
-| `svc_staff` cannot yet write staff audit rows in Postgres | Medium | Rinal | R-M4(d) |
+| `svc_staff` cannot yet write staff audit rows in Postgres | Closed, 8 Dec | Rinal | R-M4(d): `services/staff/sql/002_staff_audit.sql` grants INSERT only; the append-only trigger still refuses UPDATE and DELETE |
 | Per-process limits (revocation, counters, login backoff, staff sessions) multiply with workers | Low | Khalil, Khaled, Mansour | One worker each until they move to Postgres |
 | A supervisor can still read any case, with a reason | Medium (T-35's planned residual) | Product Owner | Review unmask reasons in the weekly audit check (runbook) |
 | A note can still mislead in words | Medium (T-12's planned residual) | Product Owner | The footer tells passengers where real links live |

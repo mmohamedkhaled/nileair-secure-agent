@@ -106,6 +106,10 @@ def redact_text(text: str, known: dict[str, Redacted] | None = None) -> str:
     letter case, which catches formats the patterns would miss.
     """
     text = unicodedata.normalize("NFKC", text)
+    # Emails first: a known name inside an address ("layla.haddad@...") would otherwise be
+    # replaced on its own and leave the rest of the address, domain included, unmatched.
+    text = _EMAIL.sub(Redacted.EMAIL, text)
+    text = _EMAIL_WORDS.sub(Redacted.EMAIL, text)
     for value, placeholder in (known or {}).items():
         value = unicodedata.normalize("NFKC", value)
         if placeholder is Redacted.NAME:
@@ -114,8 +118,6 @@ def redact_text(text: str, known: dict[str, Redacted] | None = None) -> str:
                 text = re.sub(pattern, placeholder, text, flags=re.I)
         elif len(value) >= _MIN_KNOWN_LENGTH:
             text = re.sub(re.escape(value), placeholder, text, flags=re.I)
-    text = _EMAIL.sub(Redacted.EMAIL, text)
-    text = _EMAIL_WORDS.sub(Redacted.EMAIL, text)
     text = _CARD.sub(_card_or_keep, text)
     text = _NATIONAL_ID.sub(Redacted.ID, text)
     text = _AFTER_PASSPORT.sub(lambda m: m.group(1) + Redacted.ID, text)

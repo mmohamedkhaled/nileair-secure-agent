@@ -25,8 +25,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from alerts.signals import Kind, Signal
+from contracts.core_services import DAILY_CAP_CENTS  # $5,000 a day (BO-5): K3's own cap
 
-DAILY_CAP_CENTS = 500_000  # $5,000 a day, all cases (BO-5, C-2)
 RUNBOOK = "docs/milestone-2/runbook-monitoring-and-incidents.md"
 
 

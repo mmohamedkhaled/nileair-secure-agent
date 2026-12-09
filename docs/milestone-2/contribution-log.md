@@ -10,7 +10,7 @@ Compiled by Mohamed Mansour on 7 Dec 2026 from the work plan and `git log --all`
 | Mohamed Khaled | Agent & LLM | Web app and sign-in (C-13, C-37), harness and memory, LLM client and model settings, link and PII handling (C-9, C-15); tests T-1, T-8, T-13, T-14, T-32, T-36; design decisions log | main | 41 |
 | Mohamed Khalil | Security Architect | Tool gateway (C-1, C-8, C-31, C-35), MCP flight server (C-16), D5 store, hash-chained audit log (C-24, C-33); tests T-2, T-6, T-9, T-11, T-26, T-31, T-34; threat-model revision, audit-trail design, matrix reconciliation; review of Khaled's requests and of teammates' pull requests; meal-voucher fix | `khalil/*` | 11 |
 | Ganna | Data & Retrieval | K5 and K7 extensions and seed fixtures; receipt intake with the parser sandbox, extractor and validator (C-4, C-5, C-6, C-34); retrieval with the C-7 merge; partner uploads; staff receipt review; tests T-3, T-4, T-5, T-22, T-27, T-28, T-29 | `ganna/*` | 32 |
-| Rinal | Platform & DevSecOps | Compose, database roles, secrets (K8), parser sandbox container; CI gates, pinning, SBOM and AI-BOM (C-19, C-20, C-27, C-38); alerts and audit-head export (C-25, C-33); tests T-20, T-23, T-24 (and changes to T-13, T-14, T-36); remediation log, runbook | `rinal/*` | 20 |
+| Rinal | Platform & DevSecOps | K8 runtime contract, Compose, database roles, secrets, parser sandbox container with Landlock confinement of each parser child (C-29, RG-35); CI gates, pinning, release cooldown, admission check, licence gate, SBOM and AI-BOM (C-19, C-20, C-27, C-38); model checksum loader and the model-fetch job, CPU-only embedding images (RG-33); alerts on the real audit log, intake events and the day's spend, audit-head export (C-25, C-33); psycopg; tests T-20, T-23, T-24 (and changes to T-13, T-14, T-36); remediation log (Appendix D), pipeline security, runbook. Ganna wired much of Compose and the secrets for the Postgres move in #17 | `rinal/*` | 23 (9 Dec, 18 on `main`) |
 
 ## 2. How we worked
 
@@ -41,3 +41,8 @@ Compiled by Mohamed Mansour on 7 Dec 2026 from the work plan and `git log --all`
   5. **Say what an approval approves.** Our approval is bound to the case, not to an amount. M1 should have defined the approval object before we built around it.
 - Ganna:
 - Rinal:
+  1. **Test a control where it runs.** The T-29 canary and the confinement test run inside the sandbox image, not on the CI runner. Writing the confinement test found a fault the unit tests missed: a helper process holding the parser's output open made every job wait for the 30-second timeout.
+  2. **One scanner is not a control.** ModelScan skipped a pickle named `.bin` (RL-11). What held was the loader refusing every file type except JSON, text and safetensors, with the scanner as a second check.
+  3. **Real infrastructure finds what fakes cannot.** The audit hash chain broke only against a real Postgres whose time zone was not UTC: the same instant read back as `+02:00` instead of `Z`. Every service connection now forces UTC, and a test runs with the database set to Cairo time.
+  4. **Defaults pull in more than you asked for.** PyPI's Linux `torch` brought 18 CUDA packages and about 3 GB that no CPU container runs (RL-13). Each one is something to trust, scan and update, so read the lock diff, not only the line you added.
+  5. **Status columns go stale.** Several requests to this slice were done by a teammate overnight, and others' "Open" items were already done on `main`. Before reporting, check each status against `main`, not against the request file.

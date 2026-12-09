@@ -31,6 +31,7 @@ def test_clean_receipt_becomes_a_payable_usd_fact():
     assert pipe.facts.payable_facts(CASE) == [fact]
     assert pipe.raw.get(f"{out.upload_id}/preview.png").startswith(b"\x89PNG")
     assert "Lotus Terminal Cafe" in pipe.last_extractor_input
+    assert "EGP 1700.00" in llm.requests[0]["messages"][0]["content"]  # thousands joined
 
 
 def test_rejections_by_size_type_and_pages():

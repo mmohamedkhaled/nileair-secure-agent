@@ -38,6 +38,7 @@ class Source(StrEnum):
     PARTNER = "partner"  # CW-3, hotel and meal-outlet listings (lower trust)
     CASE_FACTS = "case_facts"  # CW-4, validated receipt facts
     TOOL_RESULT = "tool_result"  # CW-5, any other gateway result
+    ACTION_RECORD = "action_record"  # CW-7: what the gateway did in an earlier turn (DD-117)
 
 
 def new_boundary() -> str:

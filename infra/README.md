@@ -27,7 +27,8 @@ docker compose -f infra/compose.yaml --profile app up -d   # plus every service 
 | `postgres/init/10-roles.sh` | Roles, schemas, grants, append-only audit table; runs on first start |
 | `nginx/nginx.conf` | Reverse proxy in front of the web app (real client IP, body limits, per-IP rate limit) |
 | `scripts/make-secrets.sh` | Creates every secret file |
-| `scripts/lock.sh` | Regenerates the hash-pinned lock and requirements (`--check` in CI) |
+| `scripts/lock.sh` | Regenerates the hash-pinned lock and requirements, `embeddings.txt` included (`--check` in CI) |
+| `scripts/demo-supply-chain.sh` | Demo segment 6: the pin check before and after, the T-20/T-23/T-24 canaries, the AI-BOM (no Docker, no network) |
 
 ## Secrets (C-38)
 

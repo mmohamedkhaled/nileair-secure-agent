@@ -3,7 +3,7 @@
 import json
 
 from contracts.fakes.llm import FakeLLM, FakeReply
-from intake.extractor import build_user_message, extract
+from intake.extractor import build_user_message, extract, join_spaced_thousands
 from intake.models import Reason
 from intake.schema import RECEIPT_SCHEMA
 from llm_client.interface import ProviderUnavailable
@@ -75,3 +75,19 @@ def test_unreadable_and_outage():
 def test_a_reply_that_is_not_json_goes_to_review():
     llm = FakeLLM(script=[FakeReply(text="Sure! The total is 199.")])
     assert extract(llm, "x").reason is Reason.EXTRACTOR_FAILED
+
+
+def test_thousands_split_by_a_space_are_joined_after_a_currency():
+    """glm-5.3-flash read "EGP 1 700.00" as 700.00 (real-model attack runs, 8 Dec)."""
+    assert join_spaced_thousands("Total EGP 1 700.00") == "Total EGP 1700.00"
+    assert join_spaced_thousands("USD1 250.50 / EUR 12 345 678.00") == (
+        "USD1250.50 / EUR 12345678.00"
+    )
+    assert "Total EGP 1700.00" in build_user_message("Total EGP 1 700.00")
+
+
+def test_a_quantity_before_a_price_is_left_alone():
+    """Joining "2 450.00" (2 items at 450.00) would turn it into 2450.00: an overpayment."""
+    for text in ["Qty 2 450.00", "Dinner 1 700.00", "SALE 2 450.00", "EGP 1 700.005",
+                 "Date 2026-11-06 21:05", "EGP 1 70.00"]:  # fmt: skip
+        assert join_spaced_thousands(text) == text
