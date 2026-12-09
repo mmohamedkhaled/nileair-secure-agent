@@ -16,7 +16,7 @@ import pytest
 
 from alerts.audit_head import Head, check_chain
 from alerts.engine import AlertEngine
-from alerts.runner import Monitor, PostgresAuditSource, PostgresHeadStore
+from alerts.runner import Monitor, PostgresAuditSource, PostgresHeadStore, PostgresSpendSource
 from contracts.runtime import Service, database_conninfo, read_secret
 from contracts.token import Mode, ToolName
 
@@ -106,3 +106,41 @@ def test_the_roles_keep_the_log_append_only(db):
             al.execute("DELETE FROM d6_audit.events")
     with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
         db.execute("DELETE FROM d6_audit.events")  # even the superuser, while triggers are on
+
+
+def test_spend_alerts_read_the_day_total_from_the_view_only(db):
+    """R-07: svc-alerts reads Mansour's daily_agent_totals view, never the ledger rows."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from pgtest import migrated
+
+    migrated()
+    db.execute("SET session_replication_role = replica")
+    db.execute("DELETE FROM d42_ledger.vouchers")
+    db.execute("SET session_replication_role = DEFAULT")
+    rows = [  # (id, cents, issued_by, days ago): only today's agent lines count
+        ("V-AAAAAAAAAA", 14000, "agent", 0),
+        ("V-BBBBBBBBBB", 4000, "agent", 0),
+        ("V-CCCCCCCCCC", 14000, "SUP-01", 0),  # staff-issued: not automated spend
+        ("V-DDDDDDDDDD", 14000, "agent", 1),  # yesterday
+    ]
+    for vid, cents, by, ago in rows:
+        db.execute(
+            "INSERT INTO d42_ledger.vouchers (voucher_id, case_id, kind, expense_type,"
+            " amount_cents, service_day, issued_at, issued_by) VALUES (%s, 'CASE-1',"
+            " 'travel_credit', 'other_receipted', %s, CURRENT_DATE,"
+            " now() - make_interval(days => %s), %s)",
+            [vid, cents, ago, by],
+        )
+    conninfo = database_conninfo(Service.ALERTS)
+    spend = PostgresSpendSource(conninfo)
+    assert spend() == 18000
+
+    engine = AlertEngine([], daily_cap_cents=20000)  # 18000 is 90% of this cap
+    monitor = Monitor(PostgresAuditSource(conninfo), engine, spend=spend)
+    assert [a.rule for a in monitor.tick()] == ["spend-80"]
+
+    with psycopg.connect(conninfo) as alerts, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        alerts.execute("SELECT amount_cents FROM d42_ledger.vouchers")
+    db.execute("SET session_replication_role = replica")
+    db.execute("DELETE FROM d42_ledger.vouchers")
+    db.execute("SET session_replication_role = DEFAULT")

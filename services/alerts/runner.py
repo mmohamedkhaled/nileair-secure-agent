@@ -109,6 +109,24 @@ class PostgresAuditSource:
             return [AuditEvent(**dict(zip(cols, row, strict=True))) for row in cur.fetchall()]
 
 
+class PostgresSpendSource:
+    """Today's agent-issued voucher total (UTC day, all cases), from Mansour's view
+    ``d42_ledger.daily_agent_totals`` (R-07). svc_alerts may read the view, never the ledger.
+    """
+
+    QUERY = (
+        "SELECT cents FROM d42_ledger.daily_agent_totals"
+        " WHERE day = (now() AT TIME ZONE 'UTC')::date"
+    )
+
+    def __init__(self, conninfo: str) -> None:
+        self._conn = connect(conninfo)
+
+    def __call__(self) -> int:
+        row = self._conn.execute(self.QUERY).fetchone()
+        return int(row[0]) if row and row[0] is not None else 0
+
+
 class PostgresHeadStore:
     """Exported heads in alerts_state.audit_heads: svc-alerts writes, the gateway cannot."""
 
@@ -146,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         PostgresAuditSource(conninfo),
         AlertEngine(sinks),
         heads=PostgresHeadStore(conninfo),
+        spend=PostgresSpendSource(conninfo),
         intake_events=args.intake_events,
     )
     while True:
