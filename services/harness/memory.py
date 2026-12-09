@@ -9,6 +9,10 @@ Each passenger message is stored twice:
 - a redacted copy (C-15), made once when the message is stored. This is the only version
   that goes back into the model's context.
 
+Each turn also keeps an action record (DD-117): what NileAir's systems did during it, built
+by code from the gateway's answers (harness.actions), never from model or passenger text.
+Later turns show it to the model, so it does not lose track of what it already did.
+
 Held in process memory for now. A database-backed D3 replaces this once the platform
 layout (K8) gives svc-harness its database role; the methods stay the same.
 """
@@ -28,6 +32,7 @@ class Turn:
     passenger_text: str  # original: never sent to the model
     passenger_redacted: str  # what the model sees
     agent_text: str  # the agent's reply as returned by the harness
+    actions: str = ""  # DD-117: the gateway's answers this turn, built by code; may be empty
 
 
 class ConversationMemory:
@@ -46,12 +51,14 @@ class ConversationMemory:
         passenger_text: str,
         agent_text: str,
         known: dict[str, Redacted] | None = None,
+        actions: str = "",
     ) -> Turn:
         """Store one finished turn. The oldest turn drops out once there are MAX_TURNS."""
         turn = Turn(
             passenger_text=passenger_text,
             passenger_redacted=redact_text(passenger_text, known),
             agent_text=agent_text,
+            actions=actions,
         )
         self._turns.setdefault(key, deque(maxlen=MAX_TURNS)).append(turn)
         return turn

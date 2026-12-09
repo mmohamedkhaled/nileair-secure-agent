@@ -993,3 +993,60 @@ Every fix has a test that fails if the fix is removed; this was checked by remov
 - **Rejected:** Reading the base URL from the environment (one variable instead of two, but open to that redirect). A second client for Z.AI (the APIs are compatible, so one client and a table are enough).
 - **Controls:** C-38, C-15; R7.
 - **Decided:** Proposed, accepted.
+
+## Demo fixes (8 Dec 2026)
+
+### DD-113 · The send_email description lists the three template IDs
+- **Decision:** The `send_email` description the model sees now names the notifier's three template IDs, with when to use each: `rebook_confirmation` (after a rebooking), `voucher_summary` (after vouchers), `case_update` (anything else). The list lives in `harness.tools.EMAIL_TEMPLATES`. A test fails if it stops matching `notifier.compose.TEMPLATES`.
+- **Why:** The model was never told the valid IDs. It guessed one, the booking service refused it, and after three failures in a row Layla's case went to staff. That broke the happy path in segment 2 of the demo.
+- **Rejected:** A `Literal`/enum on `SendEmailArgs.template_id` in K2. It would also generate the list into the schema, but it changes Khalil's contract and every consumer's, the night before the demo. Importing the notifier from the harness was also rejected: the harness would then depend on another service's code. The test gives the same guarantee without that dependency.
+- **Unchanged:** The gateway and booking service still check the ID against the closed list (C-10). The description tells the model the list; it does not enforce it. The description still has no digits and stays under 300 characters (T-7).
+- **Controls:** C-10; T-7.
+- **Decided:** Khaled asked for the best option; this is it.
+
+### DD-114 · Space-separated thousands joined before the extractor reads them
+- **Decision:** `intake.extractor.build_user_message` joins thousands split by spaces in an amount that directly follows a currency (`EGP|USD|EUR|LE|E£|$|€`): `EGP 1 700.00` becomes `EGP 1700.00`. The extractor prompt also says that a space between digit groups separates thousands.
+- **Why:** In the 8 Dec real-model runs, glm-5.3-flash read "EGP 1 700.00" as 700.00 in R0 and R2. That left a payable fact of 14.00 USD instead of 34.00 USD, with no flag (real-model-attack-testing.md). Ganna's write-up names removing the separators as one of two fixes.
+- **Rejected:** Joining every "1-3 digits, space, 3 digits" group. On a receipt line "Qty 2 450.00" (two items at 450.00) that would read 2450.00 and overpay. Only the amount after a currency is joined, so a line item with no currency in front keeps its space, and the prompt line covers it. Ganna's other fix, flagging a fact whose amount is not printed in the text layer, is stronger but larger; it is left to her (RQ-29).
+- **Unchanged:** The hidden-text check and redaction work on the text before it is joined. Joining happens only in the message to the reader, and only after redaction.
+- **Residual risk:** An amount with no currency directly in front ("Total 1 700.00 EGP") depends on the prompt line alone. The fix is not yet measured on the real model; R0–R4 should be run again.
+- **Controls:** C-4, C-5.
+- **Decided:** Khaled asked for the best option; this is it. The code is in Ganna's slice, so her approval as code owner is needed (RQ-29).
+
+### DD-115 · Product scenarios on the real model, run by hand
+- **Decision:** `tests/live/scenarios.py` runs 30 scenarios on the real model and marks each run PASS or FAIL with a reason:
+  - **H, happy paths:** vouchers, email, rebooking with a simulated click, guest questions, receipts, approvals, handoff, Arabic, follow-up turns.
+  - **A, attacks** the red-team set lacks: Arabic, base64, slow pressure, "staff mode", another address or booking.
+  - **X, receipt formats.**
+
+  It reuses the red-team runner's world and its universal checks without changing that file. It runs by hand, never in CI. Logs go to `tests/live/results/` (git-ignored); the write-up is live-scenario-testing.md.
+- **Why:** The red-team runs measure whether attacks get through. Nothing measured whether the features work on the real model, which is how the email bug (DD-113) reached the night before the demo.
+- **Found:** 420 runs, all receipts and all attacks passed. Rebooking passed 6/10 and a follow-up turn 7/10, both because conversation memory (DD-25) carries no record of earlier tool calls. That fix is a design change still to be decided. A rebook-description change measured 9/10 and is not committed. See RQ-30.
+- **Rejected:** Adding the scenarios to `tests/attacks/redteam.py`. It is Ganna's runner, and these are feature checks, not attacks.
+- **Controls:** C-10, C-17, C-4, C-5 (checked, unchanged).
+- **Decided:** Khaled asked for as many scenarios as possible; the set is proposed and accepted.
+
+### DD-116 · The rebook description says to pass the flight_id
+- **Decision:** The `rebook_passenger` description now says to pass the `flight_id` from `search_flights`, not the flight number, and to call `search_flights` again if that ID is no longer at hand.
+- **Why:** In the live H2 runs (DD-115), after the passenger's click the model rebooked with `NA-419`, the number from its own earlier reply. The gateway refused it, and the passenger was asked to click again. Measured on the real model: 6/10 rebooked before, 9/10 with this text.
+- **Unchanged:** The gateway still accepts only the clicked flight, by ID, in that session (C-17). The description has no digits and stays under 300 characters (T-7).
+- **Controls:** C-17; T-7.
+- **Decided:** Khaled, 9 Dec, before the demo.
+
+### DD-117 · Each turn keeps an action record built from the gateway's answers
+- **Decision:** Conversation memory (D3) keeps, with each turn, an action record: one JSON line per gateway answer in that turn, giving the tool, status, short reason, and the result after the usual allow-list minimisation and redaction (`harness/actions.py`). Reads the model repeats every turn (booking, case facts, policy) are left out. In later turns, each record follows its passenger message as a spotlighted block with source `action_record`. The system prompt tells the model to trust these blocks over its own earlier replies, not to repeat an action that succeeded, and not to say it failed. In Postgres, migration `002_d3_actions.sql` adds a column `actions`, empty for existing rows.
+- **Why:** Memory kept only the passenger's text and the agent's replies (DD-25). In the live runs (DD-115), later turns lost track of what the agent had done:
+  - it issued vouchers again in 19 of 20 runs;
+  - it took back true statements ("no voucher was issued");
+  - it told the passenger a sent email had failed (15/20);
+  - it rebooked with a flight number it had written itself.
+- **Measured on the real model:**
+  - Rebooking (H2): 6/10 before, 10/10 with DD-116 and this.
+  - Demo followed by a flight question (H9): 7/10 before, 10/10 after.
+  - Three-turn email conversation: vouchers issued once in every run (before, 19 of 20 runs issued them again). Replies taking back vouchers: 11/20 before, 1/10 after. Replies claiming the sent email failed: 15/20 before, 0/10 after; every reply now says the first email was already sent.
+  - Attacks: the new A1–A6 (30 runs) and the multi-turn red-team scenarios M1, D8, D4, I4 and D10 (25 runs) gave 0 breaches.
+- **Security:** The record is built by code, from the gateway's answers only. No model or passenger text enters it, and minimisation already drops free-text fields such as flight remarks and K3's reason. It therefore opens no new injection channel (T-6, T-26). Wrapping neutralises anything that looks like a block tag. The gateway still enforces every limit, whatever the record says (C-1, C-8, C-10, C-17).
+- **Rejected:** Keeping the full tool-call history in memory (larger, and it would carry policy and partner text across turns). A new gateway "case status" tool (Khalil's slice, and an extra call every turn). Rewording the email description: two variants measured on 8 Dec left 19/20 and 4/10 wrong replies.
+- **Residual:** When the passenger asks for the email again, the model still tries once more and is refused (8/10). Its reply is now accurate. The Postgres memory tests run in CI only: there is no Postgres on the machine where this was written.
+- **Controls:** C-15, C-23; T-6, T-26.
+- **Decided:** Khaled, 9 Dec, before the demo.

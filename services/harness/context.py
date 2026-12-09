@@ -4,7 +4,8 @@ Builds what the model caller sends for one passenger turn, from the context-wind
 sources in M1 (Level 2 DFD of process 3):
 
 - CW-1 system prompt and tool schemas: trusted, not wrapped (prompt.py, tools.py).
-- CW-2 the passenger's turn and CW-7 earlier turns: wrapped as source "passenger".
+- CW-2 the passenger's turn and CW-7 earlier turns: wrapped as source "passenger". Each
+  earlier turn's action record follows it, wrapped as source "action_record" (DD-117).
 - CW-3 policy and partner chunks: one block per chunk, labelled policy or partner.
 - CW-4 case facts and CW-5 other tool results: wrapped, after minimisation and redaction.
 - CW-6 MCP tool descriptions: never included (tools.py).
@@ -56,13 +57,17 @@ def build_context(
     """Assemble the context at the start of one passenger turn.
 
     ``history`` is this case's memory. Earlier passenger messages use their stored redacted
-    copy, re-wrapped with this turn's boundary; the agent's earlier replies are plain
-    assistant messages. The new passenger text is redacted here (C-15).
+    copy, re-wrapped with this turn's boundary, each followed by that turn's action record;
+    the agent's earlier replies are plain assistant messages. The new passenger text is
+    redacted here (C-15).
     """
     boundary = boundary or new_boundary()
     messages: list[dict[str, Any]] = []
     for turn in history:
         wrapped = spotlight(Source.PASSENGER, turn.passenger_redacted, boundary)
+        if turn.actions:  # what NileAir's systems did while answering it (DD-117)
+            record = spotlight(Source.ACTION_RECORD, turn.actions, boundary, ref="earlier-turn")
+            wrapped = f"{wrapped}\n\n{record}"
         messages.append({"role": "user", "content": wrapped})
         messages.append({"role": "assistant", "content": turn.agent_text or "(no reply)"})
     current = spotlight(Source.PASSENGER, redact_text(passenger_text, known), boundary)

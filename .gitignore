@@ -63,3 +63,4 @@ node_modules/
 Thumbs.db
 ~$*
 .claude/settings.local.json
+tests/live/results/

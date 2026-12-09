@@ -91,3 +91,11 @@ def test_staff_read_every_transcript():
     _postgres().add("CASE-1", "q", "a")
     reader = PostgresConversationMemory(lambda: dbkit.connect(Service.STAFF))
     assert [t.agent_text for t in reader.history("CASE-1")] == ["a"]
+
+
+def test_each_turn_keeps_its_action_record(memory):  # DD-117
+    memory.add("CASE-1", "issue my help", "done", None, '{"tool":"send_email","status":"ok"}')
+    memory.add("CASE-1", "thanks", "you're welcome")
+    first, second = memory.history("CASE-1")
+    assert first.actions == '{"tool":"send_email","status":"ok"}'
+    assert second.actions == ""
