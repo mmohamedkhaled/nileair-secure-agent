@@ -41,6 +41,8 @@ Team Mayday Mitigators. Limit: 30 pages excluding appendices (brief, section 5.6
 - **Source:** `tests/verification/` (one file per threat, README inside), `tests/attacks/`,
   `tests/boundaries/`, `trust-boundary-tests.md`, `real-model-attack-testing.md`,
   `live-scenario-testing.md`, JUnit XML from CI, `real-model-attacks/`.
+  Full stack, 10 Dec: `infra/e2e/attacks.py` (20 of 20 attacks held through real Postgres and
+  embedding retrieval) and `infra/e2e/check.py` (12 of 12); see `real-model-attack-testing.md`.
 - **Missing:** a table threat -> test file -> canary -> expected vs observed -> run
   (CI run ID). Replace "Pass on fakes" results with the real-service run where one exists.
 
