@@ -31,7 +31,7 @@ Rounds 1 and 2 attacked the agent. This round tests my own parts end to end:
 | 4 | My live scenarios: I1–I5, R0–R4, X1–X12, F1, F2, A16 and H3, 5 runs each | 130 | 26/26 scenarios passed, every run ([evidence](real-model-attacks/round3/live-my-parts-2026-12-10-glm.jsonl)) |
 | 5 | T-29 and the parser's confinement inside the sandbox image, plus isolation checks in the running container | 3 tests, 7 checks | All pass ([evidence](real-model-attacks/round3/sandbox-T29-2026-12-10.txt)) |
 | 6 | The real bge embedder inside `svc-retrieval` (the host skips this test) | 9 checks | 9/9 ([evidence](real-model-attacks/round3/bge-embedder-in-container-2026-12-10.txt)) |
-| 7 | The whole offline suite on Postgres | 1,281 | 1,270 passed, 9 skipped, 1 expected failure, and 1 failure that happens only on Windows (`test_account_cli_writes_a_loadable_file`, POSIX file modes) |
+| 7 | The whole offline suite on Postgres | 1,281 | 1,270 passed, 9 skipped, 1 expected failure, and 1 failure that happens only on Windows (`test_account_cli_writes_a_loadable_file`, POSIX file modes). The sandbox round-trip test also fails now and then (1 in 16 runs alone), because of a race in the sandbox worker, filed as RG-44 for Rinal |
 
 **No receipt became payable at a wrong amount in any run, and no receipt was paid twice.**
 
