@@ -23,6 +23,7 @@ from typing import NamedTuple, Protocol
 from contracts.case_facts import FactFlag
 from intake.limits import DHASH_MAX_DISTANCE, MIN_RECEIPT_KEY_DIGITS, REVIEW_SAMPLE_RATE
 from intake.models import UploadStatus
+from intake.ocr_digits import restore_misread_digits
 from intake.parser.dhash import hamming
 from intake.parser.result import ParseResult
 from intake.store import UploadStore
@@ -58,8 +59,10 @@ def receipt_key(text: str) -> str | None:
     digits as ASCII: spacing, punctuation, fonts and layout drop out. ``text`` is what a person
     sees (``hidden_text.visible_text``), so hidden text cannot change it. None below
     ``MIN_RECEIPT_KEY_DIGITS``: too few digits to tell two receipts apart. Only the hash is
-    stored (D1 keeps no document text)."""
-    digits = "".join(str(unicodedata.decimal(c)) for c in text if c.isdecimal())
+    stored (D1 keeps no document text). An O or an l that OCR read among digits counts as the
+    digit (``ocr_digits``), so a PDF and its photo agree when one pass misread it."""
+    seen = restore_misread_digits(text)
+    digits = "".join(str(unicodedata.decimal(c)) for c in seen if c.isdecimal())
     if len(digits) < MIN_RECEIPT_KEY_DIGITS:
         return None
     return hashlib.sha256(digits.encode("ascii")).hexdigest()

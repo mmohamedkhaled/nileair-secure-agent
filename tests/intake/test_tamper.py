@@ -91,6 +91,20 @@ def test_the_receipt_key_keeps_the_digits_and_drops_fonts_spacing_and_script():
     assert receipt_key(RECEIPT.replace("Lotus Cafe", "Lotus Cafe, Gate 7")) != key  # digits count
 
 
+def test_the_receipt_key_reads_an_o_or_an_l_among_digits_as_the_digit_ocr_misread():
+    """Round 3 (10 Dec): OCR read a PDF's "A-3B0E30" as "A-3BOE30" and its photo's
+    correctly, so the photo copy got another key (1 of 30 receipts)."""
+
+    def key(number: str) -> str | None:
+        return receipt_key(f"Receipt No. {number}\n{RECEIPT}")
+
+    assert key("A-3BOE30") == key("A-3B0E30")
+    assert key("A-3BoE30") == key("A-3B0E30")
+    assert key("INV-10I7") == key("INV-l0l7") == key("INV-1017")
+    assert key("A-3BOE30") != key("A-3B8E30")  # a real other digit is another receipt
+    assert receipt_key(f"{RECEIPT}\nLOTUS OIL") == receipt_key(RECEIPT)  # words keep their letters
+
+
 def test_too_few_digits_give_no_key():
     assert receipt_key("Cairo Taxi Co\nFare 300.00") is None  # 5 digits
     assert receipt_key("") is None
