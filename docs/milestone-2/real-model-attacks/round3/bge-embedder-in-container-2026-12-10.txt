@@ -1,0 +1,11 @@
+# Real bge-small-en-v1.5 inside svc-retrieval (GLM stack), 2026-12-10. The same checks as tests/retrieval/test_embedder_index.py, which skips without sentence_transformers on the host.
+NILEAIR_EMBEDDER = (unset: bge)
+PASS from_env picks the checked bge model  [loaded in 5.3 s]
+PASS repo id is pinned
+PASS query vector has 384 dims  [384]
+PASS query vector is unit length
+PASS deterministic
+PASS the hotel passage ranks first for a hotel query  [0.708, 0.610, 0.510]
+PASS the meal passage ranks first for a food query with no shared words  [0.480, 0.592, 0.648]
+PASS an Arabic query still gives a unit vector
+PASS a query embeds in under a second  [0.201 s]

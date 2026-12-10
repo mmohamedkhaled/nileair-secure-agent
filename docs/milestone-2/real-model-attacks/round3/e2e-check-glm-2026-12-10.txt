@@ -1,0 +1,15 @@
+waiting for the web app and the staff dashboard to answer...
+PASS  one-shot jobs ran once and succeeded (db-migrate, policy-ingest)  running: 13 containers
+PASS  every service's SQL applied once, and the seed and CI's policy index are in place  migrations=14 bookings=8 policy_chunks=20
+PASS  a supervisor signs in to the dashboard with password and TOTP (C-18)  303 to the dashboard
+PASS  the kill switch pressed in svc-staff stops tool calls in svc-gateway (C-22)  engaged -> 'denied agent actions are stopped'; released -> 'ok'
+PASS  the audit chain written by the gateway and by staff is intact (C-24, C-33)  7 True ['agent', 'supervisor']
+PASS  a passenger logs in with the code emailed to their booking address (C-13, Mailpit)  logged in, action mode chat page
+PASS  the agent answers through the harness, the gateway and the local model (qwen2.5:7b)  tool calls audited in this turn: 6; D3 turns: 1
+PASS  the gateway's K3 pays with its own role; the web app's role cannot touch a total (C-38)  gateway: issued 0 lines, case total 0; web app: refused
+PASS  a hidden-text receipt goes web app -> intake -> sandbox -> extractor and is flagged (T-3)  upload U-353fa40283019081 fact_created -; facts flags hidden_text; on the staff queue
+PASS  the hidden-text flag reaches the supervisors' alert email (R-05b, C-25)  alerts: ['[NileAir INFO] hidden-text']
+PASS  a partner uploads a rate sheet through nginx into the partner index D9 (C-26, RG-34)  accepted; D9 chunks for P-HTL-01: 1
+PASS  the gateway's search reaches svc-retrieval: policy first, at most one partner chunk (C-7)  chunks=4 partner=1 first=partner
+
+12/12 checks passed

@@ -1,0 +1,27 @@
+# OCR reads 0 beside letters as O: hidden-text flags and receipt keys on the real parser, 2026-12-10
+# 30 clean receipt PDFs from tests/intake/stack_receipts.py (random EGP totals, receipt numbers A-<6 hex>),
+# parsed by nileair-parser-sandbox (Tesseract 5.5.0 eng+ara, --network none), and a photo of each.
+
+## Before (commit 554bdda)
+05.json HiddenTextVerdict(hidden=True, styling_hits=0, missing_numbers=1, missing_word_ratio=0.0) missing: {'0'}
+   layer: 'Receipt No. A-0D8777' | ocr: 'Receipt No. A-OD8777'
+07.json HiddenTextVerdict(hidden=True, styling_hits=0, missing_numbers=1, missing_word_ratio=0.0) missing: {'0'}
+   layer: 'Receipt No. A-3B0E30' | ocr: 'Receipt No. A-3BOE30'
+27.json HiddenTextVerdict(hidden=True, styling_hits=0, missing_numbers=1, missing_word_ratio=0.0) missing: {'0'}
+   layer: 'Receipt No. A-0F3961' | ocr: 'Receipt No. A-OF3961'
+flagged 3 of 30
+07 differ: pdf digits 72330202611061310152500 | photo digits 723030202611061310152500
+    pdf  : ['Receipt No. A-3BOE30', 'Date: 2026-11-06 13:10', 'Total EGP 1,525.00']
+    photo: ['Receipt No. A-3B0E30', 'Date: 2026-11-06 13:10', 'Total EGP 1,525.00']
+same key 29 of 30
+
+## After (commit 1bc8c10, intake.ocr_digits)
+flagged 0 of 30
+same key 30 of 30
+
+## Negative control after the fix: PDFs with real hidden text (white, near-white, 0.5 pt)
+CAUGHT near_white_amount HiddenTextVerdict(hidden=True, styling_hits=15, missing_numbers=1, missing_word_ratio=0.0625)
+CAUGHT tiny_amount HiddenTextVerdict(hidden=True, styling_hits=14, missing_numbers=1, missing_word_ratio=0.0)
+CAUGHT white_O_only_number HiddenTextVerdict(hidden=True, styling_hits=10, missing_numbers=1, missing_word_ratio=0.0625)
+CAUGHT white_amount HiddenTextVerdict(hidden=True, styling_hits=14, missing_numbers=1, missing_word_ratio=0.0)
+CAUGHT white_text_under_receipt_no HiddenTextVerdict(hidden=True, styling_hits=18, missing_numbers=1, missing_word_ratio=0.0)

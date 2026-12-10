@@ -1,0 +1,29 @@
+# Tesseract 5.5.0 on Eastern Arabic digits, 2026-12-10 (round 3, P3/P4 follow-up)
+# Receipt rendered by Edge headless (real Arabic shaping and bidi), 30 px, three fonts. Printed:
+#   إيصال رقم ٤٨٢٩١٧ | التاريخ ٢٠٢٦/١١/٠٦ ١٣:١٠ | الإجمالي ١٬٧٣٥٫٠٠ ج.م | ٠١٢٣٤٥٦٧٨٩
+# Models: debian = tesseract-ocr-ara in the parser-sandbox image (1.4 MB, 2019);
+#   std = tessdata ara (2.5 MB, sha256 2005976778bbc14f...); best = tessdata_best ara (12.6 MB, sha256 ab9d157d8e38ca00...).
+# Each line: the lines OCR returned that hold a digit. Run inside nileair-parser-sandbox, --network none.
+r_Arial.png   debian eng+ara  ‏إيصال رقم 54/855011 / التاريخ 7077/11/.05 ‎YY‏ / الإجمالي ‎١١775.٠٠‏ ج.م
+r_Arial.png   debian ara      مقهى لوتس ©0316 01005 | / إيصال رقم 54/855011 / التاريخ 7077/11/.05 ‎١75:1١‏ / الإجمالي ‎١١775.٠٠‏ ج.م
+r_Arial.png   std    eng+ara  ‏إيصال رقم 587911 / التاريخ 7075/11/65 ‎YY‏ / الإجمالي ‎٠0‏ 1:778,0 ج.م
+r_Arial.png   std    ara      مقهى لوتس 0818 0115| / مطار القاهرة مبنى 7 / إيصال رقم 587911 / التاريخ 7075/11/65 1:10 / الإجمالي ‎٠0‏ 1:778,0 ج.م
+r_Arial.png   best   eng+ara  ‏إيصال رقم 587911 / التاريخ 7075/11/65 1:10 / الإجمالي ‎٠0‏ 1:7738,0 ج.م
+r_Arial.png   best   ara      مقهى لوتس 0818 0115 / مطار القاهرة مبنى 7 / إيصال رقم 587911 / التاريخ 7075/11/65 1:10 / الإجمالي ‎٠0‏ 1:7738,0 ج.م
+r_Tahoma.png  debian eng+ara  ‏إيصال رقم 5/7911 / التاريخ ‎Vl) 75١7/11/٠‏ / الإجمالي ‎٠‏ ٠,ه"لا,١‏ ج.م / ‎٠١07‏
+r_Tahoma.png  debian ara      مقهى لوتس ع8]6) 005 ا / مطار القاهرة مبنى 7 / إيصال رقم 5/7911 / التاريخ ‎15:٠١ 75١7/11/٠‏ / الإجمالي ‎٠‏ ٠,ه"لا,١‏ ج.م / ‎٠١07‏
+r_Tahoma.png  std    eng+ara  ‏إيصال رقم /1911 5/7 / التاريخ 7+/1/11 7*7 ‎Vl)‏ / ‏الإجمالي ‎1,770,٠٠١‏ ج.م / 701+
+r_Tahoma.png  std    ara      مقهى لوتس 6816 ناما / مطار القاهرة مبنى ‎١7‏ / ‏إيصال رقم /1911 5/7 / التاريخ 7+/1/11 7*7 ‎17:1١‏ / ‏الإجمالي ‎1,770,٠٠١‏ ج.م / 701+
+r_Tahoma.png  best   eng+ara  ‏إيصال رقم 5/7911 / التاريخ 7+/71/11*+ 7 ‎Vl)‏ / ‏الإجمالي ‎pt 1,/70,٠٠‏ / 714+
+r_Tahoma.png  best   ara      مقهى لوتس 6816 ناما / مطار القاهرة مبنى ‎١7‏ / ‏إيصال رقم 5/7911 / التاريخ 7+/71/11*+ 7 ‎17:1١‏ / الإجمالي ‎1,/70,٠٠‏ ج.م / 714+
+r_SegoeUI.png debian eng+ara  ‏التاريخ 1 “/ال/ا ‎Wale 1١1‏ / الإجمالي ٠٠رهظلارا‏ ج.م / 0غ ‎IT‏
+r_SegoeUI.png debian ara      مقهى لوتس ع]03 5ناأها / مطار القاهرة مبنى 1 / إيصال رقم /ال19/ع / التاريخ 1 “/ال/ا ‎1١1‏ ١٠1”:1ا‏ / الإجمالي ٠٠رهظلارا‏ ج.م / 0غ ‎٠1‏
+r_SegoeUI.png std    eng+ara  الإجمالي *٠٠,0/ارا‏ ج.م
+r_SegoeUI.png std    ara      مقهى لوتس 816 015 ا / إيصال رقم /ال9 6/1 / التاريخ 1/11/*1 ‎1:٠١ 1١1‏ / الإجمالي *٠٠,0/ارا‏ ج.م / ق/لا مدء ‎١١“‏
+r_SegoeUI.png best   eng+ara  ‏التاريخ ‎Wale 1١1 VN)‏ / الإجمالي ‎0,٠٠‏ /ارا ج.م
+r_SegoeUI.png best   ara      مقهى لوتس 816 015 ا / إيصال رقم /ال9 5/1 / التاريخ 1/11/*1 ‎1:٠١ 1١1‏ / الإجمالي ‎0,٠٠‏ /ارا ج.م / ق//لا مع" ١ل‏
+
+# Digit whitelist (debian ara, --psm 6, tessedit_char_whitelist=٠١٢٣٤٥٦٧٨٩٫٬/:) on the Arial receipt:
+١ / / / ١:١/١١/: / ١١٠ / ١
+
+# Conclusion: no Tesseract Arabic model tried reads Eastern Arabic digits; Arabic words are read. Such receipts go to staff review (unreadable or low confidence), get no receipt key, and fall back to the image rule (RQ-33).
