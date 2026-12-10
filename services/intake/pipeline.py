@@ -47,7 +47,7 @@ from intake.review import new_fact_id
 from intake.runner import ParserRunner
 from intake.store import RawStore, UploadStore
 from intake.tamper import sampled, tamper_flags
-from intake.validator import validate
+from intake.validator import latest_date_at, validate
 from llm_client.interface import LLMClient
 from llm_client.redaction import Redacted
 
@@ -139,7 +139,10 @@ class ReceiptPipeline:
             return self._finish(record, UploadStatus.NEEDS_REVIEW, outcome.reason)
 
         extraction = outcome.extraction
-        checked = validate(extraction, window, self.facts.payable_facts(case_id), self.policy)
+        latest = latest_date_at(record.received_at)
+        checked = validate(
+            extraction, window, self.facts.payable_facts(case_id), self.policy, latest_date=latest
+        )
         if checked.usd_cents > MAX_FACT_USD_CENTS:  # beyond K5: never a fact, a person decides
             return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.SCHEMA_INVALID)
         flags = set(checked.flags) | tamper_flags(

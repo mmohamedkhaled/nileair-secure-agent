@@ -35,6 +35,10 @@ class GetCaseFactsArgs(_Args):
     pass  # case_id comes from the token
 
 
+class GetEntitlementsArgs(_Args):
+    pass  # case_id comes from the token
+
+
 class SearchFlightsArgs(_Args):
     date_from: date
     date_to: date  # route is fixed from the booking; window capped at 48 h by the gateway
@@ -78,6 +82,7 @@ TOOL_ARGS: dict[ToolName, type[_Args]] = {
     ToolName.SEARCH_POLICY: SearchPolicyArgs,
     ToolName.GET_BOOKING: GetBookingArgs,
     ToolName.GET_CASE_FACTS: GetCaseFactsArgs,
+    ToolName.GET_ENTITLEMENTS: GetEntitlementsArgs,
     ToolName.SEARCH_FLIGHTS: SearchFlightsArgs,
     ToolName.REBOOK_PASSENGER: RebookPassengerArgs,
     ToolName.ISSUE_VOUCHER: IssueVoucherArgs,

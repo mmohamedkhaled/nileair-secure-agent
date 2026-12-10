@@ -717,12 +717,6 @@ def test_intake_a_photo_of_a_receipt_paid_in_another_case_is_flagged_as_a_copy(r
     assert payable == len(merchants)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: ReceiptReview.enter_fact flags a copy only by exact sha256, not by the "
-    "dHash near-duplicate rule that approve() and the pipeline use, so a re-saved copy of a "
-    "receipt already paid in another case is paid again when staff enter it by hand",
-)
 def test_intake_a_resaved_copy_entered_by_hand_is_not_paid_again(record_property):
     """TB-5 / T-28: a receipt is paid in one case; the same receipt re-saved by another PDF
     writer (same image, new bytes) is sent in another case while OCR is down, so it waits for

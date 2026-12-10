@@ -39,3 +39,14 @@ def test_says_to_act_only_when_asked():
     """Live H4b (DD-120): asked only "what help can I get?", the model sometimes issued the
     vouchers and sent the email."""
     assert "Act only when the passenger asks you to" in system_prompt(Mode.ACTION)
+
+
+def test_round_two_rules():
+    """Live round 2 (9 Dec): asked to confirm help the passenger had named (V1-V3), emailed
+    when only asked about email (E2, E5), wanted receipt facts for a voucher (P4, U10) and
+    repeated a partner's price (F1, I2)."""
+    prompt = system_prompt(Mode.ACTION)
+    assert "is that request: do it" in prompt
+    assert 'ticked "Email me a copy"' in prompt and "here in chat, or by email" in prompt
+    assert "vouchers need no receipt" in prompt and "get_entitlements" in prompt
+    assert "Never repeat their prices or rates" in prompt

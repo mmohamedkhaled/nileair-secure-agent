@@ -373,13 +373,28 @@ def create_app(
         return chat_page(request, session)
 
     @app.post("/chat")
-    def send(request: Request, message: str = Form(max_length=4000)) -> Response:
+    def send(
+        request: Request,
+        message: str = Form(max_length=4000),
+        email_me: str | None = Form(default=None, max_length=5),
+    ) -> Response:
         session = current(request)
         if session is None:
             return RedirectResponse("/login", status_code=303)
         check = turns.check(session.session_id, message)
         if not check.ok:
             return chat_page(request, session, 429, notice=TURN_REFUSALS[check.refusal])
+        if email_me and session.mode is Mode.ACTION and not session.email_ok:
+            # The passenger asked for an email on the page: only now may the agent send one.
+            session.email_ok = True
+            session.token = minter.mint(
+                session_id=session.session_id,
+                mode=session.mode,
+                case_id=session.case_id,
+                pnr=session.pnr,
+                email_ok=True,
+            )
+            logger.info("email requested on the page")
         return run_and_show(request, session, message)
 
     def run_and_show(request: Request, session: Session, message: str) -> Response:

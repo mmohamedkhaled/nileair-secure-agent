@@ -24,7 +24,7 @@ from intake.parser.dhash import hamming
 from intake.rates import ReceiptPolicy
 from intake.schema import Confidence, Currency, ReceiptExtraction
 from intake.store import RawStore, UploadStore
-from intake.validator import cap_room, validate
+from intake.validator import cap_room, latest_date_at, validate
 
 logger = logging.getLogger("intake")
 _STAFF_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -164,12 +164,25 @@ class ReceiptReview:
             confidence=Confidence.HIGH,
         )
         checked = validate(
-            extraction, record.window, self.facts.payable_facts(record.case_id), self.policy
+            extraction,
+            record.window,
+            self.facts.payable_facts(record.case_id),
+            self.policy,
+            latest_date=latest_date_at(record.received_at),
         )
         flags = set(checked.flags)
-        if any(  # the same file already became a fact: never pay it twice (review I-2)
-            other.upload_id != upload_id and other.fact_id and other.sha256 == record.sha256
-            for other in self.uploads.by_sha256(record.sha256)
+        if any(  # the same receipt already became a fact: never pay it twice (review I-2)
+            other.upload_id != upload_id
+            and other.fact_id
+            and (
+                other.sha256 == record.sha256
+                or (  # a re-saved or re-photographed copy: the pipeline's dHash rule (C-34)
+                    record.dhash is not None
+                    and other.dhash is not None
+                    and hamming(record.dhash, other.dhash) <= DHASH_MAX_DISTANCE
+                )
+            )
+            for other in self.uploads.all()
         ):
             flags.add(FactFlag.DUPLICATE)
         fact = CaseFact(

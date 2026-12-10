@@ -14,6 +14,7 @@ from contracts.core_services import (
     Case,
     CaseState,
     Eligibility,
+    Entitlement,
     IssueResult,
     RebookConfirmation,
     RebookResult,
@@ -100,6 +101,14 @@ class FakeCore:
     def hand_off(self, case_id: str) -> Case:
         self.cases[case_id] = self.cases[case_id].model_copy(update={"state": CaseState.HANDED_OFF})
         return self.cases[case_id]
+
+    def available_now(self, case_id: str) -> list[Entitlement]:
+        issued = {ln.expense_type for ln in self.issued.get(case_id, [])}
+        return [
+            Entitlement(kind=AMOUNTS[t][0], expense_type=t, amount_cents=AMOUNTS[t][1])
+            for t in (ExpenseType.HOTEL, ExpenseType.MEAL)
+            if t not in issued
+        ]
 
     def case_total_cents(self, case_id: str) -> int:
         return self.cases[case_id].total_issued_cents

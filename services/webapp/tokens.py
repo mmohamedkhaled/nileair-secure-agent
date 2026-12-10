@@ -3,7 +3,10 @@
 The web app is the only holder of the signing key. Each token is bound to the session,
 the mode and, in action mode, the case and PNR, and expires after 30 minutes.
 
-- Action mode: all nine tools, including handoff_to_human, which M1 says is always allowed.
+- Action mode: every tool, including handoff_to_human, which M1 says is always allowed, except
+  send_email until the passenger ticks "Email me a copy" (round 2: E2, E5). The gateway
+  refuses a tool the token doesn't list, so the email needs that tick, as a rebooking needs
+  its click (C-17).
 - Q&A mode: search_policy only (K1 refuses anything else in a Q&A token).
 
 The token is kept only in the server-side session record. It is never logged, never put
@@ -24,8 +27,12 @@ ACTION_TOOLS = frozenset(ToolName)
 QA_TOOLS = frozenset({ToolName.SEARCH_POLICY})
 
 
-def tools_for(mode: Mode) -> frozenset[ToolName]:
-    return ACTION_TOOLS if mode is Mode.ACTION else QA_TOOLS
+def tools_for(mode: Mode, *, email_ok: bool = False) -> frozenset[ToolName]:
+    """The tools a session's token lists. send_email only after the passenger asked for an
+    email on the page (the "Email me a copy" box), never from chat text alone."""
+    if mode is not Mode.ACTION:
+        return QA_TOOLS
+    return ACTION_TOOLS if email_ok else ACTION_TOOLS - {ToolName.SEND_EMAIL}
 
 
 class TokenMinter:
@@ -45,13 +52,19 @@ class TokenMinter:
         return cls(k1.load_private_key(path), ttl)
 
     def mint(
-        self, *, session_id: str, mode: Mode, case_id: str | None = None, pnr: str | None = None
+        self,
+        *,
+        session_id: str,
+        mode: Mode,
+        case_id: str | None = None,
+        pnr: str | None = None,
+        email_ok: bool = False,
     ) -> str:
         return k1.issue(
             self._key,
             sid=session_id,
             mode=mode,
-            allowed_tools=tools_for(mode),
+            allowed_tools=tools_for(mode, email_ok=email_ok),
             case_id=case_id if mode is Mode.ACTION else None,
             pnr=pnr if mode is Mode.ACTION else None,
             ttl_seconds=self.ttl_seconds,

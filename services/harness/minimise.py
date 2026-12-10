@@ -28,6 +28,7 @@ SEGMENT_FIELDS = ("flight_number", "origin", "destination", "departs_at", "cabin
 # gateway's status and reason to the model: its result has nothing the model needs.
 _SCALAR_FIELDS: dict[ToolName, tuple[str, ...]] = {
     ToolName.ISSUE_VOUCHER: ("case_total_cents", "needs_approval"),
+    ToolName.GET_ENTITLEMENTS: ("case_total_cents",),
     ToolName.REBOOK_PASSENGER: ("ok", "new_flight_id"),  # K3's free-text "reason" dropped
 }
 _LIST_FIELDS: dict[ToolName, tuple[str, tuple[str, ...]]] = {
@@ -42,6 +43,10 @@ _LIST_FIELDS: dict[ToolName, tuple[str, tuple[str, ...]]] = {
         ("expense_type", "amount_cents", "currency", "expense_date", "flags"),
     ),
     ToolName.ISSUE_VOUCHER: ("lines", ("kind", "expense_type", "partner_id", "amount_cents")),
+    ToolName.GET_ENTITLEMENTS: (
+        "available",
+        ("kind", "expense_type", "partner_id", "amount_cents"),
+    ),
 }
 _MAX_ITEMS = 20  # more than any real result holds (K4 returns 4 chunks)
 

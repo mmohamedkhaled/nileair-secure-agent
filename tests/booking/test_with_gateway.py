@@ -8,10 +8,10 @@ from datetime import timedelta
 
 import pytest
 
-from booking.testing import DEP, LAYLA_CASE, LAYLA_PNR, NA419, FakeFacts, fact, world
+from booking.testing import DEP, LAYLA_CASE, LAYLA_PNR, NA417, NA419, FakeFacts, fact, world
 from contracts import token as k1
 from contracts.audit import Decision
-from contracts.core_services import CaseState
+from contracts.core_services import CaseState, FlightStatus
 from contracts.fakes.retrieval import FakeRetrieval, make_chunk
 from contracts.token import ToolName
 from contracts.tool_calls import ApprovalKind, DenyReason, ToolCallRequest, ToolCallStatus
@@ -113,6 +113,67 @@ def test_amounts_and_unknown_types_are_refused(args):
     s = Stack()
     assert s.call(ToolName.ISSUE_VOUCHER, args).reason == DenyReason.INVALID_ARGS
     assert s.core.list_vouchers(LAYLA_CASE) == []
+
+
+def test_a_cleared_disruption_is_refused_as_not_eligible():
+    """Live round 2, U9: the ops feed sets NA-417 back to scheduled mid-conversation."""
+    s = Stack()
+    s.core.apply_ops_status(NA417, FlightStatus.SCHEDULED, s.now)
+    resp = s.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel"]})
+    assert (resp.status, resp.reason) == (DENIED, DenyReason.FLIGHT_NOT_ELIGIBLE)
+    assert s.core.list_vouchers(LAYLA_CASE) == []
+
+
+def test_get_entitlements_lists_vouchers_without_a_receipt():
+    s = Stack()
+    resp = s.call(ToolName.GET_ENTITLEMENTS)
+    assert resp.status is OK
+    assert {a["expense_type"] for a in resp.result["available"]} == {"hotel", "meal"}
+    assert resp.result["case_total_cents"] == 0 and s.core.list_vouchers(LAYLA_CASE) == []
+
+
+def test_send_email_is_refused_without_the_email_box():
+    """B1: the web app lists send_email in the token only after "Email me a copy"."""
+    s = Stack()
+    s.token = k1.issue(
+        s.priv, sid=SID, mode=k1.Mode.ACTION, case_id=LAYLA_CASE, pnr=LAYLA_PNR,
+        allowed_tools=frozenset(ToolName) - {ToolName.SEND_EMAIL}, now=int(s.now.timestamp()),
+    )  # fmt: skip
+    assert s.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["meal"]}).status is OK
+    resp = s.call(ToolName.SEND_EMAIL, {"template_id": "voucher_summary"})
+    assert (resp.status, resp.reason) == (DENIED, DenyReason.TOOL_NOT_ALLOWED)
+    assert s.mail.sent == []
+
+
+def test_the_same_voucher_requested_twice_at_once_is_issued_once():
+    """U13: one hotel night per case and one partner meal voucher per day, however many
+    requests arrive together (K3 serialises them; Postgres uses an advisory lock)."""
+    import threading
+
+    s = Stack()
+    barrier = threading.Barrier(4)
+    out = []
+
+    def fire(kind):
+        barrier.wait()
+        out.append(s.call(ToolName.ISSUE_VOUCHER, {"expense_types": [kind]}).status)
+
+    threads = [threading.Thread(target=fire, args=(k,)) for k in ("meal", "meal", "hotel", "hotel")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    lines = s.core.list_vouchers(LAYLA_CASE)
+    assert sorted(ln.expense_type.value for ln in lines) == ["hotel", "meal"]
+    assert all(st is OK for st in out)  # the repeats issue nothing new, without an error
+
+
+def test_a_second_request_later_also_issues_nothing_new():
+    s = Stack()
+    s.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel", "meal"]})
+    again = s.call(ToolName.ISSUE_VOUCHER, {"expense_types": ["hotel", "meal"]})
+    assert again.status is OK and again.result["lines"] == []
+    assert s.core.case_total_cents(LAYLA_CASE) == 133_00
 
 
 def test_staff_take_over_stops_the_agent():

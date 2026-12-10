@@ -30,7 +30,14 @@ from harness.minimise import prepare_tool_result
 from llm_client.redaction import Redacted
 
 # Reads the model makes again each turn: recording them would only repeat the same data.
-NOT_RECORDED = frozenset({ToolName.SEARCH_POLICY, ToolName.GET_BOOKING, ToolName.GET_CASE_FACTS})
+NOT_RECORDED = frozenset(
+    {
+        ToolName.SEARCH_POLICY,
+        ToolName.GET_BOOKING,
+        ToolName.GET_CASE_FACTS,
+        ToolName.GET_ENTITLEMENTS,
+    }
+)
 MAX_RECORD_CHARS = 8_000  # well under the D3 column's limit; a turn has at most 8 calls
 
 

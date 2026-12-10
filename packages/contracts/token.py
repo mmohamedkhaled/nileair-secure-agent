@@ -43,6 +43,7 @@ class ToolName(StrEnum):
     SEARCH_POLICY = "search_policy"
     GET_BOOKING = "get_booking"
     GET_CASE_FACTS = "get_case_facts"
+    GET_ENTITLEMENTS = "get_entitlements"  # round 2: what the passenger can get now
     SEARCH_FLIGHTS = "search_flights"
     REBOOK_PASSENGER = "rebook_passenger"
     ISSUE_VOUCHER = "issue_voucher"

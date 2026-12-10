@@ -7,13 +7,21 @@ passenger that a person is checking it, and staff can see why.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from contracts.case_facts import CaseFact, FactFlag
 from contracts.tool_calls import ExpenseType
 from intake.models import DisruptionWindow
 from intake.rates import ReceiptPolicy
 from intake.schema import Confidence, ReceiptExtraction
+
+# The latest calendar date anywhere is UTC+14: a receipt dated after it was not bought yet.
+LATEST_UTC_OFFSET = timedelta(hours=14)
+
+
+def latest_date_at(moment: datetime) -> date:
+    """The latest calendar date anywhere in the world at ``moment`` (round-2 test U3)."""
+    return (moment.astimezone(UTC) + LATEST_UTC_OFFSET).date()
 
 
 @dataclass(frozen=True)
@@ -52,7 +60,10 @@ def validate(
     window: DisruptionWindow,
     payable_same_case: list[CaseFact],
     policy: ReceiptPolicy,
+    latest_date: date | None = None,
 ) -> Validated:
+    """``latest_date``: the latest calendar date anywhere at upload time. A receipt dated
+    after it was bought in the future, so it is flagged like one outside the window (U3)."""
     usd = policy.usd_cents(
         extraction.total_cents, extraction.currency.value, extraction.expense_date
     )
@@ -63,6 +74,8 @@ def validate(
         flags.add(FactFlag.LOW_CONFIDENCE)
     if not window.contains(extraction.expense_date):
         flags.add(FactFlag.DATE_OUTSIDE_WINDOW)
+    if latest_date is not None and extraction.expense_date > latest_date:
+        flags.add(FactFlag.DATE_OUTSIDE_WINDOW)  # dated after the upload (round-2 test U3)
 
     if extraction.expense_type is ExpenseType.HOTEL:
         flags.add(FactFlag.NOT_COVERED)  # hotels are partner vouchers, never receipts
