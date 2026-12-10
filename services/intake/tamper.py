@@ -2,10 +2,11 @@
 
 - Duplicate, in **any** case (RQ-33): the same file; the same receipt by its digits
   (``receipt_key``: a re-saved, re-photographed or re-typed copy keeps its date, time and
-  amounts); or a near-identical image (dHash). Receipts from one shop share a layout, so a
-  near image alone is only a reason for a person to look: it flags, and never blocks a staff
-  approval, unless one of the two has no digits to compare (``same_receipt`` against
-  ``looks_alike``).
+  amounts); or, when either has no digits to compare, a near-identical image (dHash).
+  Receipts from one shop share a layout (1-22 dHash bits apart), so a near image with other
+  digits is a copy only if it also *reads* the same: the same amount, currency and date, as a
+  copy with a misread digit would. It is then flagged for a person, never blocked
+  (``same_receipt`` blocks a staff approval; ``looks_alike`` only flags).
 - Edited: editor names in the metadata, or a PDF modified after it was created.
 - A random sample of payable facts is shown to staff after the fact (detection, not a block).
 """
@@ -16,6 +17,7 @@ import hashlib
 import re
 import unicodedata
 from collections.abc import Callable
+from datetime import date
 from typing import NamedTuple, Protocol
 
 from contracts.case_facts import FactFlag
@@ -78,6 +80,11 @@ class ReceiptId(NamedTuple):
     dhash: int | None
 
 
+# What the reader (or a staff member) read off a receipt: the total in the receipt's own
+# currency, the currency and the date. Not secret: D2 holds it for every fact.
+Reading = tuple[int, str, date]
+
+
 def _near_image(a: Receipt, b: Receipt) -> bool:
     return (
         a.dhash is not None
@@ -97,19 +104,32 @@ def same_receipt(a: Receipt, b: Receipt) -> bool:
     return _near_image(a, b)
 
 
-def looks_alike(a: Receipt, b: Receipt) -> bool:
-    """Worth a person's look: a copy, or a near-identical image whose digits differ (two
-    receipts from one shop are 1-22 dHash bits apart, so this alone never blocks)."""
-    return same_receipt(a, b) or _near_image(a, b)
+def looks_alike(a: Receipt, b: Receipt, *, same_reading: bool) -> bool:
+    """Worth a person's look: a copy, or a near-identical image that reads the same (amount,
+    currency, date): the same receipt with a digit misread elsewhere. A near image that reads
+    differently is another receipt from the same shop, and is not flagged (RQ-33)."""
+    return same_receipt(a, b) or (same_reading and _near_image(a, b))
 
 
-def _duplicate(mine: Receipt, uploads: UploadStore, upload_id: str) -> bool:
-    return any(
-        looks_alike(mine, other)
-        for other in uploads.all()
-        # a rejected attempt never became a fact, so a retry is not a copy
-        if other.upload_id != upload_id and other.status is not UploadStatus.REJECTED
-    )
+def _duplicate(
+    mine: Receipt,
+    uploads: UploadStore,
+    upload_id: str,
+    reading: Reading | None,
+    read_of: Callable[[str], Reading | None] | None,
+) -> bool:
+    for other in uploads.all():
+        if other.upload_id == upload_id or other.status is UploadStatus.REJECTED:
+            continue  # a rejected attempt never became a fact, so a retry is not a copy
+        same = (
+            reading is not None
+            and read_of is not None
+            and other.fact_id is not None
+            and read_of(other.fact_id) == reading
+        )
+        if looks_alike(mine, other, same_reading=same):
+            return True
+    return False
 
 
 def tamper_flags(
@@ -119,9 +139,14 @@ def tamper_flags(
     *,
     upload_id: str,
     receipt_key: str | None = None,
+    reading: Reading | None = None,
+    read_of: Callable[[str], Reading | None] | None = None,
 ) -> frozenset[FactFlag]:
+    """``reading`` is what the reader read off this receipt; ``read_of`` gives the same for
+    another upload's fact. Without them a near image counts only when digits are missing."""
     flags: set[FactFlag] = set()
-    if _duplicate(ReceiptId(sha256, receipt_key, result.dhash), uploads, upload_id):
+    mine = ReceiptId(sha256, receipt_key, result.dhash)
+    if _duplicate(mine, uploads, upload_id, reading, read_of):
         flags.add(FactFlag.DUPLICATE)
     if _edited(result):
         flags.add(FactFlag.EDITED)

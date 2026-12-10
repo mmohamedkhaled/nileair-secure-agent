@@ -22,7 +22,7 @@ from intake.models import Reason, UploadStatus
 from intake.rates import ReceiptPolicy
 from intake.schema import Confidence, Currency, ReceiptExtraction
 from intake.store import RawStore, UploadStore
-from intake.tamper import ReceiptId, looks_alike, same_receipt
+from intake.tamper import ReceiptId, same_receipt
 from intake.validator import cap_room, latest_date_at, validate
 
 logger = logging.getLogger("intake")
@@ -125,6 +125,10 @@ class ReceiptReview:
                 return True
         return False
 
+    def _reading(self, fact_id: str) -> tuple | None:
+        f = self.facts.latest(fact_id)
+        return (f.original_amount_cents, f.original_currency, f.expense_date)
+
     def decline(self, fact_id: str, staff_id: str, reason_code: str) -> CaseFact:
         staff = _staff(staff_id)
         if not _REASON_CODE.fullmatch(reason_code):
@@ -165,9 +169,15 @@ class ReceiptReview:
             latest_date=latest_date_at(record.received_at),
         )
         flags = set(checked.flags)
+        reading = (amount_cents, currency.value, expense_date)
         if any(  # the same receipt already became a fact: never pay it twice (review I-2)
-            other.upload_id != upload_id and other.fact_id and looks_alike(record, other)
-            for other in self.uploads.all()  # the pipeline's rule (C-34, RQ-33)
+            other.upload_id != upload_id
+            and other.fact_id
+            # The pipeline's rule (C-34, RQ-33), and more: an upload waiting for a person is
+            # often an unreadable photo, whose image is far from a scan of the same receipt.
+            # So a fact that reads the same is flagged too; staff are already looking.
+            and (same_receipt(record, other) or self._reading(other.fact_id) == reading)
+            for other in self.uploads.all()
         ):
             flags.add(FactFlag.DUPLICATE)
         fact = CaseFact(

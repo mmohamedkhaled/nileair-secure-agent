@@ -46,7 +46,7 @@ from intake.rates import ReceiptPolicy
 from intake.review import new_fact_id
 from intake.runner import ParserRunner
 from intake.store import RawStore, UploadStore
-from intake.tamper import receipt_key, sampled, tamper_flags
+from intake.tamper import Reading, receipt_key, sampled, tamper_flags
 from intake.validator import latest_date_at, validate
 from llm_client.interface import LLMClient
 from llm_client.redaction import Redacted
@@ -152,6 +152,8 @@ class ReceiptPipeline:
             self.uploads,
             upload_id=record.upload_id,
             receipt_key=record.receipt_key,
+            reading=(extraction.total_cents, extraction.currency.value, extraction.expense_date),
+            read_of=self._reading_of,
         )
         if verdict.hidden:
             flags.add(FactFlag.HIDDEN_TEXT)
@@ -181,6 +183,16 @@ class ReceiptPipeline:
         return SubmitOutcome(
             UploadStatus.FACT_CREATED, record.upload_id, None, fact.fact_id, fact.flags
         )
+
+    def _reading_of(self, fact_id: str) -> Reading | None:
+        """What was read off another upload's receipt, from its fact (RQ-33)."""
+        try:
+            f = self.facts.latest(fact_id)
+        except KeyError:
+            return None
+        if f.original_amount_cents is None or f.original_currency is None:
+            return None
+        return (f.original_amount_cents, f.original_currency, f.expense_date)
 
     def _finish(
         self, record: UploadRecord, status: UploadStatus, reason: Reason | None

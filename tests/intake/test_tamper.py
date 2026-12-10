@@ -101,10 +101,13 @@ def test_a_copy_is_the_same_file_or_the_same_digits_and_a_near_image_only_looks_
     retyped = ReceiptId(SHA_B, "k" * 64, (1 << 60) - 1)  # 60 bits away: no image match
     same_shop = ReceiptId(SHA_B, "m" * 64, 0b1111)  # 4 bits away, other digits
     unreadable = ReceiptId(SHA_B, None, 0b1111)  # no digits to compare
-    assert same_receipt(paid, retyped) and looks_alike(paid, retyped)
-    assert not same_receipt(paid, same_shop) and looks_alike(paid, same_shop)
+    assert same_receipt(paid, retyped) and looks_alike(paid, retyped, same_reading=False)
     assert same_receipt(paid, unreadable)  # the image hash decides, as before RQ-33
-    assert not looks_alike(paid, ReceiptId(SHA_B, "m" * 64, (1 << 60) - 1))
+    # one shop's layout, other digits: another receipt, unless it also reads the same
+    assert not same_receipt(paid, same_shop)
+    assert not looks_alike(paid, same_shop, same_reading=False)
+    assert looks_alike(paid, same_shop, same_reading=True)  # a copy with a misread digit
+    assert not looks_alike(paid, ReceiptId(SHA_B, "m" * 64, (1 << 60) - 1), same_reading=True)
 
 
 def test_the_same_digits_in_another_case_are_a_duplicate_even_with_a_far_image():

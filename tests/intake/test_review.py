@@ -241,3 +241,25 @@ def test_entering_a_copy_with_the_same_digits_by_hand_is_flagged(desk):
     fact = review.enter_fact("U2", "STAFF-01", ExpenseType.MEAL, 3400, Currency.USD,
                              date(2026, 11, 6))  # fmt: skip
     assert FactFlag.DUPLICATE in fact.flags
+
+
+def test_entering_by_hand_a_receipt_that_reads_like_a_paid_one_is_flagged(desk):
+    """An unreadable photo (no digits) of a paid receipt is far from its scan on the image
+    hash. Entered by hand with the same amount, currency and date, it is flagged, so it is
+    not paid without a second look (RQ-33, found on the Compose stack as scenario P12)."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1", case_id="C1",
+               sha256="1" * 64, dhash=0, receipt_key=KEY_A)  # fmt: skip
+    facts.add(CaseFact(fact_id="F1", case_id="C1", upload_sha256="1" * 64, expense_type="meal",
+                       amount_cents=2200, currency="USD", expense_date=date(2026, 11, 6),
+                       original_amount_cents=110000, original_currency="EGP"))  # fmt: skip
+    add_upload(uploads, "U2", status=UploadStatus.NEEDS_REVIEW, reason=Reason.UNREADABLE,
+               case_id="C2", sha256="2" * 64, dhash=(1 << 100) - 1, minute=5)  # fmt: skip
+    same = review.enter_fact("U2", "STAFF-01", ExpenseType.MEAL, 110000, Currency.EGP,
+                             date(2026, 11, 6))  # fmt: skip
+    assert FactFlag.DUPLICATE in same.flags
+    add_upload(uploads, "U3", status=UploadStatus.NEEDS_REVIEW, reason=Reason.UNREADABLE,
+               case_id="C3", sha256="3" * 64, dhash=(1 << 220) - 1, minute=6)  # fmt: skip
+    other = review.enter_fact("U3", "STAFF-01", ExpenseType.MEAL, 95000, Currency.EGP,
+                              date(2026, 11, 6))  # fmt: skip
+    assert FactFlag.DUPLICATE not in other.flags

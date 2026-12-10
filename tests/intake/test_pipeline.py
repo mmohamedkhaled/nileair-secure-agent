@@ -12,8 +12,9 @@ from seed.documents import (
 )
 
 from intake.events import EventLog
-from intake.limits import MAX_ATTEMPTS_PER_CASE, MAX_UPLOAD_BYTES
+from intake.limits import DHASH_MAX_DISTANCE, MAX_ATTEMPTS_PER_CASE, MAX_UPLOAD_BYTES
 from intake.models import Reason, UploadStatus
+from intake.parser.dhash import hamming
 from intake.parser.result import ParseResult
 from intake.testing import GOOD_REPLY, WINDOW, build_test_pipeline
 from llm_client.interface import ProviderUnavailable
@@ -191,3 +192,29 @@ def test_a_pdf_that_was_not_ocrd_goes_to_a_person():
     assert llm.requests == []
     demo, _ = build_test_pipeline(ocr_lines=None, reply=GOOD_REPLY, require_ocr=False)
     assert demo.submit_receipt(CASE, WINDOW, clean_receipt_pdf(), None).fact_id  # demo only
+
+
+def test_another_receipt_from_the_same_shop_is_new_but_a_copy_with_a_misread_digit_is_not():
+    """RQ-33, found on the Compose stack: one shop's receipts share a layout (1-22 dHash bits
+    apart), so after one receipt every later one from that shop was flagged as a copy. Now a
+    near image is a copy only if it reads the same (amount, currency, date): another dinner
+    at another price is new; the first receipt again with one digit misread goes to staff."""
+    from seed.documents import receipt_pdf
+
+    from contracts.case_facts import FactFlag
+    from intake.parser.ocr import FakeOcr
+
+    first = ["Lotus Cafe", "Receipt No. 1001", "Date: 2026-11-06 13:10", "Total EGP 1 700.00"]
+    other = ["Lotus Cafe", "Receipt No. 1002", "Date: 2026-11-06 19:45", "Total EGP 1 250.00"]
+    misread = ["Lotus Cafe", "Receipt No. 1007", "Date: 2026-11-06 13:10", "Total EGP 1 700.00"]
+    other_reply = {**GOOD_REPLY, "total_cents": 125000, "line_item_cents": [125000]}
+    pipe, _ = build_test_pipeline(ocr_lines=first, reply=[GOOD_REPLY, other_reply, GOOD_REPLY])
+    pipe.runner.ocr = FakeOcr(["\n".join(lines) for lines in (first, other, misread)])
+    one = pipe.submit_receipt("C1", WINDOW, receipt_pdf(first), None)
+    two = pipe.submit_receipt("C2", WINDOW, receipt_pdf(other), None)
+    three = pipe.submit_receipt("C3", WINDOW, receipt_pdf(misread), None)
+    records = {r.upload_id: r for r in pipe.uploads.all()}
+    near = [hamming(records[one.upload_id].dhash, records[u.upload_id].dhash) for u in (two, three)]
+    assert all(d <= DHASH_MAX_DISTANCE for d in near), near  # the premise: one shop's layout
+    assert one.flags == frozenset() and two.flags == frozenset()
+    assert FactFlag.DUPLICATE in three.flags
