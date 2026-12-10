@@ -1,14 +1,15 @@
 """K1 - Capability token. Provider: Khaled. Consumer: Khalil (gateway).
 
-Status: READY FOR REVIEW (freeze Fri 20 Nov 2026).
+Status: in force since the freeze on Fri 20 Nov 2026.
 
 The web app (process 1) issues an EdDSA (Ed25519) signed token per session. It travels
 web app -> harness -> gateway and is never placed in the model's context (C-1/C-3): the
 harness attaches it to tool calls itself. The gateway holds only the public key.
 
 Wire format: ``base64url(claims_json) + "." + base64url(signature)``, signature over the
-exact claims bytes. Verification checks signature and expiry only; replay (jti), case
-state, step gating and the kill switch are the gateway's job.
+exact claims bytes. Verification checks signature and expiry only; revocation (by jti), case
+state, step gating and the kill switch are the gateway's job. One token serves a whole
+session, so the jti is not a single-use replay check (RQ-25).
 """
 
 from __future__ import annotations
@@ -56,7 +57,11 @@ class TokenClaims(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     sid: str = Field(min_length=1, max_length=64, description="Session ID")
-    jti: str = Field(min_length=16, max_length=64, description="Unique token ID (replay check)")
+    jti: str = Field(
+        min_length=16,
+        max_length=64,
+        description="Unique token ID (revocation and audit linkage; not single-use, RQ-25)",
+    )
     mode: Mode
     case_id: str | None = Field(default=None, max_length=64)
     pnr: str | None = Field(default=None, pattern=r"^[A-Z0-9]{6}$")

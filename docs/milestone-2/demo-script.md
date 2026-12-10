@@ -1,20 +1,26 @@
 # Demo script and slide outline (Milestone 2 presentation)
 
-Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites their own segment and times it. Total timing still to agree; this draft assumes about 15 minutes plus questions.
+Lead: Mohamed Mansour. Updated 10 Dec 2026 to match the final slides. The brief gives 10 minutes plus 5 for questions, so the demo is folded into the main slides: each live step sits on the slide that explains it. Sections 2 to 4 are the long forms of those steps; use the lines the table below marks, not the whole text.
 
 **Ground rules for the demo.** Synthetic data only. Run everything on `127.0.0.1`. Use no real email (Mailpit or the in-memory sink). Use no API key on screen: if a segment needs the real model, record it beforehand. Keep a recorded backup of every live segment.
 
-## 1. Running order
+## 1. Running order (10 minutes, 12 main slides)
 
-| # | Segment | Who | Minutes | Live or recorded |
+| Slide | Segment | Who | Time | Live or recorded |
 |---|---|---|---|---|
-| 1 | The problem, and what changed since M1 | Mansour | 1.5 | Slides |
-| 2 | Layla's happy path: sign in, chat, rebook with a click, vouchers, email | Khaled | 3 | Live, recorded backup |
-| 3 | The agent attacked: injection in a tool result and a fake approval claim, refused at the gateway, audit row shown | Khalil | 2.5 | Live (tests, then the audit rows) |
-| 4 | A doctored receipt: hidden text and an edited image, held for review | Ganna | 2 | Live or recorded |
-| 5 | The staff side: approvals that put facts first, inert markup, kill switch, held ops events, scoping | Mansour | 3 | Live (`python -m staff.demo`) |
-| 6 | The pipeline: a slopsquatted package and an unpinned action blocked in CI, SBOM and AI-BOM | Rinal | 2 | Recorded CI run |
-| 7 | Residual risk and what we would do next | Mansour | 1 | Slides |
+| 1-2 | Title, and Layla's night again: every step now meets a control | Mansour | 1:00 | Slides |
+| 3 | What we built: the Level 1 diagram, the model proposes and code decides | Khaled | 0:50 | Slides |
+| 4 | The gateway: twelve checks, fixed refusal strings, audit row first | Khalil | 0:40 | Slides |
+| 5 | **Control 1, the human-approval gate:** a fake approval in chat is refused (T-2, `test_T02`) | Khalil | 1:15 | Live (test), recorded backup |
+| 6 | **Control 2:** a poisoned rate sheet cannot price a hotel (T-4, `test_T04`) | Khaled | 1:00 | Live (test), recorded backup |
+| 7 | **Control 3, the R8 isolation pattern:** a hidden-text receipt goes through the sandbox and is flagged (T-3) | Ganna | 1:15 | Live or recorded |
+| 8 | **Audit log:** kill switch pressed, agent refused, rows written before the effect and chained by hash | Mansour | 0:50 | Live (staff dashboard, `psql`) |
+| 9 | The supply-chain gates and the advisory drill | Rinal | 0:45 | Slides |
+| 10 | **One remediated finding, before and after:** 4 unpinned actions to 0 (`supplychain.pins`), plus RL-04 and RL-11 | Rinal | 0:55 | Live (30 s), recorded CI run |
+| 11 | The six biggest threats: projected against tested | Mansour | 0:50 | Slides |
+| 12 | Residual risk, the three accepted risks, what still flies on trust | Mansour | 0:40 | Slides |
+
+Total 10:00. Every member speaks. Backups (slides 13 to 25) are for questions: the allowance, the six design changes, the verification chart, the twelve checks, the new threats T-38 and T-39, supply-chain findings, entitlement rules, monitoring and incident response, lessons and disclosure, the traceability matrix.
 
 ## 2. Segment 5 in detail (Mansour)
 
@@ -72,22 +78,28 @@ Lead: Mohamed Mansour. Draft of 7 Dec 2026 for the team. Each owner rewrites the
 
 ## 5. Slide outline
 
-1. **Title.** NileAir Disruption Agent: Milestone 2, building it and testing it. Team and roles.
-2. **What we built.** The Level 1 diagram with the five slices coloured by owner. One line: "The model proposes, deterministic code decides."
-3. **What changed since M1.** Six items: no temperature; C-13 wording; C-17 in two places; MCP without a database role; `jti` used for revocation; the approval page shows what an approval can pay. Plus new threats T-38 and T-39.
-4. **Controls in code.** Table of the top ten threats, each with its control and where it lives (from the matrix).
-5. **Verification method.** One verification test per threat, a canary input, expected versus observed recorded in the JUnit XML. 658 tests on 7 Dec.
-6. **Results.** Pass on the real components versus on fakes versus in CI; state honestly what was not run (Postgres, Compose, Mailpit).
-7. **Demo** (segments 2 to 6).
-8. **Supply chain.** Lockfile with a cooldown, pinned actions, SBOM and AI-BOM, the advisory drill (Rinal).
-9. **Residual risk.** 0 Critical, 0 High, 23 Medium, 16 Low; the three accepted risks; the top three next steps.
-10. **Lessons learned.** One per member.
-11. **Disclosure.** Synthetic data, AI-tool use, limits of the claims.
-12. **Questions.** Backup slides: the state machine, the entitlement rules, the matrix.
+Main slides (the deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style: Layla's story, flight-themed headings):
+
+1. **Title.** Team, roles and the 39 / 39 stamp.
+2. **Layla's night, again.** The Milestone 1 story with each step now meeting a control.
+3. **Flight plan.** The real Level 1 diagram. The model proposes, code decides.
+4. **The tool gateway.** Twelve checks on every call.
+5. **Checkpoint 1.** Fake approval refused (control 1, human-approval gate).
+6. **Checkpoint 2.** Poisoned rate sheet (control 2).
+7. **Receipts.** Three scanners, the isolation pattern (control 3).
+8. **Flight recorder.** Real audit rows from the Compose run.
+9. **Supply chain.** The gates and the 0 h, 4 h and 72 h drill.
+10. **One finding, fixed.** Before and after: 4 unpinned actions to 0.
+11. **Departures.** Top six threats: projected against tested.
+12. **Final approach.** 39 / 39, 28 to 0 Critical and High, three accepted, and what still flies on trust.
+
+Backups: the allowance, six design changes, verification, the twelve checks, new threats, verification detail, checkpoint detail, supply-chain findings, residual-risk chart, entitlement rules, monitoring and incident response, lessons and disclosure, the traceability matrix.
+
+Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped on a laptop without Postgres; all green in CI on 9 Dec; Compose end-to-end 12 of 12 on 10 Dec; real model 65 of 66 on 10 Dec).
 
 ## 6. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
-- [ ] Recorded backups for segments 2, 4, 5 and 6.
+- [ ] Recorded backups for slides 5, 6, 7 and 10.
 - [ ] Laptop: no API key in the environment on screen, notifications off, the browser profile with no real accounts.
 - [ ] Numbers on the slides match the final test run and the matrix.

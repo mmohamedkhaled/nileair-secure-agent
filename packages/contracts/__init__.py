@@ -1,10 +1,11 @@
 """Interface contracts K1-K8: the only places where one member's code touches another's.
 
-Rules (see docs/milestone-2/WORK_PLAN.md):
+Rules:
 - The provider of a service writes its contract here and ships an in-memory fake in
   ``contracts.fakes``. Consumers build against the fake, never against unfinished code.
-- Contracts freeze on Fri 20 Nov 2026. After that, a change needs approval from every
-  consumer listed in the module docstring.
+- Contracts froze on Fri 20 Nov 2026. After that, a change needed approval from every
+  consumer listed in the module docstring; later changes are additive and are recorded in
+  each module's docstring.
 
 | ID | Module            | Provider | Consumers       |
 |----|-------------------|----------|-----------------|

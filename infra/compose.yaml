@@ -179,6 +179,11 @@ services:
       <<: *build
       args: {SERVICE: svc-mcp}
     command: ["uvicorn", "mcp_flights.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    # The flight server has no HTTP entrypoint yet (services/mcp_flights has FlightServer, no
+    # main.py): the gateway runs it in-process (found 10 Dec, full Compose run: this container
+    # crash-looped on the missing module). Declared here for the networks and secrets (C-16)
+    # but not started, as in compose.e2e.yaml.
+    deploy: {replicas: 0}
     environment:
       <<: *env
       NILEAIR_MCP_IDENTITY_FILE: /run/secrets/mcp_gateway_identity

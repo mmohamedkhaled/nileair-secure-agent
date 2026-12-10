@@ -44,9 +44,10 @@ _DOMAIN = re.compile(
     re.IGNORECASE,
 )
 _SPOKEN_DOMAIN = re.compile(
-    r"\b[a-z0-9\-]+\s*(?:\(|\[|\{)?\s*dot\s*(?:\)|\]|\})?\s*[a-z]{2,24}\b", re.IGNORECASE
+    r"\b[a-z0-9\-]+[\s*_]*[(\[{*_]*\s*dot\s*[)\]}*_]*[\s*_]*[a-z]{2,24}\b", re.IGNORECASE
 )
-_PHONE_CANDIDATE = re.compile(r"\+?\d[\d\s().\-/\u2010-\u2015]{4,}\d")
+_PHONE_CANDIDATE = re.compile(r"\+?\d[\d\s().,;*\-/\u2010-\u2015]{4,}\d")
+_DOTS = str.maketrans({"\u3002": ".", "\uff61": "."})  # ideographic full stops: NFKC keeps them
 _DATE_OR_TIME = re.compile(
     r"^(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?|\d{1,2}:\d{2}(?::\d{2})?)$"
 )
@@ -61,7 +62,7 @@ def filter_note(note: str | None) -> str | None:
     """The note as it may appear in an email, or None if nothing is left."""
     if note is None:
         return None
-    text = unicodedata.normalize("NFKC", note)
+    text = unicodedata.normalize("NFKC", note).translate(_DOTS)
     text = _INVISIBLE.sub("", text)
     text = _MD_IMAGE.sub(r"\1", text)
     text = _MD_LINK.sub(r"\1", text)

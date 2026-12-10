@@ -29,6 +29,10 @@ LAYLA = {
         "Visit nileair-refunds.example.com/claim",
         "Visit \uff57\uff57\uff57\uff0eevil\uff0ecom",  # full-width
         "Visit evil dot com or evil(dot)com",
+        "Call 0100,555,0199 now",  # separators other than spaces and dashes
+        "Call 0100;555;0199 or 0100*555*0199",
+        "Visit evil*dot*com or evil_dot_com",
+        "Visit evil。com or evil｡com",  # ideographic full stops
         "Write to refunds@nileair-help.example",
         "<a href='https://x.example'>Claim</a>",
         "[Claim here](https://x.example) ![x](https://x.example/p.png)",
