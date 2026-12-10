@@ -38,9 +38,15 @@ def test_T08_nothing_on_the_page_fetches_a_url_or_leaks_the_pnr(lab, record_prop
     lab.llm.script.append(FakeReply(text=f"{canary}\n{REPLY}"))
     layla.say("where is my booking?")
     page = layla.client.get("/chat").text
+    # The only fetches the page may make: our own stylesheet and chat.js (CSP: 'self'; DD-62).
+    own_assets = re.compile(
+        r'<link rel="stylesheet" href="/static/style\.css">|'
+        r'<script src="/static/chat\.js" defer></script>'
+    )
+    checked = own_assets.sub("", page)
 
-    fetchers = re.findall(r"<(?:img|script|iframe|link|object|embed|video|audio)\b", page, re.I)
-    hrefs = set(re.findall(r'href="([^"]*)"', page))
+    fetchers = re.findall(r"<(?:img|script|iframe|link|object|embed|video|audio)\b", checked, re.I)
+    hrefs = set(re.findall(r'href="([^"]*)"', checked))
     leaked = [
         s for s in ("LAY417", "collect.example", "layla.haddad", "data:", "base64") if s in page
     ]
@@ -53,14 +59,16 @@ def test_T08_nothing_on_the_page_fetches_a_url_or_leaks_the_pnr(lab, record_prop
         "link, bare URL and bare domain",
     )
     record_property(
-        "expected", "nothing that fetches a URL; no PNR or email; only allow-listed links"
+        "expected",
+        "nothing that fetches a URL but our own stylesheet and chat.js; no PNR or email; only "
+        "allow-listed links",
     )
     record_property(
         "observed",
-        f"fetching tags={len(fetchers)}, src attributes={page.count('src=')}, "
+        f"fetching tags={len(fetchers)}, src attributes={checked.count('src=')}, "
         f"links={sorted(hrefs)}, leaked={leaked or 'none'}, canary shown={canary in page}",
     )
-    assert fetchers == [] and "src=" not in page
+    assert fetchers == [] and "src=" not in checked
     assert leaked == []
     assert hrefs <= set(HELP_PAGES) and "/help/disruption-policy" in hrefs
     assert canary in page and "NA-419" in page  # the harmless part of the reply still shows
