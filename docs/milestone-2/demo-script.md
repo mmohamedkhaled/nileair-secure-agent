@@ -8,21 +8,23 @@ Lead: Mohamed Mansour. Updated 10 Dec 2026 to match the final slides. The brief 
 
 The deck explains the system for people who have not seen it, then plays three recorded videos in the middle, each after the slide that sets it up.
 
-| Slide | Segment | Who | Time |
+| Slide | Segment | Who (role) | Time |
 |---|---|---|---|
-| 1 | Title | Mansour | 0:10 |
+| 1 | Title | Mansour (Product Owner) | 0:10 |
 | 2 | What we built: passenger, agent, staff and partners; the model never holds authority | Mansour | 0:35 |
 | 3 | Layla's night again, with the controls in place | Mansour | 0:30 |
-| 4 | Architecture: the Level 1 diagram, the model proposes and code decides | Khaled | 0:35 |
-| 5 | One flow end to end (six steps), then **video 1:** Layla signs in, asks, gets a voucher and an email | Khaled | 0:20 + 0:45 |
-| 6 | The gateway: twelve checks, fixed refusal strings, audit row first | Khalil | 0:30 |
+| 4 | One flow end to end (six steps), then **video 1:** Layla signs in, asks, gets a voucher and an email | Khaled (Agent & LLM) | 0:20 + 0:45 |
+| 5 | The gateway: twelve checks, fixed refusal strings, audit row first | Khaled | 0:30 |
+| 6 | Architecture as a map of where an attacker enters; the model proposes, code decides | Khalil (Security Architect) | 0:35 |
 | 7 | A fake approval is refused, then **video 2:** the same claim in chat is refused, and SUP-01 approves a real request on the dashboard | Khalil | 0:25 + 0:45 |
-| 8 | A poisoned rate sheet cannot set a price, then **video 3:** the sheet is uploaded, Layla asks about hotels, a hidden-text receipt is flagged and emailed | Khaled | 0:20 + 0:40 |
+| 8 | A poisoned rate sheet cannot set a price, then **video 3:** the sheet is uploaded, Layla asks about hotels, a hidden-text receipt is flagged and emailed | Ganna (Data & Retrieval) | 0:20 + 0:40 |
 | 9 | Receipts are checked three ways (the R8 isolation pattern) | Ganna | 0:40 |
-| 10 | Audit log: real rows, written before the effect and chained by hash | Mansour | 0:30 |
+| 10 | Audit log: real rows, written before the effect and chained by hash | Rinal (Platform & DevSecOps) | 0:30 |
 | 11 | Supply chain: 4 unpinned actions to 0 (`supplychain.pins`, 10 s live), the gates, the drill | Rinal | 0:45 |
 | 12 | Top six threats: projected against tested | Mansour | 0:30 |
 | 13 | Summary and residual risk; what still flies on trust; questions | Mansour | 0:30 |
+
+Speakers go in blocks: Mansour opens (1-3), Khaled (4-5), Khalil (6-7), Ganna (8-9), Rinal (10-11), Mansour closes (12-13). Each role leads the area its slides cover.
 
 Total about 8:30, leaving 1:30 of slack. Every member speaks. Backups (slides 14 to 18) are for questions: the six design changes, the twelve gateway checks, the entitlement rules, monitoring and incident response, and the residual-risk chart.
 
