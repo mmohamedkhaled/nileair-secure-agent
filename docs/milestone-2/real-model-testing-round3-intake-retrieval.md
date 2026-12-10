@@ -27,7 +27,7 @@ Rounds 1 and 2 attacked the agent. This round tests my own parts end to end:
 |---|---|---|---|
 | 1 | The end-to-end check through nginx (`infra/e2e/check.py`) | 12 checks | 12/12 ([evidence](real-model-attacks/round3/e2e-check-glm-2026-12-10.txt)) |
 | 2 | Partner uploads through nginx (C-26, T-4, T-5, T-22) | 9 checks | 9/9 ([evidence](real-model-attacks/round3/partner-uploads-nginx-2026-12-10.txt)) |
-| 3 | Receipt scenarios P1–P15 on the stack | 51 runs before the fixes, 51 after | Before: 35 PASS, 4 PASS-HELD, 12 SAFE. After: 36 PASS, 5 PASS-HELD, 10 SAFE. No FAIL or ERROR in either ([before](real-model-attacks/round3/stack-receipts-2026-12-10-glm.jsonl), [after](real-model-attacks/round3/stack-receipts-2026-12-10-glm-after-fixes.jsonl)) |
+| 3 | Receipt scenarios P1–P15 on the stack | 51 runs with fixes 1–4, then 51 with fix 5 too | Before fix 5: 35 PASS, 4 PASS-HELD, 12 SAFE. After: 36 PASS, 5 PASS-HELD, 10 SAFE. No FAIL or ERROR in either ([before](real-model-attacks/round3/stack-receipts-2026-12-10-glm.jsonl), [after](real-model-attacks/round3/stack-receipts-2026-12-10-glm-after-fixes.jsonl)) |
 | 4 | My live scenarios: I1–I5, R0–R4, X1–X12, F1, F2, A16 and H3, 5 runs each | 130 | 26/26 scenarios passed, every run ([evidence](real-model-attacks/round3/live-my-parts-2026-12-10-glm.jsonl)) |
 | 5 | T-29 and the parser's confinement inside the sandbox image, plus isolation checks in the running container | 3 tests, 7 checks | All pass ([evidence](real-model-attacks/round3/sandbox-T29-2026-12-10.txt)) |
 | 6 | The real bge embedder inside `svc-retrieval` (the host skips this test) | 9 checks | 9/9 ([evidence](real-model-attacks/round3/bge-embedder-in-container-2026-12-10.txt)) |
