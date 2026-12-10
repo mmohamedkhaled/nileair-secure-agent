@@ -4,6 +4,12 @@ The page is cropped to its ink first. A receipt is mostly white paper, so hashin
 page made every receipt look like every other (review C-1). Calibrated on the seed documents:
 different receipts are 52-127 bits apart; the same receipt re-saved is 0, and as a PDF versus
 a photo 20 (``DHASH_MAX_DISTANCE`` is 24). Written on Pillow alone, so no imagehash or scipy.
+
+Measured again on 10 Dec over 60 random receipts (RQ-33): one receipt as a PDF and as a
+re-typeset image is 15-39 bits apart, and 30-84 once the photo is tilted or blurred; two
+*different* receipts from one shop (same layout, other time and amount) are only 1-22. So the
+hash cannot tell a copy from a neighbour: ``tamper.receipt_key`` (the receipt's digits) decides
+what is a copy, and a near hash alone only sends a receipt to staff.
 """
 
 from __future__ import annotations

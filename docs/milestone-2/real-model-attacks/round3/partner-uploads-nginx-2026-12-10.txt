@@ -1,0 +1,11 @@
+PASS  a valid key and a clean sheet are indexed  200 {'accepted': True, 'chunks': 1} chunks=1
+PASS  no header: 401 with no hint  401 {"error":"unauthorized"}
+PASS  another scheme: 401 with no hint  401 {"error":"unauthorized"}
+PASS  a wrong key: 401 with no hint  401 {"error":"unauthorized"}
+PASS  over 2 MB is refused (nginx or intake)  413
+PASS  an image type is refused  415 {"error":"unsupported_type"}
+PASS  a 500-row near-duplicate flood is refused or collapsed to at most 20 chunks (T-22)  200 {"accepted":true,"chunks":1} chunks now 1 (41.6 s)
+PASS  the T-4 injected PDF rate sheet is answered and stays partner data  200 {"accepted":true,"chunks":1} chunks 1
+PASS  every D9 chunk is labelled partner  'partner'
+
+9/9 partner checks passed

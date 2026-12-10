@@ -18,12 +18,11 @@ from datetime import date, datetime
 from contracts.case_facts import CaseFact, FactFlag
 from contracts.tool_calls import ExpenseType
 from intake.facts_store import InMemoryCaseFactsStore
-from intake.limits import DHASH_MAX_DISTANCE
 from intake.models import Reason, UploadStatus
-from intake.parser.dhash import hamming
 from intake.rates import ReceiptPolicy
 from intake.schema import Confidence, Currency, ReceiptExtraction
 from intake.store import RawStore, UploadStore
+from intake.tamper import ReceiptId, same_receipt
 from intake.validator import cap_room, latest_date_at, validate
 
 logger = logging.getLogger("intake")
@@ -114,22 +113,21 @@ class ReceiptReview:
         return self._decide(fact, staff, frozenset(), amount, "approve", None)
 
     def _copy_is_payable(self, fact: CaseFact) -> bool:
-        """The same receipt, by the duplicate check's rule (same file, or a near-identical
-        image), is already payable in any case. One receipt is paid once (Khalil, PR #2)."""
+        """A copy of this receipt (``tamper.same_receipt``: the same file or the same digits)
+        is already payable in any case. One receipt is paid once (Khalil, PR #2). A receipt
+        that only looks like another (one shop's layout) can be approved (RQ-33)."""
         mine = next((r for r in self.uploads.all() if r.fact_id == fact.fact_id), None)
+        me = mine if mine is not None else ReceiptId(fact.upload_sha256, None, None)
         for other in self.uploads.all():
             if other.fact_id is None or other.fact_id == fact.fact_id:
                 continue
-            same_image = (
-                mine is not None
-                and mine.dhash is not None
-                and other.dhash is not None
-                and hamming(mine.dhash, other.dhash) <= DHASH_MAX_DISTANCE
-            )
-            same_receipt = other.sha256 == fact.upload_sha256 or same_image
-            if same_receipt and not self.facts.latest(other.fact_id).flags:
+            if same_receipt(me, other) and not self.facts.latest(other.fact_id).flags:
                 return True
         return False
+
+    def _reading(self, fact_id: str) -> tuple | None:
+        f = self.facts.latest(fact_id)
+        return (f.original_amount_cents, f.original_currency, f.expense_date)
 
     def decline(self, fact_id: str, staff_id: str, reason_code: str) -> CaseFact:
         staff = _staff(staff_id)
@@ -171,17 +169,14 @@ class ReceiptReview:
             latest_date=latest_date_at(record.received_at),
         )
         flags = set(checked.flags)
+        reading = (amount_cents, currency.value, expense_date)
         if any(  # the same receipt already became a fact: never pay it twice (review I-2)
             other.upload_id != upload_id
             and other.fact_id
-            and (
-                other.sha256 == record.sha256
-                or (  # a re-saved or re-photographed copy: the pipeline's dHash rule (C-34)
-                    record.dhash is not None
-                    and other.dhash is not None
-                    and hamming(record.dhash, other.dhash) <= DHASH_MAX_DISTANCE
-                )
-            )
+            # The pipeline's rule (C-34, RQ-33), and more: an upload waiting for a person is
+            # often an unreadable photo, whose image is far from a scan of the same receipt.
+            # So a fact that reads the same is flagged too; staff are already looking.
+            and (same_receipt(record, other) or self._reading(other.fact_id) == reading)
             for other in self.uploads.all()
         ):
             flags.add(FactFlag.DUPLICATE)

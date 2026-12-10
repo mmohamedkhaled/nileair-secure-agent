@@ -53,18 +53,18 @@ class SearchService:
         text = clean_query(query)
         if not text or limit <= 0:
             return SearchResult(chunks=[])
-        vector = self.embedder.embed_query(text)
-        found = self.policy.search(vector, self.candidates)
-        found += self.partner.search(vector, self.candidates)
-        found = [(c, s) for c, s in found if s >= self.min_score]
+        vector = self.embedder.embed_query(text)  # the only embedding a search makes
+        found = self.policy.search_with_vectors(vector, self.candidates)
+        found += self.partner.search_with_vectors(vector, self.candidates)
+        found = [hit for hit in found if hit[1] >= self.min_score]
         if not found:
             return SearchResult(chunks=[])
 
-        # Highest score first; on a tie, policy before partner.
-        found.sort(key=lambda pair: (-pair[1], pair[0].source is ChunkSource.PARTNER))
-        vectors = self.embedder.embed_documents([c.text for c, _ in found])
+        # Highest score first; on a tie, policy before partner. The near-duplicate check uses
+        # the vectors the indexes store: re-embedding every candidate took 7-8 s on CPU.
+        found.sort(key=lambda hit: (-hit[1], hit[0].source is ChunkSource.PARTNER))
         kept: list[tuple[Chunk, float, list[float]]] = []
-        for (chunk, score), vec in zip(found, vectors, strict=True):
+        for chunk, score, vec in found:
             twin = next(
                 (
                     i
