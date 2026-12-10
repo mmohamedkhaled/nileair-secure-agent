@@ -15,6 +15,12 @@ therefore turn a whole flight's passengers into "eligible" cases. So every event
 
 The residual (M1 Table 18): a compromised ops system that holds the signing key can still
 cancel up to 5 flights an hour.
+
+Where the state lives (RG-45, RG-46; stack canaries, 10 Dec 2026). The events seen, the
+hour's cancellations and the held events sit behind ``OpsState``. In one process (tests,
+``staff.demo``) that is ``MemoryOpsState``. On Compose it is ``booking.ops_pg``'s Postgres
+tables, so a replay is still refused after svc-booking restarts, and the held events are
+the ones svc-staff lists and confirms (``HeldEvents``).
 """
 
 from __future__ import annotations
@@ -27,6 +33,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from typing import Protocol
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -84,18 +91,82 @@ class Held:
     received_at: datetime
 
 
-class OpsInbox:
+class OpsState(Protocol):
+    def register(self, event: OpsEvent, now: datetime) -> Outcome:
+        """In one step: REPLAY if the event was seen; else remember it until it expires,
+        count a cancellation in the last hour, and HELD if that makes more than the
+        threshold (the event is then kept for staff); APPLIED means apply it now."""
+        ...
+
+    def held(self) -> list[Held]: ...
+
+    def take(self, event_id: str) -> OpsEvent:
+        """Remove a held event and return it; KeyError if it is not held (any more)."""
+        ...
+
+
+class MemoryOpsState:
+    """One process's state: lost when the process stops."""
+
+    def __init__(self) -> None:
+        self._seen: set[str] = set()
+        self._cancellations: deque[datetime] = deque()  # receive times, last hour
+        self._held: dict[str, Held] = {}
+        self._lock = threading.Lock()
+
+    def register(self, event: OpsEvent, now: datetime) -> Outcome:
+        with self._lock:
+            if event.event_id in self._seen:
+                return Outcome.REPLAY
+            self._seen.add(event.event_id)
+            if event.status is FlightStatus.CANCELLED:
+                window_start = now - rules.OPS_MASS_CANCELLATION_WINDOW
+                while self._cancellations and self._cancellations[0] < window_start:
+                    self._cancellations.popleft()
+                self._cancellations.append(now)
+                if len(self._cancellations) > rules.OPS_MASS_CANCELLATION_THRESHOLD:
+                    self._held[event.event_id] = Held(event=event, received_at=now)
+                    return Outcome.HELD
+        return Outcome.APPLIED
+
+    def held(self) -> list[Held]:
+        with self._lock:
+            return sorted(self._held.values(), key=lambda h: h.received_at)
+
+    def take(self, event_id: str) -> OpsEvent:
+        with self._lock:
+            return self._held.pop(event_id).event
+
+
+class HeldEvents:
+    """The staff side: the held cancellations, confirmed or discarded one by one."""
+
+    def __init__(self, state: OpsState, booking: BookingService) -> None:
+        self.state, self.booking = state, booking
+
+    def held(self) -> list[Held]:
+        return self.state.held()
+
+    def confirm(self, event_id: str) -> OpsEvent:
+        """A staff member confirmed a held cancellation (the dashboard logs who)."""
+        e = self.state.take(event_id)
+        self.booking.apply_ops_status(e.flight_id, e.status, e.announced_at)
+        return e
+
+    def discard(self, event_id: str) -> OpsEvent:
+        return self.state.take(event_id)
+
+
+class OpsInbox(HeldEvents):
     def __init__(
         self,
         public_key: Ed25519PublicKey,
         booking: BookingService,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        state: OpsState | None = None,
     ) -> None:
-        self.public_key, self.booking, self.clock = public_key, booking, clock
-        self._seen: set[str] = set()
-        self._cancellations: deque[datetime] = deque()  # receive times, last hour
-        self._held: dict[str, Held] = {}
-        self._lock = threading.Lock()
+        super().__init__(state if state is not None else MemoryOpsState(), booking)
+        self.public_key, self.clock = public_key, clock
 
     def receive(self, raw: dict | SignedOpsEvent) -> Outcome:
         try:
@@ -116,35 +187,7 @@ class OpsInbox:
             return Outcome.NOT_YET_VALID
         if now > event.expires_at:
             return Outcome.EXPIRED
-        with self._lock:
-            if event.event_id in self._seen:
-                return Outcome.REPLAY
-            self._seen.add(event.event_id)
-            if event.status is FlightStatus.CANCELLED:
-                window_start = now - rules.OPS_MASS_CANCELLATION_WINDOW
-                while self._cancellations and self._cancellations[0] < window_start:
-                    self._cancellations.popleft()
-                self._cancellations.append(now)
-                if len(self._cancellations) > rules.OPS_MASS_CANCELLATION_THRESHOLD:
-                    self._held[event.event_id] = Held(event=event, received_at=now)
-                    return Outcome.HELD
-        self.booking.apply_ops_status(event.flight_id, event.status, event.announced_at)
-        return Outcome.APPLIED
-
-    # --- staff side ------------------------------------------------------------------------
-
-    def held(self) -> list[Held]:
-        with self._lock:
-            return sorted(self._held.values(), key=lambda h: h.received_at)
-
-    def confirm(self, event_id: str) -> OpsEvent:
-        """A staff member confirmed a held cancellation (the dashboard logs who)."""
-        with self._lock:
-            held = self._held.pop(event_id)
-        e = held.event
-        self.booking.apply_ops_status(e.flight_id, e.status, e.announced_at)
-        return e
-
-    def discard(self, event_id: str) -> OpsEvent:
-        with self._lock:
-            return self._held.pop(event_id).event
+        outcome = self.state.register(event, now)
+        if outcome is Outcome.APPLIED:
+            self.booking.apply_ops_status(event.flight_id, event.status, event.announced_at)
+        return outcome

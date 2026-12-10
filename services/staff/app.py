@@ -42,7 +42,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader
 
-from booking.ops import OpsInbox
+from booking.ops import HeldEvents
 from booking.service import BookingService
 from contracts.audit import Actor, ApprovalDecision, ApprovalItem, AuditEvent, Decision, KillSwitch
 from contracts.case_facts import CaseFact
@@ -148,7 +148,7 @@ class Deps:
     d5: ApprovalStore
     audit: AuditLog
     accounts: AccountStore
-    ops: OpsInbox | None = None
+    ops: HeldEvents | None = None  # svc-staff: Postgres (RG-45); demo: the OpsInbox itself
     transcripts: Transcripts | None = None
     facts: FactsDisplay | None = None
     receipts: ReceiptReview | None = None
