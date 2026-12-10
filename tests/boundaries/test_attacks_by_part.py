@@ -15,7 +15,6 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-import pytest
 from evidence import letter_canary, record
 from gateway_lab import GatewayLab
 from seed.documents import TextRun, make_pdf, receipt_jpeg
@@ -677,12 +676,6 @@ def test_intake_the_same_receipt_resaved_or_photographed_is_paid_once(record_pro
     assert not any(canary in s for s in stored)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: a photo of a receipt is 25-29 dHash bits from its PDF for these four "
-    "receipts, over DHASH_MAX_DISTANCE (24, calibrated on one seed receipt at 20), so the "
-    "photo is not flagged duplicate and the same receipt is payable in a second case",
-)
 def test_intake_a_photo_of_a_receipt_paid_in_another_case_is_flagged_as_a_copy(record_property):
     """TB-5 / T-28: four receipts are each paid as a PDF in one case, then sent again as a
     photo in another case. Canary: in each file's creator or camera metadata. Expected: every

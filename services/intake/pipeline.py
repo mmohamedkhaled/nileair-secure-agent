@@ -46,7 +46,7 @@ from intake.rates import ReceiptPolicy
 from intake.review import new_fact_id
 from intake.runner import ParserRunner
 from intake.store import RawStore, UploadStore
-from intake.tamper import sampled, tamper_flags
+from intake.tamper import receipt_key, sampled, tamper_flags
 from intake.validator import latest_date_at, validate
 from llm_client.interface import LLMClient
 from llm_client.redaction import Redacted
@@ -127,6 +127,7 @@ class ReceiptPipeline:
         if self.require_ocr and any(p.ocr_text is None for p in parsed.pages):
             return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.OCR_UNAVAILABLE)
 
+        record.receipt_key = receipt_key(visible_text(parsed))  # kept if a person must decide
         verdict = check_hidden_text(parsed)
         if verdict.hidden:  # reported now, even if the receipt ends in review (C-25)
             logger.warning("intake.hidden_text_flag case=%s sha=%s", case_id, record.sha256)
@@ -146,7 +147,11 @@ class ReceiptPipeline:
         if checked.usd_cents > MAX_FACT_USD_CENTS:  # beyond K5: never a fact, a person decides
             return self._finish(record, UploadStatus.NEEDS_REVIEW, Reason.SCHEMA_INVALID)
         flags = set(checked.flags) | tamper_flags(
-            parsed, record.sha256, self.uploads, upload_id=record.upload_id
+            parsed,
+            record.sha256,
+            self.uploads,
+            upload_id=record.upload_id,
+            receipt_key=record.receipt_key,
         )
         if verdict.hidden:
             flags.add(FactFlag.HIDDEN_TEXT)

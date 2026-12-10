@@ -25,12 +25,12 @@ def desk():
 
 
 def add_upload(uploads, upload_id, *, status, fact_id=None, reason=None, sampled=False, minute=0,
-               case_id="C1", sha256=None, dhash=None):  # fmt: skip
+               case_id="C1", sha256=None, dhash=None, receipt_key=None):  # fmt: skip
     uploads.add(UploadRecord(
         upload_id=upload_id, case_id=case_id, sha256=sha256 or upload_id[-1] * 64,
         kind=UploadKind.PDF, size=1, received_at=datetime(2026, 11, 6, 21, minute, tzinfo=UTC),
         status=status, reason=reason, dhash=dhash, window=WINDOW, fact_id=fact_id,
-        sampled_for_review=sampled))  # fmt: skip
+        sampled_for_review=sampled, receipt_key=receipt_key))  # fmt: skip
 
 
 def add_fact(facts, fact_id, flags=frozenset(), amount=3400, *, case_id="C1", sha256="a" * 64):
@@ -182,3 +182,62 @@ def test_approval_respects_the_daily_cap(desk):
         review.approve("F1", "STAFF-01")
     assert review.approve("F1", "STAFF-01", amount_cents=500).amount_cents == 500
     assert sum(f.amount_cents for f in facts.payable_facts("C1")) == 5000
+
+
+KEY_A, KEY_B = "a" * 64, "b" * 64  # two receipts' digit keys (tamper.receipt_key)
+
+
+def test_a_retyped_copy_with_the_same_digits_cannot_be_approved_while_one_is_payable(desk):
+    """RQ-33(a): a photo or re-typed copy is too far for the image hash (dHash 40 here), but
+    its digits are the receipt's own, so it is the same receipt and cannot be paid twice."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1", case_id="C1",
+               sha256="1" * 64, dhash=0, receipt_key=KEY_A)  # fmt: skip
+    add_fact(facts, "F1", case_id="C1", sha256="1" * 64)
+    add_upload(uploads, "U2", status=UploadStatus.FACT_CREATED, fact_id="F2", case_id="C2",
+               sha256="2" * 64, dhash=(1 << 40) - 1, receipt_key=KEY_A, minute=5)  # fmt: skip
+    add_fact(facts, "F2", frozenset({FactFlag.DUPLICATE}), case_id="C2", sha256="2" * 64)
+    with pytest.raises(ValueError, match="already payable"):
+        review.approve("F2", "STAFF-01")
+
+
+def test_another_receipt_from_the_same_shop_can_be_approved(desk):
+    """RQ-33: two different receipts from one shop share a layout, so their images are 1-22
+    dHash bits apart and the second is flagged for a look. Their digits differ (another time,
+    another amount), so it is not a copy, and staff can approve it."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1", case_id="C1",
+               sha256="1" * 64, dhash=0, receipt_key=KEY_A)  # fmt: skip
+    add_fact(facts, "F1", case_id="C1", sha256="1" * 64)
+    add_upload(uploads, "U2", status=UploadStatus.FACT_CREATED, fact_id="F2", case_id="C2",
+               sha256="2" * 64, dhash=0b111, receipt_key=KEY_B, minute=5)  # fmt: skip
+    add_fact(facts, "F2", frozenset({FactFlag.DUPLICATE}), case_id="C2", sha256="2" * 64)
+    assert review.approve("F2", "STAFF-01").flags == frozenset()
+
+
+def test_without_digits_on_either_side_a_near_image_still_blocks_the_approval(desk):
+    """An unreadable photo has no receipt key: the image hash is all there is, as before."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1", case_id="C1",
+               sha256="1" * 64, dhash=0, receipt_key=KEY_A)  # fmt: skip
+    add_fact(facts, "F1", case_id="C1", sha256="1" * 64)
+    add_upload(uploads, "U2", status=UploadStatus.FACT_CREATED, fact_id="F2", case_id="C2",
+               sha256="2" * 64, dhash=0b111, receipt_key=None, minute=5)  # fmt: skip
+    add_fact(facts, "F2", frozenset({FactFlag.DUPLICATE}), case_id="C2", sha256="2" * 64)
+    with pytest.raises(ValueError, match="already payable"):
+        review.approve("F2", "STAFF-01")
+
+
+def test_entering_a_copy_with_the_same_digits_by_hand_is_flagged(desk):
+    """Manual entry uses the pipeline's rule (RQ-33): the same digits make it a copy even when
+    the image is far from the paid one."""
+    facts, uploads, _, review = desk
+    add_upload(uploads, "U1", status=UploadStatus.FACT_CREATED, fact_id="F1", case_id="C1",
+               sha256="1" * 64, dhash=0, receipt_key=KEY_A)  # fmt: skip
+    add_fact(facts, "F1", case_id="C1", sha256="1" * 64)
+    add_upload(uploads, "U2", status=UploadStatus.NEEDS_REVIEW, reason=Reason.EXTRACTOR_FAILED,
+               case_id="C2", sha256="2" * 64, dhash=(1 << 40) - 1, receipt_key=KEY_A,
+               minute=5)  # fmt: skip
+    fact = review.enter_fact("U2", "STAFF-01", ExpenseType.MEAL, 3400, Currency.USD,
+                             date(2026, 11, 6))  # fmt: skip
+    assert FactFlag.DUPLICATE in fact.flags

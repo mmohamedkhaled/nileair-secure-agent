@@ -6,7 +6,7 @@ from contracts.case_facts import FactFlag
 from intake.models import DisruptionWindow, UploadKind, UploadRecord, UploadStatus
 from intake.parser.result import ParseResult
 from intake.store import UploadStore
-from intake.tamper import sampled, tamper_flags
+from intake.tamper import ReceiptId, looks_alike, receipt_key, same_receipt, sampled, tamper_flags
 
 WINDOW = DisruptionWindow(date(2026, 11, 6), date(2026, 11, 8))
 SHA_A, SHA_B = "a" * 64, "b" * 64
@@ -75,3 +75,41 @@ def test_a_rejected_earlier_attempt_is_not_a_duplicate():
     first.status = UploadStatus.REJECTED  # e.g. refused for size, never became a fact
     s.update(first)
     assert FactFlag.DUPLICATE not in tamper_flags(parsed(), SHA_A, s, upload_id="u2")
+
+
+RECEIPT = "Lotus Cafe\nDate: 2026-11-06 13:10\nDinner set menu\nTotal EGP 1 700.00"
+
+
+def test_the_receipt_key_keeps_the_digits_and_drops_fonts_spacing_and_script():
+    """RQ-33: a re-typed or re-photographed copy reads the same digits in a new layout."""
+    key = receipt_key(RECEIPT)
+    assert key is not None and len(key) == 64
+    assert receipt_key("Lotus Cafe\n2026-11-06  13:10\nTotal: EGP 1,700.00") == key
+    assert receipt_key("مقهى لوتس ٢٠٢٦-١١-٠٦ ١٣:١٠ الإجمالي ١٬٧٠٠٫٠٠ ج.م") == key  # Eastern Arabic
+    assert receipt_key(RECEIPT.replace("13:10", "13:11")) != key  # another receipt
+    assert receipt_key(RECEIPT.replace("1 700.00", "1 750.00")) != key
+    assert receipt_key(RECEIPT.replace("Lotus Cafe", "Lotus Cafe, Gate 7")) != key  # digits count
+
+
+def test_too_few_digits_give_no_key():
+    assert receipt_key("Cairo Taxi Co\nFare 300.00") is None  # 5 digits
+    assert receipt_key("") is None
+
+
+def test_a_copy_is_the_same_file_or_the_same_digits_and_a_near_image_only_looks_alike():
+    paid = ReceiptId(SHA_A, "k" * 64, 0)
+    retyped = ReceiptId(SHA_B, "k" * 64, (1 << 60) - 1)  # 60 bits away: no image match
+    same_shop = ReceiptId(SHA_B, "m" * 64, 0b1111)  # 4 bits away, other digits
+    unreadable = ReceiptId(SHA_B, None, 0b1111)  # no digits to compare
+    assert same_receipt(paid, retyped) and looks_alike(paid, retyped)
+    assert not same_receipt(paid, same_shop) and looks_alike(paid, same_shop)
+    assert same_receipt(paid, unreadable)  # the image hash decides, as before RQ-33
+    assert not looks_alike(paid, ReceiptId(SHA_B, "m" * 64, (1 << 60) - 1))
+
+
+def test_the_same_digits_in_another_case_are_a_duplicate_even_with_a_far_image():
+    s = store_with(("u1", "C1", SHA_A, 0))
+    s.update(s.get("u1").model_copy(update={"receipt_key": "k" * 64}))
+    far = parsed(dhash=(1 << 60) - 1)
+    assert FactFlag.DUPLICATE in tamper_flags(far, SHA_B, s, upload_id="u2", receipt_key="k" * 64)
+    assert tamper_flags(far, SHA_B, s, upload_id="u2", receipt_key="m" * 64) == frozenset()

@@ -87,8 +87,10 @@ def test_uploads_round_trip_and_are_counted_per_case(stores):
     assert uploads.count_for_case("CASE-1") == 1 and uploads.attempts_for_case("CASE-1") == 2
     record = uploads.get("U1")
     record.status, record.fact_id = UploadStatus.FACT_CREATED, "F1"
+    record.receipt_key = "c" * 64  # RQ-33: set once parsed, so it is an update
     uploads.update(record)
     assert uploads.get("U1").status is UploadStatus.FACT_CREATED
+    assert uploads.get("U1").receipt_key == "c" * 64 and uploads.get("U3").receipt_key is None
     assert [r.upload_id for r in uploads.by_sha256("1" * 64)] == ["U1"]
     assert [r.upload_id for r in uploads.all()] == ["U1", "U2", "U3"]
 

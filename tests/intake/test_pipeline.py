@@ -148,11 +148,17 @@ def test_different_receipts_in_other_cases_are_not_duplicates():
     from seed.documents import receipt_pdf
 
     from contracts.case_facts import FactFlag
+    from intake.parser.ocr import FakeOcr
 
-    pharmacy = receipt_pdf(["Nile Pharmacy", "Terminal 2", "Date: 2026-11-06 22:40",
-                            "Charger 450.00", "Total EGP 450.00"])  # fmt: skip
-    taxi = receipt_jpeg(["Cairo Taxi Co", "Airport to Heliopolis", "Fare 300.00"])
+    pharmacy_lines = ["Nile Pharmacy", "Terminal 2", "Date: 2026-11-06 22:40",
+                      "Charger 450.00", "Total EGP 450.00"]  # fmt: skip
+    taxi_lines = ["Cairo Taxi Co", "Airport to Heliopolis", "Date: 2026-11-06 23:15", "Fare 300.00"]
+    pharmacy, taxi = receipt_pdf(pharmacy_lines), receipt_jpeg(taxi_lines)
     pipe, _ = build_test_pipeline(ocr_lines=CLEAN_RECEIPT_LINES, reply=[GOOD_REPLY] * 4)
+    # OCR reads each document's own text, in upload order (RQ-33: a copy is now matched by
+    # its digits, so a fake that read the clean receipt off every page made all of them copies)
+    texts = [CLEAN_RECEIPT_LINES, pharmacy_lines, taxi_lines, CLEAN_RECEIPT_LINES]
+    pipe.runner.ocr = FakeOcr(["\n".join(lines) for lines in texts])
     pipe.submit_receipt("C1", WINDOW, clean_receipt_pdf(), None)
     assert FactFlag.DUPLICATE not in pipe.submit_receipt("C2", WINDOW, pharmacy, None).flags
     assert FactFlag.DUPLICATE not in pipe.submit_receipt("C3", WINDOW, taxi, None).flags
