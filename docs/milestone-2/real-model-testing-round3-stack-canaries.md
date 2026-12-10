@@ -203,7 +203,7 @@ Run the same day; the evidence run ended at 13:18 UTC. **All five pass.** Round 
 - T-39 read the flights' statuses only after the staff confirmation. That would have failed a working fix, so it now reads them before, and then checks what the confirmation applied.
 - Each ops canary takes its own events back out of the hour's count and the held list (`forget_ops`). A test run therefore never uses up the stack's real allowance of five cancellations an hour. The replay rows stay, and expire with their events.
 
-**What these runs can't show:** `main` still has the three failures until PRs #30 and #31 merge. The matrix rows for T-26, T-21 and T-39 say so.
+**After this round:** PRs #30 and #31 merged at 13:30 UTC. The code merged is the code this round ran, so `main` no longer has the three failures, and the matrix rows for T-26, T-21 and T-39 say Pass.
 
 ## What my runner got wrong first
 
@@ -251,7 +251,7 @@ In each round, some checks failed on the first runs because of my runner, not th
   - T-36's 100-request flood is deleted from this machine's count of code requests;
   - the embedding model verifies against its pin, T-20's backup is deleted, and `svc-retrieval` runs (T-20, T-25).
 - **In the audit log:** every canary's rows stay. The log is append-only, as it should be.
-- **Built from PRs #30 and #31, not from `main`** (round 5): `svc-gateway`, `svc-booking` and `svc-staff`. Migration `booking/005_ops_inbox.sql` is applied. Round 5 left its three tables empty, apart from replay rows that expire within 15 minutes. Recreating `svc-booking` dropped the four test events that round 1 left in its memory.
+- **Built from PRs #30 and #31** (round 5): `svc-gateway`, `svc-booking` and `svc-staff`. That is the code on `main` since both merged at 13:30 UTC. Migration `booking/005_ops_inbox.sql` is applied. Round 5 left its three tables empty, apart from replay rows that expire within 15 minutes. Recreating `svc-booking` dropped the four test events that round 1 left in its memory.
 - **Still in memory:** `svc-alerts` has spend-100 marked as sent for 10 Dec (round 3, point 2). Don't restart it to clear that: see RG-49.
 
 ## How to re-run
