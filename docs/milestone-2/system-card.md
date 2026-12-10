@@ -14,8 +14,8 @@ Users: passengers of a disrupted NileAir flight, and customer-service staff and 
 
 | Role | Model | How it is pinned | What it may do |
 |---|---|---|---|
-| Agent | `claude-sonnet-5-5` (Anthropic API) | Model ID in `NILEAIR_AGENT_MODEL`, no default in code | Call the tools its capability token allows, one call per step, at most 8 per turn. It never sees an amount it could change, and never holds the PNR or the email address |
-| Extractor | `claude-haiku-5-5` (Anthropic API) | Model ID in `NILEAIR_EXTRACTOR_MODEL` | Read a receipt into a fixed JSON schema. No tools. Its output is checked before it becomes a fact (dual-LLM pattern) |
+| Agent | `glm-5.4` (Z.AI, Anthropic-compatible API) | Provider in `NILEAIR_LLM_PROVIDER` and model ID in `NILEAIR_AGENT_MODEL`; Compose sets both (DD-110) | Call the tools its capability token allows, one call per step, at most 8 per turn. It never sees an amount it could change, and never holds the PNR or the email address |
+| Extractor | `glm-5.3-flash` (Z.AI, Anthropic-compatible API) | Model ID in `NILEAIR_EXTRACTOR_MODEL`; Compose sets it (DD-110) | Read a receipt into a fixed JSON schema. No tools. Its output is checked before it becomes a fact (dual-LLM pattern) |
 | Embeddings | `BAAI/bge-small-en-v1.5` (local) | Commit `5c38ec7c…` and SHA-256 of every file (AI-BOM) | Rank policy and partner chunks. It changes no state |
 
 Settings are in [model-settings.md](model-settings.md). No temperature is sent (a change since M1, DD-01). Thinking is at its lowest setting, and the client makes no retries, so an outage goes to staff (T-37).
@@ -72,7 +72,7 @@ See [residual-risk.md](residual-risk.md). The main ones:
 
 ### Evaluation
 
-- More than 1,200 automated tests pass in CI (run 48322358145 on main, 9 Dec 2026). They include a verification test per mitigated threat, each with a canary input and the expected and observed results recorded.
+- 1,288 automated tests pass in CI, with 102 skipped because they need a real model, a container or Ollama (run 48557072978 on `d37f26d`, 10 Dec 2026). They include a verification test per mitigated threat, each with a canary input and the expected and observed results recorded.
 - End-to-end tests run the real gateway, MCP server and booking service together (Layla's case: rebooked onto NA419; hotel $118 and meal $15 issued; receipts held for approval and then paid as computed).
 - Postgres stores, the Compose network and Mailpit are exercised by the CI jobs for them (`tests/infra`, the Postgres job). The real model is run against the injection paths in [real-model-attack-testing.md](real-model-attack-testing.md) and [live-scenario-testing.md](live-scenario-testing.md).
 - **Not evaluated:** the real model in a red-team loop at scale; any user study with staff.
