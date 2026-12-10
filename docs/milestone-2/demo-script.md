@@ -11,24 +11,20 @@ The deck explains the system for people who have not seen it, then plays three r
 | Slide | Segment | Who (role) | Time |
 |---|---|---|---|
 | 1 | Title | Mansour (Product Owner) | 0:10 |
-| 2 | What we built: passenger, agent, staff and partners; the model never holds authority | Mansour | 0:35 |
+| 2 | What we built: passenger, agent, staff and partners; the model never holds authority; the entitlement limits | Mansour | 0:35 |
 | 3 | Layla's night again, with the controls in place | Mansour | 0:30 |
-| 4 | One flow end to end (six steps), then **video 1:** Layla signs in, asks, gets a voucher and an email | Khaled (Agent & LLM) | 0:20 + 0:45 |
-| 5 | The gateway: twelve checks, fixed refusal strings, audit row first | Khaled | 0:30 |
-| 6 | Architecture as a map of where an attacker enters; the model proposes, code decides | Khalil (Security Architect) | 0:35 |
-| 7 | A fake approval is refused, then **video 2:** the same claim in chat is refused, and SUP-01 approves a real request on the dashboard | Khalil | 0:25 + 0:45 |
+| 4 | Architecture as a map of where an attacker enters; the model proposes, code decides | Khalil (Security Architect) | 0:35 |
+| 5 | The gateway: the twelve checks, fixed refusal strings, audit row first | Khalil | 0:30 |
+| 6 | One flow end to end (six steps), then **video 1:** Layla signs in, asks, gets a voucher and an email | Khaled (Agent & LLM) | 0:20 + 0:45 |
+| 7 | A fake approval is refused, then **video 2:** the same claim in chat is refused, and SUP-01 approves a real request on the dashboard | Khaled | 0:25 + 0:45 |
 | 8 | A poisoned rate sheet cannot set a price, then **video 3:** the sheet is uploaded, Layla asks about hotels, a hidden-text receipt is flagged and emailed | Ganna (Data & Retrieval) | 0:20 + 0:40 |
 | 9 | Receipts are checked three ways (the R8 isolation pattern) | Ganna | 0:40 |
-| 10 | Audit log: real rows, written before the effect and chained by hash | Rinal (Platform & DevSecOps) | 0:30 |
+| 10 | Audit log: real rows, hash chain, alerts and the kill switch | Rinal (Platform & DevSecOps) | 0:35 |
 | 11 | Supply chain: 4 unpinned actions to 0 (`supplychain.pins`, 10 s live), the gates, the drill | Rinal | 0:45 |
 | 12 | Top six threats: projected against tested | Mansour | 0:30 |
 | 13 | Summary and residual risk; what still flies on trust; questions | Mansour | 0:30 |
 
-Backups (14-16) belong to whoever the question is for, by role: 14 twelve checks and 15 entitlement rules Khaled; 16 monitoring and incident response Rinal. Ganna's and Khalil's areas are covered in the main slides (retrieval, receipts, architecture, approval gate).
-
-Speakers go in blocks: Mansour opens (1-3), Khaled (4-5), Khalil (6-7), Ganna (8-9), Rinal (10-11), Mansour closes (12-13). Each role leads the area its slides cover.
-
-Total about 8:30, leaving 1:30 of slack. Every member speaks. Backups (slides 14 to 16) are for questions: the twelve gateway checks, the entitlement rules, and monitoring and incident response.
+Total about 8:35, leaving about 1:25 of slack. Every member speaks, in blocks: Mansour opens (1-3), Khalil (4-5), Khaled (6-7), Ganna (8-9), Rinal (10-11), Mansour closes (12-13). There are no backup slides: the twelve checks, the entitlement limits and the monitoring and kill-switch content are on slides 5, 2 and 10.
 
 ## 2. Segment 5 in detail (Mansour)
 
@@ -101,7 +97,7 @@ The deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
 11. **Summary.** Numbers, residual risk, what still flies on trust.
 12. **Live demo.** The two workflows.
 
-Backups: the twelve checks, the entitlement rules, monitoring and incident response.
+No backup slides.
 
 Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped on a laptop without Postgres; all green in CI on 9 Dec; Compose end-to-end 12 of 12 on 10 Dec; real model 65 of 66 on 10 Dec).
 
