@@ -13,6 +13,6 @@
 <form method="post" action="/login/code">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="pnr" value="{{ pnr }}">
-  <button type="submit">Send a new code</button>
+  <button type="submit" class="secondary">Send a new code</button>
 </form>
 {% endblock %}

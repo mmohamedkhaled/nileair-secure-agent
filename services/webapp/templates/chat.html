@@ -59,6 +59,6 @@
 <p>Vouchers and amounts are confirmed only in your entitlement panel, never by the chat text.</p>
 <form method="post" action="/logout">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button type="submit">Log out</button>
+  <button type="submit" class="secondary">Log out</button>
 </form>
 {% endblock %}

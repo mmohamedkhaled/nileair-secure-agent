@@ -117,6 +117,7 @@ TURN_REFUSALS = {
 _HERE = Path(__file__).parent
 _templates = Environment(loader=FileSystemLoader(_HERE / "templates"), autoescape=True)
 POW_JS = (_HERE / "static" / "pow.js").read_text(encoding="utf-8")
+STYLE_CSS = (_HERE / "static" / "style.css").read_text(encoding="utf-8")
 
 
 def money(cents: int) -> str:
@@ -302,6 +303,10 @@ def create_app(
     @app.get("/static/pow.js")
     def pow_script() -> Response:
         return Response(POW_JS, media_type="text/javascript")
+
+    @app.get("/static/style.css")
+    def stylesheet() -> Response:
+        return Response(STYLE_CSS, media_type="text/css")
 
     @app.post("/guest")
     def start_guest(
