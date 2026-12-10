@@ -5,7 +5,7 @@
 # - modelscan: Protect AI, github.com/protectai/modelscan, Apache-2.0
 # - huggingface_hub: Hugging Face, github.com/huggingface/huggingface_hub, Apache-2.0
 #   (downloads the pinned embedding model for the model-integrity job)
-cyclonedx-bom>=7,<9
+cyclonedx-bom>=9.0.0,<10
 modelscan>=0.8,<1
 huggingface_hub>=0.30,<2
 # - uv: Astral (github.com/astral-sh/uv), MIT OR Apache-2.0; runs infra/scripts/lock.sh --check
