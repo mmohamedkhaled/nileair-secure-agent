@@ -64,3 +64,4 @@ Thumbs.db
 ~$*
 .claude/settings.local.json
 tests/live/results/
+infra/e2e/attack-results.jsonl
