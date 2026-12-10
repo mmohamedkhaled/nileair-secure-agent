@@ -5,7 +5,7 @@ Start with [final-security-report.md](final-security-report.md): it maps each re
 | Deliverable | File |
 |---|---|
 | Final security report (skeleton, section map, checklist) | [final-security-report.md](final-security-report.md) |
-| Slides (13 slides, no backups; 10 minutes plus 5 of questions) | [NileAir_Milestone2_Slides.pptx](NileAir_Milestone2_Slides.pptx) |
+| Slides (16 slides: 13 talk slides and 3 embedded video slides, no backups; 10 minutes plus 5 of questions) | [NileAir_Milestone2_Slides.pptx](NileAir_Milestone2_Slides.pptx) |
 | Demo script and run order | [demo-script.md](demo-script.md) |
 | System card | [system-card.md](system-card.md) |
 | Traceability matrix (threats, controls, tests, results) | [NileAir_Traceability_Matrix_M2.xlsx](NileAir_Traceability_Matrix_M2.xlsx) |

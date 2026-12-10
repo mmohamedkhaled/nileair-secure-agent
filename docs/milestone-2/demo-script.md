@@ -24,7 +24,9 @@ The deck explains the system for people who have not seen it, then plays three r
 | 12 | Top six threats: projected against tested | Mansour | 0:30 |
 | 13 | Summary and residual risk; what still flies on trust; questions | Mansour | 0:30 |
 
-Total about 8:35, leaving about 1:25 of slack. Every member speaks, in blocks: Mansour opens (1-3), Khalil (4-5), Khaled (6-7), Ganna (8-9), Rinal (10-11), Mansour closes (12-13). There are no backup slides: the twelve checks, the entitlement limits and the monitoring and kill-switch content are on slides 5, 2 and 10.
+**Videos in the deck (10 Dec).** The three recordings are embedded as slides of their own, so the deck has 16 slides: video 1 is slide 7 (after the flow slide), video 2 is slide 9 (after the fake-approval slide) and video 3 is slide 12 (after the receipts slide). The slide numbers in the table above are the 13 talk slides; later ones move down by up to 3 in the file. The recordings run 2:54, 2:06 and 1:23, a total of 6:23, much longer than the 0:45 each planned above. With about 5 minutes of talk, the deck now runs about 11 to 12 minutes and must be trimmed or the videos sped up before the 10-minute limit.
+
+Total about 8:35 as planned, leaving about 1:25 of slack. Every member speaks, in blocks: Mansour opens (1-3), Khalil (4-5), Khaled (6-7), Ganna (8-9), Rinal (10-11), Mansour closes (12-13). There are no backup slides: the twelve checks, the entitlement limits and the monitoring and kill-switch content are on slides 5, 2 and 10.
 
 ## 2. Segment 5 in detail (Mansour)
 
