@@ -153,3 +153,13 @@ def test_a_solution_still_works_only_once_after_pruning():
     assert gate.check_solution(challenge, counter)
     clock.now += 60
     assert not gate.check_solution(challenge, counter)
+
+
+def test_the_stylesheet_and_images_are_served_and_nothing_else_under_static(web):
+    assert web.client.get("/static/style.css").headers["content-type"].startswith("text/css")
+    for name in ("plane", "skyline"):
+        response = web.client.get(f"/static/{name}.svg")
+        assert response.status_code == 200 and response.headers["content-type"] == "image/svg+xml"
+        assert "<script" not in response.text
+    for name in ("secret", "..%2Fapp", "style"):
+        assert web.client.get(f"/static/{name}.svg").status_code == 404

@@ -118,6 +118,9 @@ _HERE = Path(__file__).parent
 _templates = Environment(loader=FileSystemLoader(_HERE / "templates"), autoescape=True)
 POW_JS = (_HERE / "static" / "pow.js").read_text(encoding="utf-8")
 STYLE_CSS = (_HERE / "static" / "style.css").read_text(encoding="utf-8")
+IMAGES = {
+    n: (_HERE / "static" / f"{n}.svg").read_text(encoding="utf-8") for n in ("plane", "skyline")
+}
 
 
 def money(cents: int) -> str:
@@ -307,6 +310,14 @@ def create_app(
     @app.get("/static/style.css")
     def stylesheet() -> Response:
         return Response(STYLE_CSS, media_type="text/css")
+
+    @app.get("/static/{name}.svg")
+    def image(name: str) -> Response:
+        if (
+            name not in IMAGES
+        ):  # only the two files we ship; no path from the request reaches the disk
+            return Response(status_code=404)
+        return Response(IMAGES[name], media_type="image/svg+xml")
 
     @app.post("/guest")
     def start_guest(
