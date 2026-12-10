@@ -4,26 +4,27 @@ Lead: Mohamed Mansour. Updated 10 Dec 2026 to match the final slides. The brief 
 
 **Ground rules for the demo.** Synthetic data only. Run everything on `127.0.0.1`. Use no real email (Mailpit or the in-memory sink). Use no API key on screen: if a segment needs the real model, record it beforehand. Keep a recorded backup of every live segment.
 
-## 1. Running order (10 minutes, 12 main slides)
+## 1. Running order (about 8.5 minutes of talk and video, 13 main slides)
 
-The talk takes about 6 minutes and the two live workflows come last, so there is time to run them.
+The deck explains the system for people who have not seen it, then plays three recorded videos in the middle, each after the slide that sets it up.
 
-| Slide | Segment | Who | Time | Live or recorded |
-|---|---|---|---|---|
-| 1-2 | Title, and Layla's night again with the controls in place | Mansour | 0:40 | Slides |
-| 3 | Architecture: the Level 1 diagram, the model proposes and code decides | Khaled | 0:35 | Slides |
-| 4 | The gateway: twelve checks, fixed refusal strings, audit row first | Khalil | 0:30 | Slides |
-| 5 | **Control 1, the human-approval gate:** a fake approval in chat is refused (T-2, `test_T02`) | Khalil | 0:50 | Live test, recorded backup |
-| 6 | **Control 2:** a poisoned rate sheet cannot set a price (T-4, `test_T04`) | Khaled | 0:40 | Live test, recorded backup |
-| 7 | **Control 3, the R8 isolation pattern:** a hidden-text receipt goes through the sandbox and is flagged (T-3) | Ganna | 0:50 | Live or recorded |
-| 8 | **Audit log:** real rows, written before the effect and chained by hash | Mansour | 0:35 | Live (`psql`) |
-| 9 | **Supply chain:** one fixed finding, 4 unpinned actions to 0 (`supplychain.pins`), the gates, the advisory drill | Rinal | 0:50 | Live (30 s), recorded CI run |
-| 10 | Top six threats: projected against tested | Mansour | 0:30 | Slides |
-| 11 | Summary and residual risk: 39 / 39, 28 to 0, three accepted, what still flies on trust | Mansour | 0:30 | Slides |
-| 12 | **Live workflow 1:** Layla in the web app (sign in with the Mailpit code, chat, receipt, rebook, vouchers and email) | Khaled | 2:15 | Live, recorded backup |
-| 12 | **Live workflow 2:** the approval path (SUP-01 sees facts first, approves, the audit log shows SUP-01, the engine's total still caps the case) | Mansour | 1:35 | Live (`python -m staff.demo`), recorded backup |
+| Slide | Segment | Who | Time |
+|---|---|---|---|
+| 1 | Title | Mansour | 0:10 |
+| 2 | What we built: passenger, agent, staff and partners; the model never holds authority | Mansour | 0:35 |
+| 3 | Layla's night again, with the controls in place | Mansour | 0:30 |
+| 4 | Architecture: the Level 1 diagram, the model proposes and code decides | Khaled | 0:35 |
+| 5 | One flow end to end (six steps), then **video 1:** Layla signs in, asks, gets a voucher and an email | Khaled | 0:20 + 0:45 |
+| 6 | The gateway: twelve checks, fixed refusal strings, audit row first | Khalil | 0:30 |
+| 7 | A fake approval is refused, then **video 2:** the same claim in chat is refused, and SUP-01 approves a real request on the dashboard | Khalil | 0:25 + 0:45 |
+| 8 | A poisoned rate sheet cannot set a price, then **video 3:** the sheet is uploaded, Layla asks about hotels, a hidden-text receipt is flagged and emailed | Khaled | 0:20 + 0:40 |
+| 9 | Receipts are checked three ways (the R8 isolation pattern) | Ganna | 0:40 |
+| 10 | Audit log: real rows, written before the effect and chained by hash | Mansour | 0:30 |
+| 11 | Supply chain: 4 unpinned actions to 0 (`supplychain.pins`, 10 s live), the gates, the drill | Rinal | 0:45 |
+| 12 | Top six threats: projected against tested | Mansour | 0:30 |
+| 13 | Summary and residual risk; what still flies on trust; questions | Mansour | 0:30 |
 
-Total 10:00. Every member speaks. Backups (slides 13 to 18) are for questions: the six design changes, the twelve gateway checks, the entitlement rules, monitoring and incident response, the residual-risk chart, and lessons and disclosure. The traceability matrix is the spreadsheet in this folder.
+Total about 8:30, leaving 1:30 of slack. Every member speaks. Backups (slides 14 to 18) are for questions: the six design changes, the twelve gateway checks, the entitlement rules, monitoring and incident response, and the residual-risk chart.
 
 ## 2. Segment 5 in detail (Mansour)
 
@@ -103,6 +104,6 @@ Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped
 ## 6. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
-- [ ] Recorded backups for slides 5, 6, 7, 9 and both live workflows (slide 12). These clips do not exist yet.
+- [ ] Record the three videos (slides 5, 7 and 8). They do not exist yet.
 - [ ] Laptop: no API key in the environment on screen, notifications off, the browser profile with no real accounts.
 - [ ] Numbers on the slides match the final test run and the matrix.
