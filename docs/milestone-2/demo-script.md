@@ -6,21 +6,24 @@ Lead: Mohamed Mansour. Updated 10 Dec 2026 to match the final slides. The brief 
 
 ## 1. Running order (10 minutes, 12 main slides)
 
+The talk takes about 6 minutes and the two live workflows come last, so there is time to run them.
+
 | Slide | Segment | Who | Time | Live or recorded |
 |---|---|---|---|---|
-| 1-2 | Title, and Layla's night again: every step now meets a control | Mansour | 1:00 | Slides |
-| 3 | What we built: the Level 1 diagram, the model proposes and code decides | Khaled | 0:50 | Slides |
-| 4 | The gateway: twelve checks, fixed refusal strings, audit row first | Khalil | 0:40 | Slides |
-| 5 | **Control 1, the human-approval gate:** a fake approval in chat is refused (T-2, `test_T02`) | Khalil | 1:15 | Live (test), recorded backup |
-| 6 | **Control 2:** a poisoned rate sheet cannot price a hotel (T-4, `test_T04`) | Khaled | 1:00 | Live (test), recorded backup |
-| 7 | **Control 3, the R8 isolation pattern:** a hidden-text receipt goes through the sandbox and is flagged (T-3) | Ganna | 1:15 | Live or recorded |
-| 8 | **Audit log:** kill switch pressed, agent refused, rows written before the effect and chained by hash | Mansour | 0:50 | Live (staff dashboard, `psql`) |
-| 9 | The supply-chain gates and the advisory drill | Rinal | 0:45 | Slides |
-| 10 | **One remediated finding, before and after:** 4 unpinned actions to 0 (`supplychain.pins`), plus RL-04 and RL-11 | Rinal | 0:55 | Live (30 s), recorded CI run |
-| 11 | The six biggest threats: projected against tested | Mansour | 0:50 | Slides |
-| 12 | Residual risk, the three accepted risks, what still flies on trust | Mansour | 0:40 | Slides |
+| 1-2 | Title, and Layla's night again with the controls in place | Mansour | 0:40 | Slides |
+| 3 | Architecture: the Level 1 diagram, the model proposes and code decides | Khaled | 0:35 | Slides |
+| 4 | The gateway: twelve checks, fixed refusal strings, audit row first | Khalil | 0:30 | Slides |
+| 5 | **Control 1, the human-approval gate:** a fake approval in chat is refused (T-2, `test_T02`) | Khalil | 0:50 | Live test, recorded backup |
+| 6 | **Control 2:** a poisoned rate sheet cannot set a price (T-4, `test_T04`) | Khaled | 0:40 | Live test, recorded backup |
+| 7 | **Control 3, the R8 isolation pattern:** a hidden-text receipt goes through the sandbox and is flagged (T-3) | Ganna | 0:50 | Live or recorded |
+| 8 | **Audit log:** real rows, written before the effect and chained by hash | Mansour | 0:35 | Live (`psql`) |
+| 9 | **Supply chain:** one fixed finding, 4 unpinned actions to 0 (`supplychain.pins`), the gates, the advisory drill | Rinal | 0:50 | Live (30 s), recorded CI run |
+| 10 | Top six threats: projected against tested | Mansour | 0:30 | Slides |
+| 11 | Summary and residual risk: 39 / 39, 28 to 0, three accepted, what still flies on trust | Mansour | 0:30 | Slides |
+| 12 | **Live workflow 1:** Layla in the web app (sign in with the Mailpit code, chat, receipt, rebook, vouchers and email) | Khaled | 2:15 | Live, recorded backup |
+| 12 | **Live workflow 2:** the approval path (SUP-01 sees facts first, approves, the audit log shows SUP-01, the engine's total still caps the case) | Mansour | 1:35 | Live (`python -m staff.demo`), recorded backup |
 
-Total 10:00. Every member speaks. Backups (slides 13 to 25) are for questions: the allowance, the six design changes, the verification chart, the twelve checks, the new threats T-38 and T-39, supply-chain findings, entitlement rules, monitoring and incident response, lessons and disclosure, the traceability matrix.
+Total 10:00. Every member speaks. Backups (slides 13 to 18) are for questions: the six design changes, the twelve gateway checks, the entitlement rules, monitoring and incident response, the residual-risk chart, and lessons and disclosure. The traceability matrix is the spreadsheet in this folder.
 
 ## 2. Segment 5 in detail (Mansour)
 
@@ -78,28 +81,28 @@ Total 10:00. Every member speaks. Backups (slides 13 to 25) are for questions: t
 
 ## 5. Slide outline
 
-Main slides (the deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style: Layla's story, flight-themed headings):
+The deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
 
 1. **Title.** Team, roles and the 39 / 39 stamp.
-2. **Layla's night, again.** The Milestone 1 story with each step now meeting a control.
-3. **Flight plan.** The real Level 1 diagram. The model proposes, code decides.
-4. **The tool gateway.** Twelve checks on every call.
-5. **Checkpoint 1.** Fake approval refused (control 1, human-approval gate).
-6. **Checkpoint 2.** Poisoned rate sheet (control 2).
-7. **Receipts.** Three scanners, the isolation pattern (control 3).
-8. **Flight recorder.** Real audit rows from the Compose run.
-9. **Supply chain.** The gates and the 0 h, 4 h and 72 h drill.
-10. **One finding, fixed.** Before and after: 4 unpinned actions to 0.
-11. **Departures.** Top six threats: projected against tested.
-12. **Final approach.** 39 / 39, 28 to 0 Critical and High, three accepted, and what still flies on trust.
+2. **Layla's night again.** The Milestone 1 story with each step's control.
+3. **Architecture.** The real Level 1 diagram.
+4. **Tool gateway.** Twelve checks on every call.
+5. **Checkpoint 1.** A fake approval is refused (control 1, human-approval gate).
+6. **Checkpoint 2.** A poisoned rate sheet (control 2).
+7. **Receipts.** Three checks and the isolation pattern (control 3).
+8. **Audit log.** Real rows from the Compose run.
+9. **Supply chain.** Before and after, the gates, the drill.
+10. **Top risks.** Six threats, projected against tested.
+11. **Summary.** Numbers, residual risk, what still flies on trust.
+12. **Live demo.** The two workflows.
 
-Backups: the allowance, six design changes, verification, the twelve checks, new threats, verification detail, checkpoint detail, supply-chain findings, residual-risk chart, entitlement rules, monitoring and incident response, lessons and disclosure, the traceability matrix.
+Backups: the six design changes, the twelve checks, the entitlement rules, monitoring and incident response, the residual-risk chart, lessons and disclosure.
 
 Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped on a laptop without Postgres; all green in CI on 9 Dec; Compose end-to-end 12 of 12 on 10 Dec; real model 65 of 66 on 10 Dec).
 
 ## 6. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
-- [ ] Recorded backups for slides 5, 6, 7 and 10.
+- [ ] Recorded backups for slides 5, 6, 7, 9 and both live workflows (slide 12). These clips do not exist yet.
 - [ ] Laptop: no API key in the environment on screen, notifications off, the browser profile with no real accounts.
 - [ ] Numbers on the slides match the final test run and the matrix.
