@@ -17,7 +17,7 @@ from collections.abc import Callable
 import psycopg
 
 from contracts.retrieval import Chunk
-from retrieval.index import Item
+from retrieval.index import Hit, Item
 
 TABLES = frozenset({"d4_policy.chunks", "d9_partner.chunks"})
 _COLS = ("chunk_id", "source", "doc_id", "doc_version", "sha256", "text")
@@ -25,6 +25,11 @@ _COLS = ("chunk_id", "source", "doc_id", "doc_version", "sha256", "text")
 
 def _vector(values: list[float]) -> str:
     return "[" + ",".join(f"{float(x):.9g}" for x in values) + "]"
+
+
+def _floats(text: str) -> list[float]:
+    """pgvector's text form, "[0.1,-2e-05,...]", back to floats."""
+    return [float(x) for x in text.strip("[]").split(",")] if text.strip("[]") else []
 
 
 class PostgresVectorIndex:
@@ -44,12 +49,18 @@ class PostgresVectorIndex:
                 )
 
     def search(self, vector: list[float], n: int) -> list[tuple[Chunk, float]]:
+        return [(c, s) for c, s, _ in self.search_with_vectors(vector, n)]
+
+    def search_with_vectors(self, vector: list[float], n: int) -> list[Hit]:
+        """Each chunk with its stored vector, as text (no pgvector package): the merge compares
+        chunks by these, so a search never re-embeds them."""
         if n <= 0:
             return []
         query = _vector(vector)
         with self._connect() as conn:
             rows = conn.execute(
-                f"SELECT {', '.join(_COLS)}, 1 - (embedding <=> %s::vector) AS score "  # noqa: S608
+                f"SELECT {', '.join(_COLS)}, embedding::text, "  # noqa: S608
+                f"1 - (embedding <=> %s::vector) AS score "
                 f"FROM {self._table} WHERE vector_dims(embedding) = %s "  # this model's only
                 f"ORDER BY embedding <=> %s::vector, owner, position LIMIT %s",
                 (query, len(vector), query, n),
@@ -57,8 +68,8 @@ class PostgresVectorIndex:
         out = []
         for row in rows:
             score = float(row[-1])
-            fields = dict(zip(_COLS, row[:-1], strict=True))
-            out.append((Chunk(**fields, score=score), score))
+            fields = dict(zip(_COLS, row[:-2], strict=True))
+            out.append((Chunk(**fields, score=score), score, _floats(row[-2])))
         return out
 
     def count_owner(self, owner: str) -> int:
