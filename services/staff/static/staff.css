@@ -1,18 +1,61 @@
-body { font-family: system-ui, sans-serif; margin: 0; color: #1d1d1f; background: #f6f6f4; }
-header { background: #0b3d5c; color: #fff; padding: .6rem 1rem; display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
-header a { color: #fff; }
-header form { margin-left: auto; }
-main { padding: 1rem; max-width: 70rem; }
-table { border-collapse: collapse; width: 100%; background: #fff; margin: .5rem 0 1rem; }
-th, td { border: 1px solid #d6d6d0; padding: .35rem .5rem; text-align: left; vertical-align: top; }
-th { background: #ecece6; }
-section { background: #fff; border: 1px solid #d6d6d0; padding: .6rem 1rem; margin: 0 0 1rem; }
-.kill { background: #a4161a; color: #fff; padding: .6rem 1rem; font-weight: bold; }
-.facts { border-left: 4px solid #0b3d5c; }
-.unverified { border: 1px dashed #a26b00; background: #fff8e6; padding: .4rem .6rem; }
-.unverified summary { color: #7a4f00; font-weight: bold; cursor: pointer; }
-.text { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; font-size: .9rem; }
-.note { color: #555; font-size: .9rem; }
-.msg { background: #e7f3ec; border: 1px solid #8fc3a4; padding: .5rem 1rem; }
-.error { background: #fbeaea; border: 1px solid #d99; padding: .5rem 1rem; }
-img.receipt { max-width: 28rem; border: 1px solid #ccc; }
+/* Staff dashboard. Same look as the passenger pages; one stylesheet from our own origin (CSP style-src 'self'). */
+:root {
+  --ink: #1b2430;
+  --muted: #5b6675;
+  --line: #d9dee5;
+  --bg: #f5f6f8;
+  --brand: #14233d;
+  --accent: #1f6feb;
+  --ok: #1b7f5a;
+  --bad: #b3261e;
+  --warn-bg: #fff4e0;
+  --warn-line: #e3b45b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+a { color: var(--accent); }
+h1 { font-size: 24px; margin: 4px 0 6px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+
+header { background: var(--brand); color: #fff; padding: 0 24px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-height: 52px; }
+header strong { margin-right: 14px; font-size: 16px; }
+header a { color: #cfd8e6; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+header a:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+header form { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #cfd8e6; }
+header form button { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .45); padding: 4px 10px; font-size: 13px; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px; }
+
+/* cards */
+section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 18px; }
+.facts { margin-bottom: 12px; }
+.note { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+
+/* tables: horizontal rules only, quiet headers */
+table { border-collapse: collapse; width: 100%; margin: 0 0 14px; background: #fff; }
+th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #f8f9fb; }
+tr:last-child td, tr:last-child th { border-bottom: 0; }
+.facts tr > th:first-child { width: 190px; }
+.facts tr > th:only-of-type { background: #f8f9fb; }
+main > table { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+
+/* the agent's words: clearly marked as not ours */
+.unverified { border: 1px dashed var(--warn-line); background: var(--warn-bg); border-radius: 8px; padding: 8px 12px; margin: 4px 0 14px; }
+.unverified summary { color: #7a4f00; font-weight: 600; cursor: pointer; }
+.text { white-space: pre-wrap; word-break: break-word; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; margin-top: 8px; }
+
+/* messages and the kill banner */
+.kill { background: var(--bad); color: #fff; padding: 10px 24px; font-weight: 600; }
+.msg { background: #e8f5ee; border: 1px solid #9fd3b6; border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+.error { background: #fdecea; border: 1px solid #e3a09a; border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+
+/* forms and buttons */
+input:not([type="hidden"]) { display: block; margin-top: 4px; width: 100%; max-width: 360px; padding: 9px 12px; font: inherit; color: var(--ink); background: #fff; border: 1px solid #b9c2cf; border-radius: 8px; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid rgba(31, 111, 235, .35); outline-offset: 1px; }
+label { display: block; font-weight: 600; font-size: 14px; }
+form p { margin: 0 0 14px; }
+button { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--brand); background: var(--brand); color: #fff; cursor: pointer; }
+button[value="approved"] { background: var(--ok); border-color: var(--ok); }
+button[value="rejected"] { background: #fff; color: var(--bad); border-color: var(--bad); margin-left: 8px; }
+form[action="/kill"] button { background: var(--bad); border-color: var(--bad); }
+img.receipt { max-width: 28rem; border: 1px solid var(--line); border-radius: 8px; }
