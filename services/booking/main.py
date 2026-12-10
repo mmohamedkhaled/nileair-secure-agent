@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 import dbkit
 from booking.notify_client import NOTIFY_CALLER_SECRET, HttpNotifier
 from booking.ops import OpsInbox
+from booking.ops_pg import PostgresOpsState
 from booking.pg_service import PostgresBookingService
 from contracts.runtime import Service, read_secret
 from intake.pg_stores import PostgresCaseFactsStore
@@ -56,7 +57,10 @@ def build() -> tuple[PostgresBookingService, OpsInbox]:
     if seed.exists():
         service.seed(seed)  # no-op once bookings exist
     public_key = load_pem_public_key(read_secret(OPS_PUBLIC_KEY_SECRET).encode())
-    return service, OpsInbox(public_key, service)  # type: ignore[arg-type]
+    # the inbox's state in Postgres: replays stay refused across restarts (RG-46), and
+    # svc-staff lists and confirms the same held events (RG-45)
+    state = PostgresOpsState(booking_db)
+    return service, OpsInbox(public_key, service, state=state)  # type: ignore[arg-type]
 
 
 def create_app(service: PostgresBookingService, inbox: OpsInbox) -> FastAPI:

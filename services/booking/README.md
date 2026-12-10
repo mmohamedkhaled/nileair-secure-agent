@@ -8,6 +8,7 @@ Owner: Mohamed Mansour. Implements K3 (`packages/contracts/core_services.py`) fo
 | `entitlement.py` | Pure engine: expense types in, voucher lines out. No amount is ever an input | C-2 |
 | `service.py` | `BookingService`, the real K3: eligibility, case states, rebooking, vouchers, the $200 case cap and the $5,000 daily cap, email through the notifier | C-2, C-3, C-13, C-17, C-10 |
 | `ops.py` | `OpsInbox`: signed, time-limited, single-use flight-ops events; more than 5 cancellations an hour wait for staff | C-21 |
+| `ops_pg.py` | The inbox's state in Postgres (`sql/005_ops_inbox.sql`): the replay set, the hour's cancellations and the held events, shared by svc-booking and svc-staff (RG-45, RG-46) | C-21 |
 | `notify_client.py` | HTTP client to svc-notify with the caller key | C-10 |
 | `main.py` | `uvicorn booking.main:app`: `/healthz` and `POST /v1/ops-events` only | R-01 |
 | `testing.py` | Layla's synthetic world, mirroring K7 fixtures v0 | |

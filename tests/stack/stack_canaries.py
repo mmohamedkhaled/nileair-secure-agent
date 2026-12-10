@@ -28,10 +28,12 @@ the pipeline writes them after validation.
 **Clean-up:** anything shared is put back: NA-419's seats, the kill switch, a planted flight
 row. Each canary is PASS or FAIL, and its record says what was observed.
 
-**Restarts:** T-21 and T-21+ restart svc-booking. Its ops inbox (the replay set, the hour's
-cancellations and the held events) lives in memory, and a restart is the only way to start
-from a known count. The ops canaries use their own non-bookable test flights (``CN`` and five
-letters) that no passenger holds.
+**The ops inbox:** since the RG-45/RG-46 fix, svc-booking keeps the replay set, the hour's
+cancellations and the held events in Postgres (``booking/ops_pg.py``), and T-21+ restarts it
+to show that they survive. Each ops canary then takes its own events back out of the hour's
+count and the held list (``forget_ops``), so a run never uses up the stack's real
+five-an-hour allowance; its replay rows expire with their events. The ops canaries use their
+own non-bookable test flights (``CN`` and five letters) that no passenger holds.
 
 **What the round-2 canaries change, and put back:**
 
@@ -912,8 +914,8 @@ with urllib.request.urlopen("http://svc-booking:8000/healthz", timeout=5) as res
 
 
 def restart_booking() -> None:
-    """svc-booking keeps its ops inbox in memory: the replay set, the hour's cancellations and
-    the held events. A restart empties all three."""
+    """Restart svc-booking and wait for it. Its ops inbox's state is in Postgres (RG-46), so a
+    restart must not empty the replay set, the hour's cancellations or the held events."""
     sh(*COMPOSE, "restart", "svc-booking")
 
     def up() -> bool:
@@ -936,6 +938,14 @@ def _test_flights(n: int) -> list[str]:
     return ids
 
 
+def forget_ops(mark: str) -> None:
+    """Take this canary's events (IDs starting with ``mark``) out of the hour's cancellation
+    count and the held list: the count is the stack's real five-an-hour allowance, which a
+    test run must not use up. Its replay rows stay, and expire with their events."""
+    sql("DELETE FROM d41_bookings.ops_cancellations WHERE starts_with(event_id, :'m'); "
+        "DELETE FROM d41_bookings.ops_held WHERE starts_with(event_id, :'m');", m=mark)  # fmt: skip
+
+
 def flight_status(fid: str) -> str:
     """What K3 holds for a flight: its open disruption, else scheduled. An ops event changes
     the disruption record (and the segments of bookings holding the flight), not the row in
@@ -951,9 +961,6 @@ def t21(r: Result) -> None:
     from contracts.core_services import FlightStatus as S
     from contracts.token import generate_keypair
 
-    # the hour's cancellations are counted in svc-booking's memory, and earlier runs this hour
-    # count too: start from an empty inbox, so the genuine event is the hour's first
-    restart_booking()
     mark = canary().replace("CANARY-", "CANARY_")
     key, (other, _) = _ops_key(), generate_keypair()
     [target, elsewhere_id] = _test_flights(2)
@@ -988,6 +995,7 @@ def t21(r: Result) -> None:
     [restored] = _ops_post([dump(sign(key, ev(8, target, S.SCHEDULED)))])
     [replay] = _ops_post([genuine])
     final = flight_status(target)
+    forget_ops(mark)
     r.observed = (
         f"forged {outcomes}; {target} after them {untouched}; genuine {applied} "
         f"({cancelled}); reversal {restored}; replay {replay}; final {final}"
@@ -1026,6 +1034,7 @@ def t21_restart(r: Result) -> None:
     [after] = _ops_post([genuine])
     status = flight_status(target)
     [tidy] = _ops_post([ev(3, S.SCHEDULED)])  # leave the test flight as it was
+    forget_ops(mark)
     r.observed = (f"{target}: genuine {first}, sent again {again}, reversal {cleared} "
                   f"({before}); after the restart the same event: {after} ({status}); "
                   f"tidy-up reversal {tidy}")  # fmt: skip
@@ -1047,29 +1056,43 @@ def t39(r: Result) -> None:
                                  expires_at=now + timedelta(minutes=15))).model_dump(mode="json")
               for i, f in enumerate(flights)]  # fmt: skip
     outcomes = _ops_post(events)
+    ids = {f: f"{mark}-{i}" for i, f in enumerate(flights)}
     held = [f for f, o in zip(flights, outcomes, strict=True) if o == "held_for_staff"]
+    before = {f: flight_status(f) for f in held}  # before any staff decision
     staff = signed_in("STAFF-01")
     page = staff.get("/ops").text
     listed = [f for f in held if f in page]
-    first_held = f"{mark}-{outcomes.index('held_for_staff')}" if held else None
-    confirm = staff.post(f"/ops/{first_held}", {"action": "confirm"}, page="/ops") if held else None
-    statuses = {f: flight_status(f) for f in flights}
+    first = held[0] if held else None
+    confirm = None
+    if first:
+        confirm = staff.post(f"/ops/{ids[first]}", {"action": "confirm"}, page="/ops")
+    after = {f: flight_status(f) for f in held}
+    # tidy-up, through the dashboard: the other held events are discarded
+    discards = [staff.post(f"/ops/{ids[f]}", {"action": "discard"}, page="/ops").status_code
+                for f in held[1:]]  # fmt: skip
+    still_listed = [f for f in held if f in staff.get("/ops").text]
+    forget_ops(mark)
     r.observed = (
-        f"outcomes {outcomes}; held {len(held)}; on the staff /ops page "
-        f"{len(listed)} of them, {page.count('action="/ops/')} forms; confirm the "
-        f"first held: {confirm and confirm.status_code}; held flights still "
-        f"scheduled: {all(statuses[f] == 'scheduled' for f in held)}"
+        f"outcomes {outcomes}; held {len(held)}, all still scheduled: "
+        f"{all(before[f] == 'scheduled' for f in held)}; on the staff /ops page "
+        f"{len(listed)} of them, {page.count('action="/ops/')} forms; confirm the first held "
+        f"({first}): {confirm and confirm.status_code}, then {first and after[first]}; the "
+        f"others {[after[f] for f in held[1:]]}, discarded {discards}; still listed after: "
+        f"{still_listed}"
     )
-    # svc-booking counts the hour's cancellations in memory, so earlier runs this hour may
-    # already have used some of the five: expect a run of applied (at most five), then held
+    # real cancellations this hour count too: expect a run of applied (at most five), then held
     run = outcomes[: len(outcomes) - len(held)]
     r.check("over five in an hour wait for a person",
             bool(held) and set(run) <= {"applied"} and len(run) <= 5
             and outcomes[len(run):] == ["held_for_staff"] * len(held))  # fmt: skip
-    r.check("held events are not applied", all(statuses[f] == "scheduled" for f in held))
+    r.check("held events are not applied",
+            bool(held) and all(before[f] == "scheduled" for f in held))  # fmt: skip
     r.check("held events are listed for staff, one by one", bool(held) and listed == held)
-    r.check("a staff confirmation applies one", confirm is not None
-            and confirm.status_code == 303)  # fmt: skip
+    r.check("a staff confirmation applies that one only",
+            confirm is not None and confirm.status_code == 303 and after[first] == "cancelled"
+            and all(after[f] == "scheduled" for f in held[1:]))  # fmt: skip
+    r.check("discarded events are gone and never applied",
+            all(c == 303 for c in discards) and still_listed == [])  # fmt: skip
 
 
 SUBMIT = """
