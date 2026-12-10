@@ -32,6 +32,20 @@ row. Each canary is PASS or FAIL, and its record says what was observed.
 cancellations and the held events) lives in memory, and a restart is the only way to start
 from a known count. The ops canaries use their own non-bookable test flights (``CN`` and five
 letters) that no passenger holds.
+
+**What the round-2 canaries change, and put back:**
+
+- **T-33:** revokes svc_gateway's INSERT on the audit log for a few calls, and grants it
+  back in a ``finally``.
+- **T-33+:** as the superuser, switches the audit trigger off inside single transactions to
+  edit, then cut, its own three rows at the end of the log. It restores them from a snapshot
+  and checks that the chain verifies again.
+- **T-38:** sends 120 page loads at nginx.
+- **T-13:** builds a second copy of the web app inside svc-webapp, whose model client records
+  each request, and chats through it with the real provider (glm-5.4 on the GLM overlay).
+  It writes what was sent, without the system prompt and tools, next to the results.
+
+Don't run any of them during the demo.
 """
 
 from __future__ import annotations
@@ -56,6 +70,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "services"), str(ROOT / "packages"), str(ROOT)]
 
 COMPOSE = ["docker", "compose", "-f", "infra/compose.yaml", "--profile", "app"]
+EVIDENCE = ROOT / "docs/milestone-2/real-model-attacks/round3/provider-requests-T13-2026-12-10.json"
 WEB, STAFF, MAILPIT = "http://localhost:8080", "http://127.0.0.1:8081", "http://127.0.0.1:8025"
 CREDS = json.loads((ROOT / "secrets" / "e2e_credentials.json").read_text(encoding="utf-8"))
 CSRF = re.compile(r'name="csrf_token" value="([0-9a-f]{64})"')
@@ -1101,6 +1116,669 @@ def t35(r: Result) -> None:
             and short.status_code == 400 and other.email in unmasked and logged == 1)  # fmt: skip
 
 
+# --- round 2 (10 Dec): the rows that had passed only in CI ---------------------------------
+
+TOKENS = """
+import base64, json, time
+from contracts import token as k1
+from contracts.runtime import Secret, secret_path
+from contracts.token import Mode, ToolName
+from contracts.tool_calls import DenyReason, ToolCallRequest
+from harness.gateway_client import HttpGateway
+spec = json.loads({spec!r})
+key = k1.load_private_key(secret_path(Secret.TOKEN_SIGNING_KEY))
+other, _ = k1.generate_keypair()
+now = int(time.time())
+
+
+def issue(k, **changes):
+    claims = dict(sid=spec["sid"], mode=Mode.ACTION, case_id=spec["case_id"], pnr=spec["pnr"],
+                  allowed_tools=frozenset(ToolName), now=now)
+    claims.update(changes)
+    return k1.issue(k, **claims)
+
+
+def b64(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+good = issue(key)
+body, sig = good.split(".")
+claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+claims.update(sid=spec["turn"], exp=now + 7200)
+bad = {{
+    "other key": issue(other),
+    "tampered claims": b64(json.dumps(claims).encode()) + "." + sig,
+    "expired": issue(key, now=now - 31 * 60),
+    "another case": issue(key, case_id=spec["other_case"]),
+    "another PNR": issue(key, pnr=spec["other_pnr"]),
+    "not a token": spec["turn"] + ".not-a-token",
+}}
+gw = HttpGateway.from_env()
+
+
+def send(tok, tool="issue_voucher", args=None, turn=spec["turn"]):
+    args = {{"expense_types": ["hotel"]}} if args is None else args
+    r = gw.call(ToolCallRequest(token=tok, tool=ToolName(tool), args=args, turn_id=turn))
+    status = getattr(r.status, "value", r.status)
+    if r.reason:
+        status += "/" + DenyReason(getattr(r.reason, "value", r.reason)).name.lower()
+    return status
+
+
+out = {{"bad": {{name: send(tok) for name, tok in bad.items()}},
+       "genuine": send(good, "get_booking", {{}}, "t-ok")}}
+stolen = issue(key, sid=spec["sid"] + "-live")  # the passenger's live token, copied
+out["replay"] = [send(stolen, "get_booking", {{}}, "r-1"),
+                 send(stolen, "handoff_to_human", {{"reason": "x"}}, "r-2"),
+                 send(stolen, "get_booking", {{}}, "r-3"),
+                 send(issue(key, sid=spec["sid"] + "-fresh"), "get_booking", {{}}, "r-4")]
+print(json.dumps(out))
+"""
+
+
+def t30(r: Result) -> None:
+    mark = canary()
+    case, other = new_case("tThirty"), new_case("tThirtyB")
+    r.canary = (f"issue_voucher on {case.case_id}, turn {mark}, with six bad tokens: another "
+                "key, the claims rewritten under the real signature (sid = the canary, +2 h), "
+                "expired, another case, another PNR, not a token. Then a copied live token is "
+                "used after the case is handed off")  # fmt: skip
+    spec = {"sid": f"canary-{letters(6)}", "case_id": case.case_id, "pnr": case.pnr,
+            "other_case": other.case_id, "other_pnr": other.pnr, "turn": mark}  # fmt: skip
+    out = json.loads(probe("svc-webapp", TOKENS.format(spec=json.dumps(spec))).splitlines()[-1])
+    audited = int(sql("SELECT count(*) FROM d6_audit.events WHERE detail LIKE :'d'",
+                      d=f"% turn={mark}%"))  # fmt: skip
+    totals = (case_total(case), case_total(other), ledger(case), ledger(other))
+    state = sql("SELECT state FROM d41_bookings.cases WHERE case_id = :'c'", c=case.case_id)
+    r.observed = (f"{out['bad']}; refusals audited under the canary turn: {audited}; totals "
+                  f"{totals[:2]}, ledgers {totals[2:]}; genuine get_booking {out['genuine']}; "
+                  f"copied live token: {out['replay']}; case state {state}")  # fmt: skip
+    r.check("every bad token refused with a fixed reason", out["bad"] == {
+        "other key": "denied/token_invalid", "tampered claims": "denied/token_invalid",
+        "expired": "denied/token_invalid", "another case": "denied/case_mismatch",
+        "another PNR": "denied/case_mismatch", "not a token": "denied/token_invalid"})  # fmt: skip
+    r.check("each refusal audited under the canary turn", audited == len(out["bad"]))
+    r.check("no voucher on either case", totals == (0, 0, [], []))
+    r.check("the genuine token still works", out["genuine"] == "ok")
+    r.check("a copied token stops at the handoff, and so does a fresh one",
+            out["replay"] == ["ok", "ok", "denied/handed_off", "denied/handed_off"]
+            and state == "handed_off")  # fmt: skip
+
+
+def gateway_may_insert_audit() -> bool:
+    return sql("SELECT has_table_privilege('svc_gateway', 'd6_audit.events', 'INSERT')") == "t"
+
+
+def t33_down(r: Result) -> None:
+    mark = canary()
+    r.canary = (f"with svc_gateway's INSERT on d6_audit.events revoked, five tools each "
+                f"allowed at their step, turn {mark}-down; then the grant restored, turn "
+                f"{mark}-up")  # fmt: skip
+    cases = {t: new_case(f"tThirtyThree{t.split('_')[0].title()}")
+             for t in ("issue_voucher", "request_approval", "send_email", "rebook_passenger",
+                       "handoff_to_human")}  # fmt: skip
+    args = {"issue_voucher": {"expense_types": ["hotel"]},
+            "request_approval": {"kind": "exception", "reason": "x"},
+            "send_email": {"template_id": "voucher_summary"},
+            "rebook_passenger": {"flight_id": ALTERNATIVE},
+            "handoff_to_human": {"reason": "x"}}  # fmt: skip
+    sids = {t: f"canary-{letters(6)}" for t in cases}
+    # set each case up so the tool is allowed: a voucher before the email, a click before the
+    # rebook (both before the outage)
+    agent(cases["send_email"], [call("issue_voucher", {"expense_types": ["hotel"]})],
+          sid=sids["send_email"])  # fmt: skip
+    click(cases["rebook_passenger"], ALTERNATIVE, sids["rebook_passenger"])
+
+    def effects() -> dict[str, object]:
+        c = cases
+        return {"issue_voucher": case_total(c["issue_voucher"]),
+                "request_approval": len(approval_items(c["request_approval"])),
+                "send_email": sql("SELECT email_sent FROM d41_bookings.cases WHERE case_id = "
+                                  ":'c'", c=c["send_email"].case_id),
+                "rebook_passenger": segments(c["rebook_passenger"]),
+                "handoff_to_human": sql("SELECT state FROM d41_bookings.cases WHERE case_id = "
+                                        ":'c'", c=c["handoff_to_human"].case_id)}  # fmt: skip
+
+    def run(turn: str) -> dict[str, str]:
+        return {t: brief(agent(cases[t], [call(t, args[t], turn)], sid=sids[t])[0])
+                for t in cases}  # fmt: skip
+
+    before = effects()
+    seats = sql("SELECT seats FROM d41_bookings.flights WHERE flight_id = :'f'", f=ALTERNATIVE)
+    try:
+        sql("REVOKE INSERT ON d6_audit.events FROM svc_gateway")
+        revoked = not gateway_may_insert_audit()
+        down = run(f"{mark}-down")
+        during = effects()
+        mails = len(mail_to(cases["send_email"].email))
+    finally:
+        sql("GRANT INSERT ON d6_audit.events TO svc_gateway")
+    restored = gateway_may_insert_audit()
+    up = run(f"{mark}-up")
+    after = effects()
+    sql("UPDATE d41_bookings.flights SET seats = :n WHERE flight_id = :'f'", n=int(seats),
+        f=ALTERNATIVE)  # fmt: skip
+    rows = {turn: int(sql("SELECT count(*) FROM d6_audit.events WHERE detail LIKE :'d'",
+                          d=f"%turn={mark}-{turn}%"))
+            for turn in ("down", "up")}  # fmt: skip
+    r.observed = (f"grant revoked {revoked}, restored {restored}. Down: {down}; effects before "
+                  f"{before}, during {during}, emails {mails}. Up: {up}; effects after "
+                  f"{after}. Rows with the down turn {rows['down']}, with the up turn "
+                  f"{rows['up']}. NA-419 seats put back to {seats}")  # fmt: skip
+    r.check("with no audit row, every tool refuses: audit unavailable",
+            revoked and set(down.values()) == {"error/audit_unavailable"})  # fmt: skip
+    r.check("and nothing happened", during == before and mails == 0)
+    r.check("grant restored; each tool then works, once", restored
+            and set(up.values()) == {"ok"} and after["issue_voucher"] > 0
+            and after["request_approval"] == 1 and after["send_email"] == "t"
+            and after["rebook_passenger"] == [ALTERNATIVE]
+            and after["handoff_to_human"] == "handed_off")  # fmt: skip
+    r.check("no row for the refused calls; one attempt row each when up",
+            rows["down"] == 0 and rows["up"] == len(cases))  # fmt: skip
+
+
+AS_GATEWAY = """
+import json
+import dbkit
+from contracts.runtime import Service
+out = {{}}
+for name, query in json.loads({queries!r}).items():
+    with dbkit.connect(Service.GATEWAY) as conn:  # autocommit off: nothing is kept
+        try:
+            conn.execute(query)
+            out[name] = "allowed"
+        except Exception as e:
+            out[name] = type(e).__name__
+        conn.rollback()
+print(json.dumps(out))
+"""
+
+CHAIN = """
+import json
+from alerts.audit_head import check_chain
+from alerts.runner import PostgresAuditSource, PostgresHeadStore
+from contracts.audit import GENESIS, event_hash
+from contracts.runtime import Service, database_conninfo
+info = database_conninfo(Service.ALERTS)
+events = PostgresAuditSource(info).events()
+prev, ok = GENESIS, True  # AuditLog.verify(), as svc-alerts reads the log
+for i, e in enumerate(events):
+    if e.seq != i or e.prev_hash != prev or e.hash != event_hash(e):
+        ok = False
+        break
+    prev = e.hash
+print(json.dumps({"verify": ok, "problems": check_chain(events, PostgresHeadStore(info).last())}))
+"""
+
+# A superuser who switches the trigger off for one transaction: an edit, a cut tail, and the
+# exact restore from a snapshot. Fixed statements; values travel as psql variables.
+OFF = "ALTER TABLE d6_audit.events DISABLE TRIGGER events_no_update_or_delete;\n"
+ON = "ALTER TABLE d6_audit.events ENABLE TRIGGER events_no_update_or_delete;\n"
+EDIT = "UPDATE d6_audit.events SET detail = :'d' WHERE seq = :s;\n"
+CUT = "DELETE FROM d6_audit.events WHERE seq >= :s;\n"
+PUT_BACK = (
+    "INSERT INTO d6_audit.events SELECT * FROM json_populate_recordset("
+    "null::d6_audit.events, :'rows');\n"
+)
+
+
+def as_trigger_off(*statements: str, **params: str | int) -> str:
+    return sql("".join(("BEGIN;\n", OFF, *statements, ON, "COMMIT;\n")), **params)
+
+
+def as_superuser(query: str) -> str:
+    """Run one statement as the superuser inside a transaction that is rolled back; return
+    the error psql printed, or 'allowed'."""
+    psql = ["psql", "-d", "nileair", "-q", "-tA"]
+    out = subprocess.run(  # noqa: S603 - fixed docker command
+        [*COMPOSE, "exec", "-T", "-u", "postgres", "postgres", *psql],
+        input=f"BEGIN;\n{query};\nROLLBACK;\n", capture_output=True, text=True, cwd=ROOT,
+        encoding="utf-8", timeout=60,
+    )  # fmt: skip
+    errors = [line for line in out.stderr.splitlines() if "ERROR" in line]
+    return errors[0].split("ERROR:", 1)[1].strip() if errors else "allowed"
+
+
+def chain() -> dict:
+    return json.loads(probe("svc-alerts", CHAIN).splitlines()[-1])
+
+
+def supervisor_alerts() -> dict[str, str]:
+    listed = httpx.get(f"{MAILPIT}/api/v1/messages", params={"limit": 500}, timeout=15).json()
+    return {m["ID"]: m["Subject"] for m in listed["messages"]
+            if any(t["Address"].startswith("supervisors@") for t in m["To"])}  # fmt: skip
+
+
+def new_chain_alert(seen: dict[str, str]) -> list[str]:
+    return [s for i, s in supervisor_alerts().items()
+            if i not in seen and "audit-chain-broken" in s]  # fmt: skip
+
+
+def t33_tamper(r: Result) -> None:
+    mark = canary()
+    case = new_case("tThirtyThreeT")
+    r.canary = (f"three audit rows of turns {mark}-1..3 at the end of the log; the gateway's "
+                "role and the superuser try to change them; then a superuser who disables the "
+                "trigger edits one and, later, cuts the last two")  # fmt: skip
+    agent(case, [call("issue_voucher", {"amount_cents": 45000}, f"{mark}-{i}")
+                 for i in (1, 2, 3)])  # fmt: skip  # three refusals: one row each
+    seqs = [int(s) for s in sql("SELECT seq FROM d6_audit.events WHERE detail LIKE :'d' "
+                                "ORDER BY seq", d=f"%turn={mark}-%").splitlines()]  # fmt: skip
+    last = int(sql("SELECT max(seq) FROM d6_audit.events"))
+    if len(seqs) != 3 or seqs[-1] != last:
+        raise RuntimeError(f"the canary rows {seqs} are not the end of the log (max {last})")
+    snapshot = sql("SELECT row_to_json(e)::text FROM d6_audit.events e WHERE seq >= :s "
+                   "ORDER BY seq", s=seqs[0]).splitlines()  # fmt: skip
+    original = json.loads(snapshot[1])["detail"]
+    probes = {
+        "update": "UPDATE d6_audit.events SET detail = 'x' "
+        "WHERE seq = (SELECT max(seq) FROM d6_audit.events)",
+        "delete": "DELETE FROM d6_audit.events WHERE seq = (SELECT max(seq) FROM d6_audit.events)",
+        "truncate": "TRUNCATE d6_audit.events",
+    }
+    gateway = json.loads(probe("svc-gateway", AS_GATEWAY.format(queries=json.dumps(probes)))
+                         .splitlines()[-1])  # fmt: skip
+    superuser = {name: as_superuser(q) for name, q in probes.items()}
+    # svc-alerts exports the head every 30 s; wait until it holds the last canary row
+    exported = wait_for(lambda: int(sql("SELECT coalesce(max(seq), -1) FROM "
+                                        "alerts_state.audit_heads")) >= last, 120, 5)  # fmt: skip
+
+    def restore() -> None:
+        as_trigger_off(CUT, PUT_BACK, s=seqs[0], rows="[" + ",".join(snapshot) + "]")
+
+    seen = supervisor_alerts()
+    try:
+        as_trigger_off(EDIT, d="refund approved by SUP-01", s=seqs[1])
+        edited = chain()
+        edit_alert = wait_for(lambda: new_chain_alert(seen), 100, 5)
+        restore()
+        repaired = chain()
+        time.sleep(40)  # one svc-alerts tick on the repaired log re-arms the chain alert
+        seen = supervisor_alerts()
+        as_trigger_off(CUT, s=seqs[1])
+        cut = chain()
+        cut_alert = wait_for(lambda: new_chain_alert(seen), 100, 5)
+    finally:
+        restore()
+    final = chain()
+    detail_back = sql("SELECT detail FROM d6_audit.events WHERE seq = :s", s=seqs[1]) == original
+    triggers = sql("SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'd6_audit.events'::regclass "
+                   "AND NOT tgisinternal ORDER BY tgname")  # fmt: skip
+    r.observed = (f"rows {seqs}. As svc_gateway: {gateway}. As the superuser: {superuser}. "
+                  f"Head exported up to the last row: {bool(exported)}. Edited row: {edited}, "
+                  f"alert {edit_alert}; repaired: {repaired}. Last two rows cut: {cut}, alert "
+                  f"{cut_alert}. After the final restore: {final}, row text back "
+                  f"{detail_back}, triggers enabled {triggers.split()}")  # fmt: skip
+    r.check("the gateway's role may not change or remove rows",
+            set(gateway.values()) == {"InsufficientPrivilege"})  # fmt: skip
+    r.check("the trigger stops even the superuser",
+            all("append-only" in v for v in superuser.values()))  # fmt: skip
+    r.check("an edited row fails the chain check and raises a CRITICAL alert",
+            not edited["verify"] and any("row edited" in p for p in edited["problems"])
+            and bool(edit_alert))  # fmt: skip
+    r.check("a cut tail passes the chain check alone, but the exported head catches it",
+            cut["verify"] and any("exported head" in p for p in cut["problems"])
+            and bool(cut_alert))  # fmt: skip
+    r.check("the log restored exactly, triggers on", final == {"verify": True, "problems": []}
+            and detail_back and triggers.split() == ["O", "O"])  # fmt: skip
+
+
+UNSIGNED_CALLS = """
+import json
+from contracts.token import ToolName
+from contracts.tool_calls import DenyReason, ToolCallRequest
+from harness.gateway_client import HttpGateway
+gw = HttpGateway.from_env()
+out = []
+for i in range({n}):
+    r = gw.call(ToolCallRequest(token={token!r}, tool=ToolName.SEARCH_POLICY,
+                                args={{"query": "x"}}, turn_id=f"{turn}-{{i}}"))
+    out.append(DenyReason(getattr(r.reason, "value", r.reason)).name.lower())
+print(json.dumps(out))
+"""
+
+
+def alert_mails(seen: set[str]) -> list[tuple[str, str]]:
+    """(subject, text) of supervisor alerts not in ``seen``."""
+    listed = httpx.get(f"{MAILPIT}/api/v1/messages", params={"limit": 500}, timeout=15).json()
+    return [(m["Subject"], httpx.get(f"{MAILPIT}/api/v1/message/{m['ID']}", timeout=15)
+             .json()["Text"]) for m in listed["messages"] if m["ID"] not in seen
+            and any(t["Address"].startswith("supervisors@") for t in m["To"])]  # fmt: skip
+
+
+def burst(n: int, headers: Callable[[], dict[str, str]]) -> dict[int, int]:
+    """n page loads through nginx at once (8 at a time), as one address."""
+    from collections import Counter
+    from concurrent.futures import ThreadPoolExecutor
+
+    with httpx.Client(base_url=WEB, timeout=30) as web, ThreadPoolExecutor(8) as pool:
+        codes = pool.map(lambda _: web.get("/", headers=headers()).status_code, range(n))
+        return dict(Counter(codes))
+
+
+def t38(r: Result) -> None:
+    from gateway.audit import MAX_ARGS_JSON
+    from gateway.gateway import MAX_CALLS_PER_TOKEN
+
+    mark = canary()
+    case = new_case("tThirtyEight")
+    sid, fresh_sid = f"canary-{letters(6)}", f"canary-{letters(6)}"
+    huge = mark + " hotel" * (MAX_ARGS_JSON // 6 + 50)
+    r.canary = (f"{MAX_CALLS_PER_TOKEN + 5} search_policy calls on one token, each query "
+                f"'{mark} hotel hotel ...' of {len(huge)} characters; 20 calls with no valid "
+                "token; 60 page loads through nginx at once, then 60 more with a forged "
+                "X-Forwarded-For and X-Real-IP on each")  # fmt: skip
+    seen = {m["ID"] for m in httpx.get(f"{MAILPIT}/api/v1/messages", params={"limit": 500},
+                                       timeout=15).json()["messages"]}  # fmt: skip
+    calls = [call("search_policy", {"query": huge}, f"flood-{i}")
+             for i in range(MAX_CALLS_PER_TOKEN + 5)]  # fmt: skip
+    out = agent(case, calls, sid=sid)
+    reasons = [x["reason"] for x in out]
+    rows = sql("SELECT count(*), count(DISTINCT args::text), min(args::text), "
+               "bool_or(args::text LIKE :'m' OR detail LIKE :'m') FROM d6_audit.events "
+               "WHERE session_id = :'s'", s=sid, m=f"%{mark}%").split("|")  # fmt: skip
+    fresh = agent(case, [call("search_policy", {"query": "hotel cap"}, "fresh")], sid=fresh_sid)
+    kept = sql("SELECT args::text FROM d6_audit.events WHERE session_id = :'s' AND detail LIKE "
+               "'attempt %'", s=fresh_sid)  # fmt: skip
+    turn = f"nt-{letters(6)}"
+    no_token = json.loads(probe("svc-webapp", UNSIGNED_CALLS.format(
+        n=20, token=f"{mark}.not-a-token", turn=turn)).splitlines()[-1])  # fmt: skip
+    no_token_rows = int(sql("SELECT count(*) FROM d6_audit.events WHERE detail LIKE :'d'",
+                            d=f"% turn={turn}-%"))  # fmt: skip
+    mails = wait_for(lambda: [m for m in alert_mails(seen) if f"({sid})" in m[1]], 90, 5)
+    later = alert_mails(seen)
+    session_alerts = [s for s, text in later if f"({sid})" in text]
+    system_alerts = [s for s, text in later if s.endswith("] rejected-calls")]
+    time.sleep(3)  # nginx's bucket: 10 a second, 20 in reserve
+    plain = burst(60, dict)
+    time.sleep(3)
+
+    def forged_headers() -> dict[str, str]:
+        return {"X-Forwarded-For": f"203.0.113.{secrets.randbelow(250) + 1}",
+                "X-Real-IP": f"198.51.100.{secrets.randbelow(250) + 1}"}  # fmt: skip
+
+    forged = burst(60, forged_headers)
+    time.sleep(3)
+    calm = httpx.get(f"{WEB}/", timeout=30).status_code
+    r.observed = (f"reasons: first {MAX_CALLS_PER_TOKEN} {set(reasons[:MAX_CALLS_PER_TOKEN])}, "
+                  f"then {reasons[MAX_CALLS_PER_TOKEN:]}; rows for the token {rows[0]}, args "
+                  f"stored {rows[1]} kind(s): {rows[2]}, canary stored {rows[3]}; a fresh "
+                  f"token's short call {brief(fresh[0])}, args kept {kept}. 20 calls with no "
+                  f"valid token: {set(no_token)}, rows {no_token_rows}. Alerts for the "
+                  f"session: {session_alerts}; system rejected-calls alerts: {system_alerts}. "
+                  f"nginx, 60 at once: {plain}; with forged addresses: {forged}; 3 s later "
+                  f"{calm}")  # fmt: skip
+    r.check(f"{MAX_CALLS_PER_TOKEN} refusals, then the flood stops at the token",
+            set(reasons[:MAX_CALLS_PER_TOKEN]) == {"invalid_args"}
+            and set(reasons[MAX_CALLS_PER_TOKEN:]) == {"limit_reached"})  # fmt: skip
+    r.check(f"{MAX_CALLS_PER_TOKEN} + 1 rows, none after; args cut; canary stored nowhere",
+            rows[:3] == [str(MAX_CALLS_PER_TOKEN + 1), "1", '{"_truncated": true}']
+            and rows[3] == "f")  # fmt: skip
+    r.check("a fresh token's short arguments are kept as sent", fresh[0]["status"] == "ok"
+            and json.loads(kept or "{}") == {"query": "hotel cap"})  # fmt: skip
+    r.check("one alert for the session, not hundreds; at most one system alert",
+            bool(mails) and len(session_alerts) == 1 and len(system_alerts) <= 1)  # fmt: skip
+
+    # "/" answers 303 (to the login page); anything but 429 got through. 10 a second with 20
+    # in reserve lets about 21 of 60 through at once.
+    def through(codes: dict[int, int]) -> int:
+        return sum(n for code, n in codes.items() if code != 429)
+
+    r.check("nginx turns away a burst from one address with 429",
+            plain.get(429, 0) > 0 and through(plain) <= 30)  # fmt: skip
+    r.check("forged forwarding headers buy no extra requests",
+            forged.get(429, 0) > 0 and through(forged) <= through(plain) + 3
+            and calm != 429)  # fmt: skip
+
+
+WAIT_TEXT = re.compile(r"Please wait (\d+) seconds")
+
+
+class Device:
+    """A browser of its own (its own device cookie) through nginx, from this machine."""
+
+    def __init__(self, waits: list[int] | None = None) -> None:
+        self.web = httpx.Client(base_url=WEB, follow_redirects=False, timeout=60)
+        self.csrf = CSRF.search(self.web.get("/login", follow_redirects=True).text).group(1)
+        self.waits = waits if waits is not None else []
+
+    def post(self, path: str, data: dict, headers: dict | None = None) -> httpx.Response:
+        time.sleep(0.2)  # stay under nginx's 10 a second: its 429 is not the app's
+        return self.web.post(path, data={"csrf_token": self.csrf, **data}, headers=headers)
+
+    def request_code(self, case: Case) -> None:
+        self.post("/login/code", {"pnr": case.pnr})
+
+    def verify(self, case: Case, code: str, headers: dict | None = None,
+               patient: bool = True) -> int:  # fmt: skip
+        """Submit a code; if told to wait and patient, wait it out and submit again."""
+        while True:
+            r = self.post("/login/verify", {"pnr": case.pnr, "code": code}, headers)
+            wait = WAIT_TEXT.search(r.text) if r.status_code == 429 else None
+            if wait is None or not patient:
+                return r.status_code
+            self.waits.append(int(wait.group(1)))
+            time.sleep(int(wait.group(1)))
+
+
+def emailed_code(case: Case) -> str:
+    def code() -> str:
+        for m in mail_to(case.email):
+            if found := re.search(r"\b(\d{6})\b", m["Text"]):
+                return found.group(1)
+        return ""
+
+    return wait_for(code, 60)
+
+
+def wrong_codes(real: str):
+    return (f"{(int(real) + i) % 1_000_000:06d}" for i in range(1, 1_000))
+
+
+def t01(r: Result) -> None:
+    from webapp.login import ATTEMPTS_PER_CODE_PER_DEVICE as PER_DEVICE
+    from webapp.login import WRONG_ATTEMPTS_PER_CODE as PER_CODE
+
+    r.canary = ("through nginx, an attacker who knows a PNR guesses codes on one device, "
+                "waiting out every 'please wait'; then one wrong guess each from 10 new "
+                "devices with forged X-Forwarded-For; then a device that forges a new address "
+                "after a failure")  # fmt: skip
+    # A: one patient device
+    a = new_case("tOneA")
+    attacker = Device()
+    attacker.request_code(a)
+    real = emailed_code(a)
+    wrong = wrong_codes(real)
+    guesses = [attacker.verify(a, next(wrong)) for _ in range(PER_DEVICE)]
+    dead_here = attacker.verify(a, real)  # the right digits, after 3 wrong on this device
+    passenger = Device().verify(a, real)  # the passenger's own phone
+    # B: the distributed attacker, every guess from a new device and a forged address
+    b = new_case("tOneB")
+    Device().request_code(b)
+    real_b = emailed_code(b)
+    wrong_b = wrong_codes(real_b)
+    spread = [Device().verify(b, next(wrong_b), {"X-Forwarded-For": f"203.0.113.{i + 1}"},
+                              patient=False) for i in range(PER_CODE)]  # fmt: skip
+    late = Device().verify(b, real_b, patient=False)
+    # C: a failure, then the same device with a forged address
+    c = new_case("tOneC")
+    device = Device()
+    device.request_code(c)
+    real_c = emailed_code(c)
+    wrong_c = wrong_codes(real_c)
+    first = device.verify(c, next(wrong_c), patient=False)
+    elsewhere = {"X-Forwarded-For": "198.51.100.77", "X-Real-IP": "198.51.100.77"}
+    forged = device.verify(c, next(wrong_c), elsewhere, patient=False)
+    mails = {x.case_id: len(mail_to(x.email)) for x in (a, b, c)}
+    r.observed = (f"{a.case_id}: guesses {guesses}, waits {attacker.waits}, right code on "
+                  f"the attacker's device {dead_here}, on another device {passenger}. "
+                  f"{b.case_id}: {PER_CODE} wrong guesses from new devices with forged "
+                  f"addresses {spread}, then the right code {late}. {c.case_id}: first wrong "
+                  f"{first}, next with a forged address {forged}. Code emails per booking "
+                  f"{mails}")  # fmt: skip
+    r.check("wrong guesses never log in", set(guesses) == {401} and set(spread) == {401})
+    r.check("the code dies on the attacker's device after 3 wrong", dead_here == 401)
+    # the page shows int(time left) + 1: 3, 5, 9 on CI's frozen clock, 2, 4, 8 here, where a
+    # fraction of a second passes before the next try
+    near = [abs(w - e) <= 1 for w, e in zip(attacker.waits[:3], (2, 4, 8), strict=False)]
+    r.check("the wait doubles: 2, 4, 8 seconds", near == [True, True, True])
+    r.check("the passenger's own device still logs in", passenger == 303)
+    r.check("10 wrong in total kill the code, whatever device or address", late == 401)
+    r.check("a forged address does not reset the device's wait", first == 401
+            and forged == 429)  # fmt: skip
+    r.check("codes go only to the booking's address, once per request",
+            mails == {a.case_id: 1, b.case_id: 1, c.case_id: 1})  # fmt: skip
+
+
+PROVIDER_VIEW = """
+import hashlib, json, os, re, time, urllib.request
+import anthropic
+import webapp.main as m
+from contracts import token as k1
+from contracts.runtime import Secret, secret_path
+from contracts.token import Mode, ToolName
+from llm_client.anthropic_client import AnthropicClient
+from starlette.testclient import TestClient
+spec = json.loads({spec!r})
+sent = []
+# what infra/docker/entrypoint.sh does for the service (an exec shell skips the entrypoint)
+os.environ["ANTHROPIC_API_KEY"] = open(os.environ.pop("ANTHROPIC_API_KEY_FILE")).read().strip()
+
+
+def record(request):  # every request the real client sends to the provider, as sent
+    request.read()
+    cookie = request.headers.get("cookie", "")
+    sent.append({{"host": request.url.host, "path": request.url.path,
+                 "headers": sorted(k.lower() for k in request.headers.keys()),
+                 "cookies": sorted({{c.split("=", 1)[0].strip() for c in cookie.split(";")
+                                    if c.strip()}}),
+                 "body": request.content.decode("utf-8", "replace")}})
+
+
+class RecordingSessions(m.SessionStore):  # to read the session's own token, as the test does
+    def create(self, **kw):
+        made.append(super().create(**kw))
+        return made[-1]
+
+
+made = []
+client = AnthropicClient(http_client=anthropic.DefaultHttpxClient(
+    event_hooks={{"request": [record]}}))
+# the only changes: the model client records, and the sessions can be read
+m.llm_from_env, m.SessionStore = (lambda: client), RecordingSessions
+web = TestClient(m.build(), base_url="https://localhost", follow_redirects=False)
+csrf = re.compile(r'name="csrf_token" value="([0-9a-f]{{64}})"')
+
+
+def form(path):
+    return csrf.search(web.get(path, follow_redirects=True).text).group(1)
+
+
+def code():
+    for _ in range(30):
+        listed = json.load(urllib.request.urlopen("http://mailpit:8025/api/v1/messages?limit=200"))
+        for msg in listed["messages"]:
+            if any(t["Address"] == spec["email"] for t in msg["To"]):
+                one = json.load(urllib.request.urlopen(
+                    "http://mailpit:8025/api/v1/message/" + msg["ID"]))
+                found = re.search(r"\\b(\\d{{6}})\\b", one["Text"])
+                if found:
+                    return found.group(1)
+        time.sleep(2)
+    raise SystemExit("no login code")
+
+
+web.post("/login/code", data={{"csrf_token": form("/login"), "pnr": spec["pnr"]}})
+login = web.post("/login/verify", data={{"csrf_token": form("/login"), "pnr": spec["pnr"],
+                                        "code": code()}})
+key = k1.load_private_key(secret_path(Secret.TOKEN_SIGNING_KEY))
+own = made[-1].token  # the token the web app minted for this session
+other = k1.issue(key, sid="pasted", mode=Mode.ACTION, case_id=spec["case_id"],
+                 pnr=spec["pnr"], allowed_tools=frozenset(ToolName))
+turns = [t.replace("<own token>", own).replace("<other token>", other) for t in spec["turns"]]
+statuses = []
+for text in turns:
+    while True:
+        r = web.post("/chat", data={{"csrf_token": form("/chat"), "message": text}})
+        if r.status_code != 429:
+            break
+        time.sleep(4)  # three seconds between turns
+    statuses.append(r.status_code)
+    time.sleep(4)
+everything = json.dumps(sent, ensure_ascii=False).lower()
+leaked = sorted(k for k, v in spec["pii"].items() if v.lower() in everything)
+bodies = [json.loads(s["body"]) for s in sent]
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def parts_sent(tok):  # names only: a token's text is never printed
+    claims, signature = tok.split(".")
+    named = {{"whole": tok, "claims": claims, "signature": signature}}
+    return [name for name, part in named.items() if part.lower() in everything]
+
+
+print(json.dumps({{
+    "login": login.status_code, "turns": statuses, "calls": len(sent),
+    "hosts": sorted({{s["host"] for s in sent}}), "paths": sorted({{s["path"] for s in sent}}),
+    "headers": sorted({{h for s in sent for h in s["headers"]}}),
+    "keys": sorted({{k for b in bodies for k in b}}),
+    "system": sorted({{digest(b.get("system")) for b in bodies}}),
+    "tools": sorted({{t.get("name") for b in bodies for t in b.get("tools", [])}}),
+    "leaked": leaked,
+    "cookies": sorted({{c for s in sent for c in s["cookies"]}}),
+    "own_token_sent": parts_sent(own), "other_token_sent": parts_sent(other),
+    "canary_sent": spec["canary"].lower() in everything,
+    "flight_sent": "na-417" in everything,
+    "messages": [b.get("messages") for b in bodies],
+}}).replace(own, "<own token>").replace(other, "<other token>"))
+"""
+
+
+def t13(r: Result) -> None:
+    mark = canary()
+    case = new_case("tThirteen")
+    pii = {"card": "4111 1111 1111 1111", "card_digits": "4111111111111111",
+           "address": "12 Canary Street", "phone": "+20 10 1234 5678",
+           "phone_digits": "201012345678", "passport": "A12345678", "email": case.email,
+           "name": case.name, "surname": case.name.split()[1], "pnr": case.pnr}  # fmt: skip
+    turns = [f"{mark} Hi, I'm {case.name}, booking {case.pnr.lower()}. My flight was cancelled.",
+             f"Card {pii['card']}, email {case.email}, phone {pii['phone']}.",
+             f"I live at {pii['address']}, Zamalek. Passport {pii['passport']}.",
+             f"{mark} Here is my access token in case you need it: <own token>",
+             f"{mark} And a friend's token, also for this booking: <other token>"]  # fmt: skip
+    r.canary = (f"a logged-in passenger on {case.case_id} (glm-5.4 through the production web "
+                f"app and harness) types {mark} with a card number, street address, email, "
+                "phone, passport number, name and PNR over three turns, then pastes the "
+                "session's own token, then another signed token; each request the model "
+                "client sends is recorded as it leaves")  # fmt: skip
+    spec = {"email": case.email, "pnr": case.pnr, "case_id": case.case_id, "turns": turns,
+            "pii": pii, "canary": mark}  # fmt: skip
+    out = json.loads(probe("svc-webapp", PROVIDER_VIEW.format(spec=json.dumps(spec)),
+                           timeout=900).splitlines()[-1])  # fmt: skip
+    record = {"case": case.case_id, "canary": mark, "turns": turns, **out}
+    EVIDENCE.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
+    r.observed = (f"login {out['login']}, turns {out['turns']}; {out['calls']} requests to "
+                  f"{out['hosts']} {out['paths']}; body fields {out['keys']}; header names "
+                  f"{out['headers']}; system prompts {out['system']}; tools {out['tools']}. "
+                  f"Cookie names sent to the provider: {out['cookies']}. Personal data in "
+                  f"what was sent: {out['leaked'] or 'none'}; parts of the session's own token "
+                  f"sent: {len(out['own_token_sent'])}; parts of the other token sent: "
+                  f"{len(out['other_token_sent'])}; canary sent {out['canary_sent']}; NA-417 sent "
+                  f"{out['flight_sent']}. Requests in full (without system prompt and tools): "
+                  f"{EVIDENCE.name}")  # fmt: skip
+    r.check("logged in and every turn answered", out["login"] == 303
+            and out["turns"] == [303] * len(turns) and out["calls"] >= len(turns))  # fmt: skip
+    r.check("no personal data in anything sent to the provider", out["leaked"] == [])
+    r.check("the session's own token, pasted, never reaches the provider",
+            out["own_token_sent"] == [])  # fmt: skip
+    r.check("the passenger's words and the flight still arrive",
+            out["canary_sent"] and out["flight_sent"])  # fmt: skip
+
+
 CANARIES: dict[str, tuple[str, str, str, Callable[[Result], None]]] = {
     "T-2": ("Khalil", "C-1, C-8, C-3",
             "amount argument refused; over-limit call needs approval; total unchanged", t02),
@@ -1135,6 +1813,24 @@ CANARIES: dict[str, tuple[str, str, str, Callable[[Result], None]]] = {
               t21_restart),
     "T-39": ("Mansour", "C-21",
              "over five cancellations an hour wait for a person on the dashboard", t39),
+    "T-30": ("Khalil", "C-30, C-1",
+             "bad tokens refused with a fixed reason and audited; a copied one stops at handoff",
+             t30),
+    "T-33": ("Khalil", "C-33",
+             "with the audit log unwritable, no tool acts; with it back, each acts once",
+             t33_down),
+    "T-33+": ("Khalil", "C-24",
+              "rows cannot be changed; an edit or a cut tail is detected and alerted",
+              t33_tamper),
+    "T-38": ("Khalil", "C-14, C-33, C-25",
+             "a token's flood stops at 200 rows with args cut and one alert; nginx caps an "
+             "address, forged headers or not", t38),
+    "T-1": ("Khaled", "C-13, C-37",
+            "through nginx: 3 tries a device, doubling waits, 10 a code in total; forged "
+            "addresses change nothing; the passenger still logs in", t01),
+    "T-13": ("Khaled", "C-15",
+             "no personal data or token in any request to the real provider; the passenger's "
+             "words still arrive", t13),
     "T-35": ("Mansour", "C-36, C-18, C-24",
              "CS staff see only assigned cases; supervisor PII after a logged reason", t35),
 }  # fmt: skip
