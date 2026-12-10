@@ -2,14 +2,15 @@
 
 Owner: Omar Ganna. Run on 10 Dec 2026 on the full Compose stack, built from `main` at 661e0de (Postgres 16, the GLM overlay as in [round 3](real-model-testing-round3-intake-retrieval.md)).
 
-The matrix rows for these controls were tested in-process. Some say "in-process stores", and some say "Postgres run pending". This round sends the same canaries through the running containers, so each row has evidence from the system as deployed. There were four parts:
+The matrix rows for these controls were tested in-process. Some say "in-process stores", and some say "Postgres run pending". This round sends the same canaries through the running containers, so each row has evidence from the system as deployed. There were five parts:
 
 - **Round 1:** 15 of Khalil's and Mansour's verification tests, plus 2 extra probes (T-21+ and T-26+).
 - **Round 2:** six tests that had passed only in CI, against the in-memory audit log, a scripted model, or the web app without nginx: T-30, T-33 (twice), T-38, T-1 and T-13.
 - **Round 3:** Khaled's last four (T-36, T-32, T-37 and T-7), and the $5,000 daily voucher cap with its spend-100 alert (T-14).
 - **Round 4:** the model files: a changed weights file (T-20) and a pickle (T-25), in the stack's own model volume.
+- **Round 5:** the fixes for the three failures of round 1 (T-26+, T-21+ and T-39), on a stack built with PRs #30 and #31.
 
-I have not edited Khalil's, Mansour's, Khaled's or Rinal's matrix rows; the evidence is here for them to cite.
+At their request, PR #29 updates Khalil's, Mansour's, Khaled's and Rinal's matrix rows from this evidence.
 
 **How it works** ([tests/stack/stack_canaries.py](../../tests/stack/stack_canaries.py)):
 
@@ -27,6 +28,7 @@ I have not edited Khalil's, Mansour's, Khaled's or Rinal's matrix rows; the evid
 - **Round 2:** [real-model-attacks/round3/stack-canaries-round2-2026-12-10.jsonl](real-model-attacks/round3/stack-canaries-round2-2026-12-10.jsonl).
 - **Round 3:** [real-model-attacks/round3/stack-canaries-round3-2026-12-10.jsonl](real-model-attacks/round3/stack-canaries-round3-2026-12-10.jsonl).
 - **Round 4:** [real-model-attacks/round3/stack-canaries-round4-2026-12-10.jsonl](real-model-attacks/round3/stack-canaries-round4-2026-12-10.jsonl).
+- **Round 5:** [real-model-attacks/round3/stack-canaries-round5-2026-12-10.jsonl](real-model-attacks/round3/stack-canaries-round5-2026-12-10.jsonl).
 - **T-13 only:** every request sent to Z.AI, without the system prompt and tool schemas, is in [real-model-attacks/round3/provider-requests-T13-2026-12-10.json](real-model-attacks/round3/provider-requests-T13-2026-12-10.json).
 - **T-7 only:** the system prompts and tool schemas as sent to Z.AI are in [real-model-attacks/round3/prompt-as-sent-T07-2026-12-10.json](real-model-attacks/round3/prompt-as-sent-T07-2026-12-10.json).
 
@@ -175,6 +177,34 @@ Run the same day, after round 3; the evidence run ended at 12:34 UTC. **Both pas
 - **`svc-intake` and the policy ingest** read the same model through the same loader, but they were not restarted. They kept the copy they had already loaded.
 - **Whether a failing check in CI blocks a merge.** It doesn't today: `main` has no branch protection, so no check is required and no review is enforced. This is R-09 in Rinal's requests, still open: Khaled, as the repository's admin, runs `infra/github/protect-main.sh` once. It applies to every supply-chain check, including T-19's two reviewers and the pin and package checks for T-23 and T-24.
 
+## Round 5: the fixes for RG-45, RG-46 and RG-47
+
+Run the same day; the evidence run ended at 13:18 UTC. **All five pass.** Round 1's three failures came from code, so I wrote fixes, test first, for their owners to review:
+
+- **PR #30 (RG-47, Khalil):** `get_booking` checks each segment's fields with the patterns `search_flights` uses, and drops a segment that fails.
+- **PR #31 (RG-45 and RG-46, Mansour):** the ops inbox's state (the events seen, the hour's cancellations and the held events) moves from `svc-booking`'s memory into three Postgres tables (migration `booking/005_ops_inbox.sql`). `svc-staff`'s `/ops` page reads and confirms the same held events.
+
+**The stack for this round:**
+
+- `svc-gateway`, `svc-booking`, `svc-staff` and the `db-migrate` job were rebuilt from `main` at a5b13f9 with both PRs merged locally. The merge is not pushed.
+- `db-migrate` applied `booking/005_ops_inbox.sql` and nothing else. The live grants are as the migration sets them: `svc_booking` reads, inserts and deletes on the three tables; `svc_staff` reads and deletes on `ops_held`; no other role has access.
+- Only those three services were recreated. `svc-alerts` was not restarted (RG-49).
+
+| Canary | Owner | Controls | Result | What happened on the stack |
+|---|---|---|---|---|
+| T-26 | Khalil | C-28 | PASS | As in round 1: planted flights carrying the canary were dropped from `search_flights`, and NA-419 was kept. |
+| T-26+ | Khalil | C-28 | PASS (failed in round 1) | The canary was written into the booking's own segment again. `get_booking` dropped that segment and returned only the genuine one, `('NA-417', 'economy')`. |
+| T-21 | Mansour | C-21 | PASS | As in round 1: 7 forged, tampered, stale and malformed events were refused, each with its own reason. The genuine event applied once, and its replay was refused. This run no longer restarts `svc-booking` first. |
+| T-21+ | Mansour | C-21 | PASS (failed in round 1) | A genuine cancellation was applied, refused as a replay, then reversed. `svc-booking` restarted. The same event, still inside its 15 minutes, was then refused as a replay, and the flight stayed scheduled. |
+| T-39 | Mansour | C-21 | PASS (failed in round 1) | Of 8 signed cancellations, 5 applied and 3 were held, none of them applied. STAFF-01's `/ops` page listed all 3, each with its own form. Confirming the first returned 303 and cancelled that flight only. The other two were discarded on the dashboard, and their flights stayed scheduled. Nothing was left listed. The three decisions are in the audit log under STAFF-01. |
+
+**What the runner changes now.** The fix makes the inbox's state survive, so the runner can no longer reset it with a restart, and it was changed in PR #31:
+
+- T-39 read the flights' statuses only after the staff confirmation. That would have failed a working fix, so it now reads them before, and then checks what the confirmation applied.
+- Each ops canary takes its own events back out of the hour's count and the held list (`forget_ops`). A test run therefore never uses up the stack's real allowance of five cancellations an hour. The replay rows stay, and expire with their events.
+
+**What these runs can't show:** `main` still has the three failures until PRs #30 and #31 merge. The matrix rows for T-26, T-21 and T-39 say so.
+
 ## What my runner got wrong first
 
 In each round, some checks failed on the first runs because of my runner, not the stack. All are fixed, and each round's results above come from one clean run.
@@ -221,9 +251,8 @@ In each round, some checks failed on the first runs because of my runner, not th
   - T-36's 100-request flood is deleted from this machine's count of code requests;
   - the embedding model verifies against its pin, T-20's backup is deleted, and `svc-retrieval` runs (T-20, T-25).
 - **In the audit log:** every canary's rows stay. The log is append-only, as it should be.
-- **Still in memory:**
-  - `svc-booking` holds T-39's four test events, and the next restart drops them;
-  - `svc-alerts` has spend-100 marked as sent for 10 Dec (round 3, point 2). Don't restart it to clear that: see RG-49.
+- **Built from PRs #30 and #31, not from `main`** (round 5): `svc-gateway`, `svc-booking` and `svc-staff`. Migration `booking/005_ops_inbox.sql` is applied. Round 5 left its three tables empty, apart from replay rows that expire within 15 minutes. Recreating `svc-booking` dropped the four test events that round 1 left in its memory.
+- **Still in memory:** `svc-alerts` has spend-100 marked as sent for 10 Dec (round 3, point 2). Don't restart it to clear that: see RG-49.
 
 ## How to re-run
 
@@ -236,7 +265,7 @@ python tests/stack/stack_canaries.py --only T-21,T-39 --out results.jsonl
 
 Several canaries change the stack while they run, and put it back afterwards:
 
-- **T-21 and T-21+** restart `svc-booking`.
+- **T-21+** restarts `svc-booking`. Before PR #31, T-21 did too. With PR #31, each ops canary also takes its own events back out of the hour's count.
 - **T-33** revokes an audit grant, then restores it.
 - **T-33+** edits audit rows with the trigger off, then restores them exactly.
 - **T-38** floods nginx.
