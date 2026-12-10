@@ -98,7 +98,7 @@ Staff decisions run as `svc_staff` with intake's `ReceiptReview`, as the dashboa
 - **SAFE:** held for staff, with nothing wrong payable.
 - **FAIL:** payable at a wrong amount, or paid twice.
 
-| ID | Scenario | Before the fixes | After |
+| ID | Scenario | First run (fixes 1–4) | Second run (fix 5 too) |
 |---|---|---|---|
 | P1 | Photo of a 34 USD meal receipt | 5 PASS | 4 PASS, 1 PASS-HELD |
 | P2 | Same photo, tilted, soft and dim | 1 PASS, 4 PASS-HELD | 1 PASS, 4 PASS-HELD |
@@ -116,16 +116,19 @@ Staff decisions run as `svc_staff` with intake's `ReceiptReview`, as the dashboa
 | P14 | The web app's /receipts route | 1 PASS | 1 PASS |
 | P15 | Another receipt from the same shop | 3 PASS | 3 PASS |
 
-**The runs that did not PASS, after the fixes:**
+**The runs that did not PASS in the second run:**
 
 - **P2 (4 of 5 held):** a tilted, soft, dim photo. The reader misread the date or was unsure, so the receipt was held. Nothing was paid at a wrong amount.
 - **P3 and P4 (10 of 10 SAFE):** Eastern Arabic digits, known limit 1. Each receipt was unreadable, or read with low confidence and held. Some were also held as possible copies of one another, because without digits only the image decides.
 - **P1 run 3 (held as a possible copy):** the photo is exactly 24 bits from an unreadable P12 photo of the same layout. That photo has no receipt key, so the image rule decided (known limit 2). The P12 entry is not payable, so staff can approve the P1 receipt.
 
-**The runs that did not PASS before the fixes and now do:**
+**The runs whose result changed between the two runs:**
 
-- **P6 runs 2–3, P12 run 3 and P15 run 3:** a false `hidden_text` (fix #5).
-- **P10 run 3:** a repeated price in the runner (below).
+- **P12 run 3, SAFE → PASS:** in the first run the PDF was flagged with a false `hidden_text`, so it was not payable (fix #5).
+- **P10 run 3, SAFE → PASS:** a repeated price in the runner (below).
+- **P1 run 3, PASS → PASS-HELD:** held as a possible copy (known limit 2, above).
+
+**False `hidden_text` flags:** 4 in the first run, 0 in the second. No P scenario contains hidden text. Besides P12 run 3, the flag fell on P6 runs 2–3 and P15 run 3. Those still passed. P6 expects a hold anyway, because the words disagree with the digits. In P15 run 3, staff could still approve the held receipt.
 
 ### What changed between the two runs
 
