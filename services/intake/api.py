@@ -6,13 +6,15 @@
     <the file as the raw body>
 
 Checks, cheapest first: the key (401, no hint; 429 instead once this address has sent 10 wrong
-keys in 10 minutes, but a valid key always passes, since partners may share an address), the
-declared size before anything is read (413), the type (415). Then the partner pipeline
-replaces that partner's chunks (200), or refuses with a reason code (422).
+keys in 10 minutes, but a valid key always passes, since partners may share an address), a
+valid key whose partner the seed no longer lists (403, RQ-32(a)), the declared size before
+anything is read (413), the type (415). Then the partner pipeline replaces that partner's
+chunks (200), or refuses with a reason code (422).
 """
 
 from __future__ import annotations
 
+import logging
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
@@ -24,6 +26,8 @@ from starlette.concurrency import run_in_threadpool
 from intake.limits import PARTNER_MAX_BYTES
 from intake.models import UploadKind
 from intake.partners import PartnerKeyStore, PartnerUploads
+
+logger = logging.getLogger(__name__)
 
 MAX_FAILED_AUTH = 10
 FAILED_AUTH_WINDOW_SECONDS = 600
@@ -59,6 +63,9 @@ def create_partner_app(*, uploads: PartnerUploads, keys: PartnerKeyStore,
                 return reply(429, {"error": "too_many_attempts"})
             failures[ip].append(clock())
             return reply(401, {"error": "unauthorized"})
+        if partner_id not in uploads.partner_ids:  # a real key for a partner the seed dropped:
+            logger.warning("intake.partner_not_listed partner=%s", partner_id)  # RQ-32(a)
+            return reply(403, {"error": "forbidden"})  # not a guess, so no lockout count
         length = request.headers.get("content-length", "")
         if not length.isdigit() or int(length) > PARTNER_MAX_BYTES:
             return reply(413, {"error": "too_large"})

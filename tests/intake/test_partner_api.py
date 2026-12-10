@@ -72,6 +72,24 @@ def test_ten_failures_lock_out_wrong_keys_but_never_a_valid_one(api):
     assert post(client, b"a,b\nc,d\n", "wrong").status_code == 401
 
 
+def test_a_valid_key_for_a_partner_not_in_the_seed_is_403_and_nothing_is_indexed():
+    """RQ-32(a), found by the TB-17 boundary test: a key that still names a partner the seed no
+    longer lists (a delisted hotel) made upload() raise, so the endpoint answered 500. It is now
+    403 before the body is read. It is not a guess, so it does not count toward the lockout."""
+    keys = PartnerKeyStore()
+    key, delisted = keys.issue("P-HTL-01"), keys.issue("P-HTL-99")
+    index = InMemoryVectorIndex()
+    uploads = PartnerUploads(runner=InProcessRunner(), embedder=HashingEmbedder(), index=index,
+                             partner_ids={"P-HTL-01"})  # fmt: skip
+    client = TestClient(create_partner_app(uploads=uploads, keys=keys, clock=Clock()))
+    for _ in range(11):
+        r = post(client, clean_rate_sheet_csv("Delisted Hotel"), delisted)
+        assert r.status_code == 403 and r.json() == {"error": "forbidden"}
+    assert index.count_owner("P-HTL-99") == 0
+    assert post(client, b"a,b\nc,d\n", "wrong").status_code == 401  # not locked out
+    assert post(client, clean_rate_sheet_csv("Lotus"), key).status_code == 200
+
+
 def test_size_and_type_checks(api):
     client, key, _, _ = api
     assert post(client, b"a" * (2 * 1024 * 1024 + 1), key).status_code == 413
