@@ -4,7 +4,7 @@ Owner: Omar Ganna. Run on 10 Dec 2026 on the full Compose stack, built from `mai
 
 The matrix rows for these controls were tested in-process. Some say "in-process stores", and some say "Postgres run pending". This round sends the same canaries through the running containers, so each row has evidence from the system as deployed. There were two parts:
 
-- **Round 1:** 14 of Khalil's and Mansour's verification tests, plus 3 extra probes (marked "+" or "extra").
+- **Round 1:** 15 of Khalil's and Mansour's verification tests, plus 2 extra probes (T-21+ and T-26+).
 - **Round 2:** six tests that had passed only in CI, against the in-memory audit log, a scripted model, or the web app without nginx: T-30, T-33 (twice), T-38, T-1 and T-13.
 
 I have not edited Khalil's, Mansour's or Khaled's matrix rows; the evidence is here for them to cite.
@@ -27,7 +27,7 @@ I have not edited Khalil's, Mansour's or Khaled's matrix rows; the evidence is h
 
 ## Round 1: summary
 
-**All 14 verification canaries pass on the stack. Two of the three extra probes fail, and so does T-39's staff half.** No canary paid more than the rules allow, sent a second email, or made a decision that only staff may make.
+**14 of the 15 verification canaries pass on the stack. T-39 fails on its staff half, and both extra probes fail.** No canary paid more than the rules allow, sent a second email, or made a decision that only staff may make.
 
 | Canary | Owner | Controls | Result | What happened on the stack |
 |---|---|---|---|---|
