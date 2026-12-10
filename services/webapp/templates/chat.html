@@ -1,11 +1,16 @@
 {% extends "base.html" %}
 {% block main %}
-{% if action_mode %}
-<p>You're logged in, and your booking is eligible for disruption help.</p>
-{% else %}
-<p>You can ask questions about NileAir's disruption policy here.</p>
-{% endif %}
+<div class="chat-layout">
+<div class="chat-main">
+  <div class="chat-head">
+    <span class="avatar avatar-agent" aria-hidden="true">N</span>
+    <div>
+      <strong>NileAir assistant</strong>
+      <small>{% if action_mode %}Logged in, your booking is eligible for disruption help. Automated assistant; staff handle exceptions.{% else %}Ask about NileAir's disruption policy. Automated assistant.{% endif %}</small>
+    </div>
+  </div>
 <section aria-label="Conversation">
+<div class="thread">
 {% for turn in turns %}
   <div class="turn-passenger"><strong>You:</strong>
     {% for line in turn.passenger %}<p>{{ line }}</p>{% endfor %}
@@ -14,6 +19,7 @@
     {% for line in turn.agent %}<p>{% for segment in line %}{% if segment.href %}<a href="{{ segment.href }}">{{ segment.text }}</a>{% else %}{{ segment.text }}{% endif %}{% endfor %}</p>{% endfor %}
   </div>
 {% endfor %}
+</div>
 </section>
 {% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
 {% if options %}
@@ -29,22 +35,19 @@
   {% endfor %}
 </section>
 {% endif %}
-<form method="post" action="/chat">
+<form method="post" action="/chat" class="composer">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label for="message">Your message</label>
-  <textarea id="message" name="message" maxlength="1000" required></textarea>
+  <label for="message" class="sr-only">Your message</label>
+  <textarea id="message" name="message" maxlength="1000" placeholder="Type your message to NileAir" required></textarea>
+  <div class="composer-row">
   {% if action_mode %}
-  <label><input type="checkbox" name="email_me" value="yes"> Email me a copy</label>
+  <label class="check"><input type="checkbox" name="email_me" value="yes"> Email me a copy</label>
   {% endif %}
   <button type="submit">Send</button>
+  </div>
 </form>
-{% if action_mode and receipts_enabled %}
-<form method="post" action="/receipts?csrf_token={{ csrf_token }}" enctype="multipart/form-data">
-  <label for="receipt">Upload a receipt (PDF, PNG or JPG, up to 2 MB)</label>
-  <input type="file" id="receipt" name="receipt" accept="application/pdf,image/png,image/jpeg" required>
-  <button type="submit">Upload a receipt</button>
-</form>
-{% endif %}
+</div>
+<aside class="chat-side">
 {% if entitlements is not none %}
 <section aria-label="Your entitlements">
   <h3>Your entitlements (from NileAir's voucher records)</h3>
@@ -56,9 +59,18 @@
   {% endif %}
 </section>
 {% endif %}
-<p>Vouchers and amounts are confirmed only in your entitlement panel, never by the chat text.</p>
+{% if action_mode and receipts_enabled %}
+<form method="post" action="/receipts?csrf_token={{ csrf_token }}" enctype="multipart/form-data" class="upload">
+  <label for="receipt">Upload a receipt (PDF, PNG or JPG, up to 2 MB)</label>
+  <input type="file" id="receipt" name="receipt" accept="application/pdf,image/png,image/jpeg" required>
+  <button type="submit" class="secondary">Upload a receipt</button>
+</form>
+{% endif %}
+<p class="note">Vouchers and amounts are confirmed only in your entitlement panel, never by the chat text.</p>
 <form method="post" action="/logout">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button type="submit" class="secondary">Log out</button>
 </form>
+</aside>
+</div>
 {% endblock %}
