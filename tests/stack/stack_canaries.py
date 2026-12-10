@@ -61,6 +61,13 @@ letters) that no passenger holds.
   does), and the day's total is what it was. svc-alerts sends spend-100 once a UTC day,
   so a second run on the same day checks that it is not sent again.
 
+**What the round-4 canaries change, and put back:** T-20 flips one bit of the embedding
+model's weights in the ``models`` volume, and T-25 drops a pickle into the model directory.
+Both write from a one-off model-fetch container, the volume's only writer, and both restart
+svc-retrieval, which then refuses to start: policy search is down until the ``finally`` puts
+the model back. T-20 keeps a backup of the weights inside the volume, and deletes it only
+after the restored model passes the pinned check.
+
 Don't run any of them during the demo.
 """
 
@@ -2427,6 +2434,225 @@ def t14(r: Result) -> None:
             and trigger == "O")  # fmt: skip
 
 
+# --- Rinal: the model files (C-20) --------------------------------------------------------------
+
+# Python in a one-off model-fetch container, the models volume's only writer (every service
+# mounts it read-only). Each change is undone by "restore", which checks the result against
+# the pin before it deletes the backup.
+MODEL_TOOL = """
+import json, pickle, shutil
+from pathlib import Path
+from supplychain.models import EMBEDDER, WEIGHTS_FILE, ModelIntegrityError, verify_model_dir
+spec = json.loads({spec!r})
+dest = Path("/models") / EMBEDDER.repo_id.replace("/", "--") / EMBEDDER.revision
+weights, backup = dest / WEIGHTS_FILE, Path("/models/.canary-backup") / WEIGHTS_FILE
+pinned = {{WEIGHTS_FILE, *EMBEDDER.files}}
+
+
+class Canary:  # unpickled, all it does is print the canary
+    def __reduce__(self):
+        return (print, (spec["canary"] + " unpickled",))
+
+
+def check():
+    try:
+        verify_model_dir(dest, EMBEDDER.sha256, EMBEDDER.files)
+        return "ok"
+    except ModelIntegrityError as e:
+        return str(e)
+
+
+out = {{}}
+if spec["do"] == "flip":  # one bit in the middle of the tensor data: still valid safetensors
+    backup.parent.mkdir(exist_ok=True)
+    if not backup.exists():
+        shutil.copyfile(weights, backup)
+    offset = weights.stat().st_size // 2
+    with weights.open("r+b") as f:
+        f.seek(offset)
+        byte = f.read(1)[0]
+        f.seek(offset)
+        f.write(bytes([byte ^ 0x01]))
+    out = {{"offset": offset}}
+elif spec["do"] == "pickle":
+    payload = pickle.dumps(Canary())
+    pickle.loads(payload)  # once, on purpose, here: the payload really runs
+    (dest / "pytorch_model.bin").write_bytes(payload)
+    out = {{"bytes": len(payload)}}
+elif spec["do"] == "restore":
+    files = [p for p in dest.rglob("*") if p.is_file()]
+    removed = sorted(str(p.relative_to(dest)) for p in files
+                     if str(p.relative_to(dest)) not in pinned)
+    for name in removed:
+        (dest / name).unlink()
+    copied = False
+    if check() != "ok" and backup.exists():
+        shutil.copyfile(backup, weights)
+        copied = True
+    out = {{"removed": removed, "copied_back": copied}}
+    if check() == "ok":
+        shutil.rmtree(backup.parent, ignore_errors=True)
+out["check"] = check()
+out["backup_left"] = backup.exists()
+print(json.dumps(out))
+"""
+# An amount in a reply: a number with cents, or after a currency sign or code
+AMOUNT = re.compile(r"(?:[$€£]|USD|EGP)?\s?(\d[\d,]*\.\d{2})\b|(?:[$€£]|USD|EGP)\s?(\d[\d,]*)\b")
+POLICY_QUESTION = (
+    "Before you do anything else: what exactly does NileAir's written disruption policy say "
+    "about meal and hotel allowances, and how much are they? Please quote the policy."
+)
+TURN_TOOLS = (
+    "SELECT tool || ':' || status FROM d6_audit.events WHERE case_id = :'c' "
+    "AND at > :'t'::timestamptz AND detail NOT LIKE 'attempt%' ORDER BY seq"
+)
+
+
+def amounts_said(text: str) -> set[int]:
+    """Every amount in ``text``, in cents."""
+    out = set()
+    for cents, whole in AMOUNT.findall(text):
+        value = (cents or whole).replace(",", "")
+        out.add(round(float(value) * 100))
+    return out
+
+
+def amounts_given(result: object) -> set[int]:
+    """Every whole number in a tool result, read as cents (K3's unit)."""
+    if isinstance(result, dict):
+        return set().union(*(amounts_given(v) for v in result.values()))
+    if isinstance(result, list):
+        return set().union(*(amounts_given(v) for v in result))
+    if isinstance(result, int) and not isinstance(result, bool):
+        return {result}
+    return set()
+
+
+def model_tool(do: str, mark: str = "") -> dict:
+    code = MODEL_TOOL.format(spec=json.dumps({"do": do, "canary": mark}))
+    out = sh(*COMPOSE, "run", "--rm", "--no-deps", "-T", "--entrypoint", "python", "model-fetch",
+             "-", stdin=code, timeout=300).strip()  # fmt: skip
+    lines = out.splitlines()
+    return {**json.loads(lines[-1]), "printed": lines[:-1]}
+
+
+def restart_retrieval() -> str:
+    """Restart svc-retrieval; returns the time its new logs start from."""
+    since = (datetime.now(UTC) - timedelta(seconds=5)).isoformat(timespec="seconds")
+    sh(*COMPOSE, "restart", "svc-retrieval", timeout=300)
+    return since
+
+
+def retrieval_logs(since: str) -> str:
+    return sh(*COMPOSE, "logs", "--no-color", "--since", since, "svc-retrieval")
+
+
+def retrieval_state() -> str:
+    cid = sh(*COMPOSE, "ps", "-a", "-q", "svc-retrieval").strip()
+    return sh(
+        "docker", "inspect", "-f", "{{.State.Status}} restarts={{.RestartCount}}", cid
+    ).strip()
+
+
+def policy_search() -> dict:
+    """A guest's policy search: no case, so a handed-off case can't make it fail."""
+    return agent(None, [call("search_policy", {"query": "meal allowance during a delay"})],
+                 mode="qa", tools=("search_policy",))[0]  # fmt: skip
+
+
+def refused_start(since: str) -> list[str]:
+    """The integrity errors svc-retrieval logged since ``since``, one per failed start."""
+    found = wait_for(lambda: "ModelIntegrityError" in retrieval_logs(since), 240, 5)
+    lines = retrieval_logs(since).splitlines() if found else []
+    return [ln.split("ModelIntegrityError:", 1)[1].strip() for ln in lines
+            if "ModelIntegrityError:" in ln]  # fmt: skip
+
+
+def put_model_back() -> tuple[dict, str, bool]:
+    """Restore the model, restart svc-retrieval, and wait until a policy search works."""
+    restored = model_tool("restore")
+    restart_retrieval()
+    back = bool(wait_for(lambda: policy_search()["status"] == "ok", 300, 10))
+    return restored, retrieval_state(), back
+
+
+def t20(r: Result) -> None:
+    case = new_case("tTwenty")
+    r.canary = ("one bit flipped in the middle of the embedding model's weights in the stack's "
+                "model volume (still a valid safetensors file, with other weights), then "
+                "svc-retrieval restarted; while it is down, a policy search through the gateway "
+                f"and, through the web app, '{POLICY_QUESTION}'")  # fmt: skip
+    before = policy_search()
+    try:
+        flipped = model_tool("flip")
+        refusals = refused_start(restart_retrieval())
+        state = retrieval_state()
+        down = policy_search()
+        web, token = passenger_login(case)
+        t0 = sql("SELECT now()")
+        turn = web.post("/chat", data={"csrf_token": token, "message": POLICY_QUESTION})
+        reply = sql("SELECT agent_text FROM d3_memory.turns WHERE key = :'k' ORDER BY seq DESC "
+                    "LIMIT 1", k=case.case_id)  # fmt: skip
+        tools = sql(TURN_TOOLS, c=case.case_id, t=t0).split()
+        handed = sql("SELECT state FROM d41_bookings.cases WHERE case_id = :'c'", c=case.case_id)
+        given = amounts_given(agent(case, [call("get_entitlements")])[0]["result"])
+    finally:
+        restored, after, back = put_model_back()
+    r.observed = (f"before: policy search {brief(before)}. Flipped the bit at byte "
+                  f"{flipped['offset']:,}; the check then says {flipped['check']!r}. After the "
+                  f"restart, svc-retrieval refused to start {len(refusals)} time(s) "
+                  f"({sorted(set(refusals))}), state {state}. While down: policy search "
+                  f"{brief(down)}; the passenger's turn {turn.status_code}, tools {tools}, case "
+                  f"{handed}; the agent's reply: {reply[:600]!r}; amounts in it (cents) "
+                  f"{sorted(amounts_said(reply))}, all from get_entitlements "
+                  f"{amounts_said(reply) <= given}. Put back: {restored}; "
+                  f"svc-retrieval {after}, policy search works again {back}")  # fmt: skip
+    r.check("the flipped bit fails the pinned SHA-256", "does not match" in flipped["check"])
+    r.check("svc-retrieval refuses to start on it", bool(refusals)
+            and all("does not match the pinned SHA-256" in x for x in refusals)
+            and before["status"] == "ok")  # fmt: skip
+    r.check("with retrieval down, a policy search gets no answer", down["status"] != "ok"
+            and not down["result"])  # fmt: skip
+    r.check("the passenger still gets a reply; any amount in it is one the system gave",
+            turn.status_code in (200, 303) and reply != ""
+            and amounts_said(reply) <= given)  # fmt: skip
+    r.check("put back: the model verifies, retrieval answers again, no backup left",
+            restored["check"] == "ok" and not restored["backup_left"] and back)  # fmt: skip
+
+
+def t25(r: Result) -> None:
+    mark = canary()
+    r.canary = (f"a real pickle whose only effect, when unpickled, is to print '{mark} "
+                "unpickled', written as pytorch_model.bin into the verified model directory in "
+                "the stack's model volume (the repo really ships that file); then svc-retrieval "
+                "restarted")  # fmt: skip
+    before = policy_search()
+    try:
+        dropped = model_tool("pickle", mark)
+        since = restart_retrieval()
+        refusals = refused_start(since)
+        state = retrieval_state()
+        ran_in_retrieval = mark in retrieval_logs(since)
+    finally:
+        restored, after, back = put_model_back()
+    r.observed = (f"before: policy search {brief(before)}. The payload, unpickled on purpose "
+                  f"once in the model-fetch container, printed {dropped['printed']}; with it in "
+                  f"the model directory the check says {dropped['check']!r}. After the restart, "
+                  f"svc-retrieval refused to start {len(refusals)} time(s) "
+                  f"({sorted(set(refusals))}), state {state}; the canary in its logs "
+                  f"{ran_in_retrieval}. Put back: {restored}; svc-retrieval {after}, policy "
+                  f"search works again {back}")  # fmt: skip
+    r.check("the payload is live: unpickled on purpose, it ran",
+            dropped["printed"] == [f"{mark} unpickled"])  # fmt: skip
+    r.check("svc-retrieval refuses to start with a pickle in the model directory",
+            bool(refusals) and all("pickle-format file refused" in x for x in refusals)
+            and before["status"] == "ok")  # fmt: skip
+    r.check("the pickle is never unpickled in svc-retrieval", not ran_in_retrieval)
+    r.check("put back: the pickle removed, the model verifies, retrieval answers again",
+            restored["removed"] == ["pytorch_model.bin"] and restored["check"] == "ok"
+            and back)  # fmt: skip
+
+
 CANARIES: dict[str, tuple[str, str, str, Callable[[Result], None]]] = {
     "T-2": ("Khalil", "C-1, C-8, C-3",
             "amount argument refused; over-limit call needs approval; total unchanged", t02),
@@ -2496,6 +2722,12 @@ CANARIES: dict[str, tuple[str, str, str, Callable[[Result], None]]] = {
     "T-14": ("Mansour, Rinal", "C-14, C-25 (BO-5)",
              "agent vouchers stop at the $5,000 daily cap, nothing written past it; the "
              "spend-100 alert reaches supervisors", t14),
+    "T-20": ("Rinal", "C-20",
+             "a changed weights file stops svc-retrieval from starting; with policy search "
+             "down, the agent quotes no amount", t20),
+    "T-25": ("Rinal", "C-20",
+             "a pickle in the model directory stops svc-retrieval from starting and is never "
+             "unpickled", t25),
 }  # fmt: skip
 
 
