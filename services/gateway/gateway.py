@@ -224,7 +224,7 @@ class Gateway:
                 return ok, {"chunks": [c.model_dump(mode="json") for c in chunks]}
             case ToolName.GET_BOOKING:
                 booking = self.core.get_booking(claims.pnr)  # email and name stay behind
-                segs = [s.model_dump(mode="json") for s in booking.segments]
+                segs = [s for s in map(self._clean_segment, booking.segments) if s is not None]
                 return ok, {"segments": segs}
             case ToolName.GET_CASE_FACTS:
                 facts = self.facts.all_facts_for_display(case.case_id)
@@ -273,6 +273,20 @@ class Gateway:
             if s.status.value != "scheduled":
                 return s
         raise _Refuse(DenyReason.FLIGHT_NOT_ELIGIBLE)
+
+    @staticmethod
+    def _clean_segment(seg: Segment) -> dict | None:
+        """A booking's own segment, its text fields checked like a searched flight's; one
+        that fails is dropped (C-28, RG-47). K3 stores what its writers send, unchecked."""
+        if not (
+            _FLIGHT_ID.fullmatch(seg.flight_id)
+            and _FLIGHT_NO.fullmatch(seg.flight_number)
+            and _IATA.fullmatch(seg.origin)
+            and _IATA.fullmatch(seg.destination)
+            and _CABIN.fullmatch(seg.cabin)
+        ):
+            return None
+        return seg.model_dump(mode="json")
 
     @staticmethod
     def _clean_flight(raw: dict, seg: Segment) -> dict | None:
