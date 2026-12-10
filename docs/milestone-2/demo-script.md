@@ -101,7 +101,7 @@ The deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
 11. **Summary.** Numbers, residual risk, what still flies on trust.
 12. **Live demo.** The two workflows.
 
-Backups: the six design changes, the twelve checks, the entitlement rules, monitoring and incident response, the residual-risk chart, lessons and disclosure.
+Backups: the twelve checks, the entitlement rules, monitoring and incident response.
 
 Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped on a laptop without Postgres; all green in CI on 9 Dec; Compose end-to-end 12 of 12 on 10 Dec; real model 65 of 66 on 10 Dec).
 
