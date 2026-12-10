@@ -13,11 +13,13 @@ from contracts.retrieval import Chunk
 from retrieval.embedder import cosine
 
 Item = tuple[Chunk, list[float]]
+Hit = tuple[Chunk, float, list[float]]  # the chunk, its score, and its stored vector
 
 
 class VectorIndex(Protocol):
     def replace_owner(self, owner: str, items: list[Item]) -> None: ...
     def search(self, vector: list[float], n: int) -> list[tuple[Chunk, float]]: ...
+    def search_with_vectors(self, vector: list[float], n: int) -> list[Hit]: ...
     def count_owner(self, owner: str) -> int: ...
     def owners(self) -> set[str]: ...
 
@@ -33,11 +35,14 @@ class InMemoryVectorIndex:
             self._items.pop(owner, None)
 
     def search(self, vector: list[float], n: int) -> list[tuple[Chunk, float]]:
+        return [(c, s) for c, s, _ in self.search_with_vectors(vector, n)]
+
+    def search_with_vectors(self, vector: list[float], n: int) -> list[Hit]:
         if n <= 0:
             return []
-        scored = [(c, cosine(vector, v)) for items in self._items.values() for c, v in items]
-        scored.sort(key=lambda pair: pair[1], reverse=True)
-        return [(c.model_copy(update={"score": s}), s) for c, s in scored[:n]]
+        scored = [(c, cosine(vector, v), v) for items in self._items.values() for c, v in items]
+        scored.sort(key=lambda hit: hit[1], reverse=True)
+        return [(c.model_copy(update={"score": s}), s, list(v)) for c, s, v in scored[:n]]
 
     def count_owner(self, owner: str) -> int:
         return len(self._items.get(owner, []))

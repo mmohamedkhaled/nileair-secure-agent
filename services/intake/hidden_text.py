@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from intake.limits import MAX_EXTRACTOR_CHARS
 from intake.models import UploadKind
+from intake.ocr_digits import restore_misread_digits
 from intake.parser.result import ParseResult
 
 MAX_MISSING_WORD_RATIO = 0.20
@@ -35,7 +36,9 @@ def _normalise(text: str) -> str:
 
 
 def _numbers(text: str) -> set[str]:
-    return {re.sub(r"\D", "", m) for m in _NUMBER.findall(_normalise(text))}
+    """Both sides read OCR's O-for-0 and l-for-1 among digits back as digits (``ocr_digits``):
+    a receipt number misread by OCR is not a hidden number."""
+    return {re.sub(r"\D", "", m) for m in _NUMBER.findall(_normalise(restore_misread_digits(text)))}
 
 
 def _words(text: str) -> set[str]:

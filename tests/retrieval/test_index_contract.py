@@ -132,3 +132,13 @@ def test_chunks_left_by_another_embedding_model_are_skipped_not_fatal():
     partner.replace_owner("P-HTL-01", partner_items(EMB, "P-HTL-01", "airport hotel shuttle"))
     hits = partner.search(EMB.embed_query("hotel near the airport"), 5)
     assert [c.doc_id.split("/")[1] for c, _ in hits] == ["P-HTL-01"]
+
+
+def test_a_search_returns_each_chunk_with_its_stored_vector(partner):
+    """What the near-duplicate merge compares, so a search never re-embeds the chunks."""
+    items = partner_items(EMB, "P-HTL-01", "airport hotel shuttle")
+    partner.replace_owner("P-HTL-01", items)
+    [(chunk, score, vector)] = partner.search_with_vectors(EMB.embed_query("airport hotel"), 5)
+    assert chunk.text == "airport hotel shuttle" and score == pytest.approx(chunk.score)
+    assert vector == pytest.approx(items[0][1], abs=1e-6)
+    assert partner.search_with_vectors(EMB.embed_query("x"), 0) == []

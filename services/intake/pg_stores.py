@@ -26,8 +26,8 @@ _FACT_COLS = ("fact_id", "case_id", "upload_sha256", "expense_type", "amount_cen
               "decided_by", "decided_at")  # fmt: skip
 _UPLOAD_COLS = ("upload_id", "case_id", "sha256", "kind", "size", "pages", "received_at",
                 "status", "reason", "dhash", "window_start", "window_end", "fact_id",
-                "sampled_for_review")  # fmt: skip
-_MUTABLE = ("pages", "status", "reason", "dhash", "fact_id", "sampled_for_review")
+                "sampled_for_review", "receipt_key")  # fmt: skip
+_MUTABLE = ("pages", "status", "reason", "dhash", "fact_id", "sampled_for_review", "receipt_key")
 
 
 def _fact_row(fact: CaseFact) -> list:

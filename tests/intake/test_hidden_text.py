@@ -35,6 +35,24 @@ def test_number_formatting_differences_are_not_hidden_text():
     assert not v.hidden and v.missing_numbers == 0
 
 
+def test_ocr_reading_a_zero_beside_letters_as_the_letter_o_is_not_hidden_text():
+    """Round 3 (10 Dec): Tesseract read receipt "A-0D8777" as "A-OD8777" in 3 of 30 clean
+    PDFs, and the lone 0 counted as a hidden number."""
+    misread = [("A-0D8777", "A-OD8777"), ("A-3B0E30", "A-3BOE30"), ("INV-1017", "INV-l0I7")]
+    for printed, read in misread:
+        v = check_hidden_text(pdf(page(layer=f"Receipt No. {printed} {CLEAN}",
+                                       ocr=f"Receipt No. {read} {CLEAN}")))  # fmt: skip
+        assert not v.hidden and v.missing_numbers == 0, printed
+
+
+def test_a_hidden_number_is_still_caught_next_to_a_misread_receipt_number():
+    v = check_hidden_text(pdf(page(layer="Receipt A-0D8777 Total 35.00 report total 199.00",
+                                   ocr="Receipt A-OD8777 Total 35.00")))  # fmt: skip
+    assert v.hidden and v.missing_numbers == 1
+    v = check_hidden_text(pdf(page(layer="Gate 0 Total 35.00", ocr="Gate O Total 35.00")))
+    assert v.hidden  # a word with no digit in it is a word: its O is not a zero
+
+
 def test_one_misread_word_out_of_ten_is_tolerated():
     layer = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
     ocr = "alpha bravo charlie delta echo foxtrot golf hotel india juliot"

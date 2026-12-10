@@ -1,0 +1,14 @@
+# T-29 and parser confinement, run as CI runs them (nileair/parser-sandbox:verify, --network none, read-only, no caps, uid 10001), 2026-12-10
+tests/verification/test_T29_parser_sandbox.py::test_T29_the_parser_sandbox_has_no_network_and_no_database PASSED [ 33%]
+tests/verification/test_T29_parser_sandbox.py::test_T29_a_malformed_pdf_fails_closed_and_the_sandbox_keeps_serving PASSED [ 66%]
+tests/infra/test_sandbox_confinement.py::test_a_hostile_parser_cannot_touch_other_jobs PASSED [100%]
+============================== 3 passed in 6.31s ===============================
+
+# The same isolation checks inside the running Compose container parser-sandbox (GLM stack)
+PASS no internet
+PASS no database
+PASS no other service (svc-intake:8000)
+PASS read-only root
+PASS no secrets
+PASS no capabilities
+PASS not root

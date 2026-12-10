@@ -76,6 +76,7 @@ class UploadRecord(BaseModel):
     window: DisruptionWindow
     fact_id: str | None
     sampled_for_review: bool = False
+    receipt_key: str | None = None  # SHA-256 of the receipt's digits (tamper.receipt_key)
 
 
 @dataclass(frozen=True)

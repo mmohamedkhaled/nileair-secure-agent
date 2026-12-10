@@ -13,7 +13,10 @@ containers.
 - **Transcripts (D3):** read only.
 - **Case facts and the receipt queue (D1/D2):** previews only, never raw uploads (C-11).
 
-Held flight-ops events stay in svc-booking's inbox for now (``ops`` is not wired here).
+- **Held flight-ops events (C-21):** the ones svc-booking's inbox held, from the same
+  Postgres tables (booking/ops_pg.py). svc_staff may list them and take one to confirm or
+  discard (RG-45: before 10 Dec 2026 they stayed in svc-booking's memory, out of reach).
+
 For the one-process demo, use ``python -m staff.demo``.
 """
 
@@ -24,6 +27,8 @@ from datetime import UTC, datetime
 
 import dbkit
 from booking.notify_client import NOTIFY_CALLER_SECRET, HttpNotifier
+from booking.ops import HeldEvents
+from booking.ops_pg import PostgresOpsState
 from booking.pg_service import PostgresBookingService
 from contracts.runtime import Service, read_secret
 from gateway.audit_pg import PostgresAuditLog
@@ -63,6 +68,7 @@ def build():
         transcripts=PostgresConversationMemory(staff_db),
         facts=PostgresCaseFactsStore(staff_db),
         receipts=review,
+        ops=HeldEvents(PostgresOpsState(staff_db), booking),  # type: ignore[arg-type]
     )
     # NILEAIR_COOKIE_SECURE=0 only for a local plain-HTTP run (infra/compose.e2e.yaml).
     return create_app(deps, secure_cookies=os.environ.get("NILEAIR_COOKIE_SECURE", "1") != "0")
