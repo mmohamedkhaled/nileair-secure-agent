@@ -6,7 +6,8 @@ confirmation (C-17, C-32) and the entitlement panel (C-2).
 
 Every response carries strict security headers: no framing (C-32), no caching, no
 referrer, and a CSP that allows no script at all. The one exception is the guest challenge
-page, which may load our own /static/pow.js and nothing else (DD-62). Templates are Jinja2
+page, which may load our own /static/pow.js and nothing else (DD-62), and the chat page, which may
+run our own /static/chat.js and talk to our own origin (DD-62, amended). Templates are Jinja2
 with autoescape on, and nothing is ever marked as safe HTML. Every POST needs a valid
 anti-forgery token (C-32, DD-73).
 """
@@ -67,6 +68,9 @@ SECURITY_HEADERS = {
     "Cache-Control": "no-store",
 }
 GUEST_PAGE_CSP = _BASE_CSP + "; script-src 'self'"  # our own pow.js only, no inline script
+# The chat page may run our own chat.js and talk to our own origin, nothing else: still no inline
+# script, no eval, no other host (DD-62, amended).
+CHAT_PAGE_CSP = GUEST_PAGE_CSP + "; connect-src 'self'"
 
 # Request size (DD-99). The largest form is the chat message (4,000 characters at most,
 # about 12 KB once URL-encoded), so 16 KB is ample. Larger bodies are refused unread.
@@ -118,6 +122,7 @@ _HERE = Path(__file__).parent
 _templates = Environment(loader=FileSystemLoader(_HERE / "templates"), autoescape=True)
 POW_JS = (_HERE / "static" / "pow.js").read_text(encoding="utf-8")
 STYLE_CSS = (_HERE / "static" / "style.css").read_text(encoding="utf-8")
+CHAT_JS = (_HERE / "static" / "chat.js").read_text(encoding="utf-8")
 IMAGES = {
     n: (_HERE / "static" / f"{n}.svg").read_text(encoding="utf-8") for n in ("plane", "skyline")
 }
@@ -161,6 +166,8 @@ def create_app(
             response.headers[name] = value
         if request.method == "GET" and request.url.path == "/guest":
             response.headers["Content-Security-Policy"] = GUEST_PAGE_CSP
+        elif request.method == "GET" and request.url.path == "/chat":
+            response.headers["Content-Security-Policy"] = CHAT_PAGE_CSP
         return response
 
     @app.middleware("http")
@@ -306,6 +313,10 @@ def create_app(
     @app.get("/static/pow.js")
     def pow_script() -> Response:
         return Response(POW_JS, media_type="text/javascript")
+
+    @app.get("/static/chat.js")
+    def chat_script() -> Response:
+        return Response(CHAT_JS, media_type="text/javascript")
 
     @app.get("/static/style.css")
     def stylesheet() -> Response:

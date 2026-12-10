@@ -75,7 +75,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-59 | Budgets are hard ceilings: a check before every model call (**amended by DD-100**) | Khaled |
 | DD-60 | Guest sessions: 5 per IP per hour and 20 per IP per day | Khaled |
 | DD-61 | All Q&A sessions together: at most 1,000,000 tokens per hour | Khaled |
-| DD-62 | Guest challenge: proof-of-work, one self-hosted script on one page | Khaled |
+| DD-62 | Guest challenge: proof-of-work, one self-hosted script on one page. Amended 10 Dec: the chat page also runs our own `chat.js` (send without a reload); CSP `script-src 'self'; connect-src 'self'`, no inline script, no eval, text built with `textContent` | Khaled; amendment by Khalil, review needed |
 | DD-63 | The C-14 cost model behind DD-58 to DD-61 | Khaled asked for it |
 | DD-64 | Logged-in passengers who aren't eligible get Q&A mode | Proposed, for review |
 | DD-65 | Eligibility fails closed | Proposed, accepted |

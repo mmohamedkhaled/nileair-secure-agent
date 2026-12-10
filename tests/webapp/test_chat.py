@@ -136,3 +136,30 @@ def test_help_pages_exist_and_unknown_ones_do_not(web):
     for slug in ("disruption-policy", "vouchers", "contact"):
         assert web.client.get(f"/help/{slug}").status_code == 200
     assert web.client.get("/help/rebook").status_code == 404
+
+
+def test_the_chat_page_may_run_only_our_own_script(web):
+    from webapp.app import CHAT_PAGE_CSP
+
+    web.login()
+    response = web.client.get("/chat")
+    csp = response.headers["content-security-policy"]
+    assert csp == CHAT_PAGE_CSP and "script-src 'self'" in csp and "connect-src 'self'" in csp
+    assert "unsafe-inline" not in csp and "unsafe-eval" not in csp and "default-src 'none'" in csp
+    assert 'src="/static/chat.js"' in response.text
+    inline = [t for t in response.text.split("<script")[1:] if 'src="' not in t.split(">")[0]]
+    assert not inline, "no inline script on the chat page"
+
+
+def test_the_chat_script_is_served_and_builds_text_safely(web):
+    response = web.client.get("/static/chat.js")
+    assert response.headers["content-type"].startswith("text/javascript")
+    for banned in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+    ):
+        assert banned not in response.text
