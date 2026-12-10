@@ -24,11 +24,11 @@ The deck explains the system for people who have not seen it, then plays three r
 | 12 | Top six threats: projected against tested | Mansour | 0:30 |
 | 13 | Summary and residual risk; what still flies on trust; questions | Mansour | 0:30 |
 
-Backups (14-18) belong to whoever the question is for, by role: 14 design changes and 18 residual-risk chart Mansour; 15 twelve checks and 16 entitlement rules Khaled; 17 monitoring and incident response Rinal. Ganna's and Khalil's areas are covered in the main slides (retrieval, receipts, architecture, approval gate).
+Backups (14-16) belong to whoever the question is for, by role: 14 twelve checks and 15 entitlement rules Khaled; 16 monitoring and incident response Rinal. Ganna's and Khalil's areas are covered in the main slides (retrieval, receipts, architecture, approval gate).
 
 Speakers go in blocks: Mansour opens (1-3), Khaled (4-5), Khalil (6-7), Ganna (8-9), Rinal (10-11), Mansour closes (12-13). Each role leads the area its slides cover.
 
-Total about 8:30, leaving 1:30 of slack. Every member speaks. Backups (slides 14 to 18) are for questions: the six design changes, the twelve gateway checks, the entitlement rules, monitoring and incident response, and the residual-risk chart.
+Total about 8:30, leaving 1:30 of slack. Every member speaks. Backups (slides 14 to 16) are for questions: the twelve gateway checks, the entitlement rules, and monitoring and incident response.
 
 ## 2. Segment 5 in detail (Mansour)
 
