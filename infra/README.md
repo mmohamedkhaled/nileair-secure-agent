@@ -58,7 +58,7 @@ One `LOGIN` role per service, named by `contracts.runtime.db_role`. Schemas are 
 | `d3_memory` (D3) | svc_harness (*own case only: add row-level security on case_id*) | svc_staff |
 | `d4_policy` (D4) | **ci_pipeline only** (C-19) | svc_retrieval |
 | `d9_partner` (D9) | svc_intake | svc_retrieval |
-| `d41_bookings` (D4.1) | svc_mcp, svc_booking | |
+| `d41_bookings` (D4.1) | svc_booking | svc_mcp (*the default privileges also give it write access; `services/booking/sql/003_k3_in_process.sql` revokes that, and `005_ops_inbox.sql` gives it no access to the ops-inbox tables*) |
 | `d42_ledger` (D4.2) | svc_booking | |
 | `d5_queue` (D5) | svc_gateway, svc_staff (*the decisions table must `REVOKE INSERT, UPDATE, DELETE ... FROM svc_gateway`*, C-8, C-35) | |
 | `d6_audit` (D6) | svc_gateway **insert only** | svc_staff, svc_alerts |

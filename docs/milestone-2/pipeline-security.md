@@ -1,6 +1,6 @@
 # Pipeline security
 
-Report section 5. CI gates: Rinal Mohamed. AI-assisted development policy and review gate: Mohamed Khaled (section at the end).
+Report section 5. CI gates: Rinal Mohamed. Review gate for AI-assisted changes: Mohamed Khaled (section at the end).
 Controls: C-19, C-20, C-27, C-38. Threats: T-19, T-20, T-23, T-24, T-25, T-29 (image half).
 
 ## Threat model for the pipeline
@@ -77,7 +77,7 @@ A scanner that has been tampered with passes everything, so the tools are pinned
 - The admission rule catches packages that do not exist and young lookalikes. A patient squatter who builds history needs the human reviewer.
 - Pull requests from forks get no secrets and a read-only token. That is GitHub's default, and we do not override it.
 
-## AI-assisted development policy and review gate
+## Review gate for AI-assisted changes
 
 The CI setup above supports the review of AI-assisted changes in three ways:
 

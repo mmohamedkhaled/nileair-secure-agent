@@ -126,6 +126,14 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-110 | Provider chosen by configuration: Z.AI for both roles (**Change since M1**) | Khaled |
 | DD-111 | On a provider that doesn't enforce the schema, the extractor's JSON is asked for and checked in code (**amends DD-02**) | Proposed, accepted |
 | DD-112 | Base URL fixed per provider, never from the environment | Proposed, accepted |
+| DD-113 | The send_email description lists the three template IDs | Khaled (asked for the best option) |
+| DD-114 | Space-separated thousands joined before the extractor reads them | Khaled (asked for the best option); Ganna's approval as code owner needed (RQ-29) |
+| DD-115 | Product scenarios on the real model, run by hand | Khaled asked for the scenarios; the set is proposed, accepted |
+| DD-116 | The rebook description says to pass the flight_id | Khaled |
+| DD-117 | Each turn keeps an action record built from the gateway's answers | Khaled |
+| DD-118 | A test for every trust boundary and every threat, guarded by the matrix | Khaled |
+| DD-119 | An attack for every part | Khaled |
+| DD-120 | Act only when asked; redact emails before known names | Khaled |
 
 ---
 

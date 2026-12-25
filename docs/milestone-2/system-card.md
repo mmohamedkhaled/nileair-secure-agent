@@ -47,7 +47,7 @@ Settings are in [model-settings.md](model-settings.md). No temperature is sent (
 ## 4. Data
 
 - **All data is synthetic:** fictional passengers (for example Layla Haddad, `LAY417`), flights (NA417 Cairo to London), partners and staff. Email addresses are on reserved domains (`.example`, `.test`, `.invalid`). Email goes only to a local Mailpit, and the notifier refuses any other host or domain.
-- **Sent to the model provider:** conversation text and tool results after minimisation. No PNR, email address or staff identity (C-15). Retention follows the provider's API terms (R7); message threads are not covered by zero data retention ([model-settings.md](model-settings.md)). Logs and the audit log are kept for the life of the demo database; nothing is exported outside it.
+- **Sent to the model provider:** conversation text and tool results after minimisation. No PNR, email address or staff identity (C-15). **Z.AI's data terms are not documented, including how long it keeps this data.** M1 (R7) covers only Anthropic's terms ([model-settings.md](model-settings.md)). Message threads, an API feature we do not use, are not covered by zero data retention. Logs and the audit log are kept for the life of the demo database; nothing is exported outside it.
 - **Kept:** bookings, cases, the voucher ledger and the audit log, in Postgres (the Compose build; tests also run on in-memory stores). The audit view masks PII.
 
 ## 5. Intended use and out-of-scope use
