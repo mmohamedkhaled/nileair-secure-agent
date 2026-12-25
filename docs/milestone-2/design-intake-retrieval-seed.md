@@ -2,7 +2,7 @@
 
 Owner: Omar Ganna (Data & Retrieval). Status: **draft for approval**, 4 Dec 2026.
 Covers process 2 (intake and quarantine), 4.5 (retrieval and policy ingest) and the seed data (K7).
-Requests to other owners are in [requests-for-other-owners-ganna.md](requests-for-other-owners-ganna.md) (RG-nn).
+Requests to other owners are in [requests-for-other-owners-ganna.md](../process/requests-for-other-owners-ganna.md) (RG-nn).
 
 ## 1. Intent
 

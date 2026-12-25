@@ -84,7 +84,7 @@ Total about 8:35 as planned, leaving about 1:25 of slack. Every member speaks, i
 
 ## 5. Slide outline
 
-The deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
+The deck is `../milestone-2/NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
 
 1. **Title.** Team, roles and the 39 / 39 stamp.
 2. **Layla's night again.** The Milestone 1 story with each step's control.

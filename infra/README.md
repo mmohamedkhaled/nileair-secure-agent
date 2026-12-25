@@ -102,7 +102,7 @@ nginx sets `X-Forwarded-For` to the address it saw (it never appends a client-su
 
 ## Service entrypoints (owners: please add)
 
-The `app` profile starts each service as `uvicorn <package>.main:app` (one worker), or `python -m <package>.main` for workers without HTTP. Each owner adds a small `main.py` that builds the real objects from K8 (`read_secret`, `database_conninfo`, the env names) and exposes `app`. Until a service has one, start only the platform profile. Requests are tracked in [`docs/milestone-2/requests-for-other-owners-rinal.md`](../docs/milestone-2/requests-for-other-owners-rinal.md).
+The `app` profile starts each service as `uvicorn <package>.main:app` (one worker), or `python -m <package>.main` for workers without HTTP. Each owner adds a small `main.py` that builds the real objects from K8 (`read_secret`, `database_conninfo`, the env names) and exposes `app`. Until a service has one, start only the platform profile. Requests are tracked in [`docs/process/requests-for-other-owners-rinal.md`](../docs/process/requests-for-other-owners-rinal.md).
 
 ## Images
 

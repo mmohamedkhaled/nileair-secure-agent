@@ -2,7 +2,7 @@
 
 Owner: Mohamed Khaled (Agent & LLM). Covers the shared LLM client, the harness and the passenger web app.
 
-These are the things Khaled's slice needs from other team members: a change in their code, a confirmation of an assumption, or a decision the team must agree. Khaled's code works against fakes and local adapters until each one is resolved. Each entry links to the design decision (DD-nn) in [design-decisions.md](design-decisions.md) that explains it.
+These are the things Khaled's slice needs from other team members: a change in their code, a confirmation of an assumption, or a decision the team must agree. Khaled's code works against fakes and local adapters until each one is resolved. Each entry links to the design decision (DD-nn) in [design-decisions.md](../milestone-2/design-decisions.md) that explains it.
 
 **Status:** *Open* means not yet answered; *Done* means resolved, with the date and outcome.
 

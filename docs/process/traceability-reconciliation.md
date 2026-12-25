@@ -1,6 +1,6 @@
 # Traceability matrix reconciliation (Khalil)
 
-The M2 matrix is [NileAir_Traceability_Matrix_M2.xlsx](NileAir_Traceability_Matrix_M2.xlsx), a copy of the M1 file. Columns O, P and Q (implementation, test, result) are filled for the rows whose control I implement: C-1, C-3 (gateway half), C-8, C-16, C-28 (gateway half), C-31 and C-35, on threats T-2, T-6, T-9, T-11, T-26, T-31 and T-34. The other owners fill their own rows in the same file; this page is the checklist for merging them. The cached formula values were dropped when the file was saved, so open it in Excel (or press recalculate) once.
+The M2 matrix is [NileAir_Traceability_Matrix_M2.xlsx](../milestone-2/NileAir_Traceability_Matrix_M2.xlsx), a copy of the M1 file. Columns O, P and Q (implementation, test, result) are filled for the rows whose control I implement: C-1, C-3 (gateway half), C-8, C-16, C-28 (gateway half), C-31 and C-35, on threats T-2, T-6, T-9, T-11, T-26, T-31 and T-34. The other owners fill their own rows in the same file; this page is the checklist for merging them. The cached formula values were dropped when the file was saved, so open it in Excel (or press recalculate) once.
 
 ## Rows filled (12)
 

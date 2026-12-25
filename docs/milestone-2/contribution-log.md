@@ -16,7 +16,7 @@ Compiled by Mohamed Mansour on 7 Dec 2026 from the work plan and `git log --all`
 
 - One branch per task, merged by pull request with two reviewers (C-19). AI-assisted pull requests are labelled `ai-assisted`.
 - Interfaces first: the contracts K1 to K8 in `packages/contracts` were agreed before the code, with fakes, so every slice could be built and tested before its neighbours existed.
-- Requests between owners go in a `requests-for-other-owners-*.md` file with an ID and status, so nothing depends on a chat message.
+- Requests between owners go in a `docs/process/requests-for-other-owners-*.md` file with an ID and status, so nothing depends on a chat message.
 
 ## 3. Lessons learned (Mansour)
 
