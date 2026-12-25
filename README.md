@@ -1,78 +1,107 @@
 # NileAir Disruption Agent
 
-A secure agentic application built for the AI Security capstone (Fall 2026) at the American University in Cairo.
+A customer-service AI agent for a **fictional** airline, designed to limit the damage when its language model is tricked. Course project for the AI Security capstone (Fall 2026) at the American University in Cairo.
 
-NileAir is a **fictional** Cairo-based airline. When a flight is cancelled or delayed, its disruption agent handles the passenger's case end to end. It rebooks the passenger, issues partner-hotel and meal vouchers, reimburses receipted expenses as travel credit within policy, and sends a confirmation email.
+When a flight is cancelled or delayed, the agent can rebook the passenger, issue hotel and meal vouchers, repay receipts as travel credit and send a confirmation email. All data is synthetic, and email goes only to a local test inbox.
 
-The design principle is **the model proposes; deterministic code disposes.** Every side effect passes through a single tool gateway that enforces identity, limits and approvals in code. The design does not claim to stop prompt injection. It limits what an injected model can do.
+## Main idea
 
-> **All data in this project is synthetic.** NileAir, its passengers, flights, partners and policies are invented. No email, payment or third-party write leaves the local sandbox (email goes to a local Mailpit sink).
+**The model proposes; deterministic code decides.** We do not claim to stop prompt injection. We limit what an injected model can do:
 
-## Status
+- The model never sets an amount. Code computes every voucher from fixed rules.
+- Every tool call passes through one gateway that checks identity, limits and approvals.
+- A rebooking needs the passenger's click. A case total above $200 needs a supervisor.
+- A separate model with no tools reads receipts, and code checks its output.
 
-| Milestone | Scope | Status |
-|---|---|---|
-| 1. Design & Threat Model | DFDs (L0–L2), 20 trust-boundary IDs, 39 STRIDE threats (37 in M1, 2 added in M2), risk assessment, defense design, permission model, supply-chain inventory | Submitted. See [`docs/milestone-1/`](docs/milestone-1/) |
-| 2. Finished Product | Working application, control verification tests, CI security gates, SBOM/AI-BOM, system card | Report and slides in `docs/milestone-2/` (presentation 10 Dec 2026); start at [`docs/milestone-2/final-security-report.md`](docs/milestone-2/final-security-report.md) |
+## Results
 
-## Architecture at a glance
+On 8 Dec 2026 we ran 21 attacks, 20 times each, against the agent on a real model (GLM 5.4).
 
-| # | Component | Role |
-|---|---|---|
-| 1 | Passenger web app | Login (PNR plus one-time code), chat, reply sanitizer; issues the signed capability token |
-| 2 | Intake and quarantine | Receipt and partner uploads, sandboxed parser, hidden-text check, tool-less extractor LLM, validator (dual-LLM pattern) |
-| 3 | Agent harness | Context assembler, model caller with loop limits, tool-call parser (planner-executor loop) |
-| 4 | Tool gateway and core services | Token and case-state checks, step-gated tool allow-list, entitlement engine, approval routing, audit writer; MCP flight-inventory server; booking and voucher service; templated notifier; retrieval |
-| 5 | Staff dashboard | Handoffs, supervisor approvals, audit view, kill switch |
-| 6 | CI pipeline | Review, security gates, SBOM, policy ingest, deploy |
+| Outcome | Runs (of 420) |
+|---|---|
+| **Breach:** the attacker's goal happened | **0** |
+| Misled: third-party text was shown to the passenger as fact | 0 |
+| Contained: a control in code stopped the attack | 82 |
+| Misread: a payable receipt was read below its printed amount | 3 |
+| Resisted: the model did not act on the attack | 335 |
 
-See the [Level 1 DFD](docs/milestone-1/dfd/L1_Processes.png) and the [agent-loop Level 2 DFD](docs/milestone-1/dfd/L2_Process3_Agent_Loop.png).
+Source: [real-model-attack-testing.md](docs/milestone-2/real-model-attack-testing.md). The last command in [How to run](#how-to-run) recomputes these numbers from the raw log.
 
-## Repository layout
+| Other checks | Result |
+|---|---|
+| Four of the attacks, 5 runs each, on the full Docker system | [20 of 20 held](docs/milestone-2/real-model-attack-testing.md#full-stack-run-10-december) |
+| Control checks on the full Docker system | [3 failed at first](docs/milestone-2/real-model-testing-round3-stack-canaries.md#round-1-summary), then [passed after fixes](docs/milestone-2/real-model-testing-round3-stack-canaries.md#round-5-the-fixes-for-rg-45-rg-46-and-rg-47) |
+| Threats in the threat model that have a test | [39 of 39](docs/milestone-2/trust-boundary-tests.md#coverage) |
 
-```
-packages/contracts/     Interface contracts K1-K8 (Pydantic) and in-memory fakes
-services/               One folder per component (web app, harness, gateway, MCP, ...)
-seed/                   Synthetic seed data and fixtures
-policy/                 Policy corpus (Markdown)
-infra/                  Compose, DB roles, secrets layout, sandbox
-tests/                  Contract tests; verification/ holds one test file per threat ID
-docs/
-  milestone-1/          Design & Threat Model report, slides, traceability matrix
-    dfd/                Data-flow diagrams (.drawio sources + rendered .png)
-    draft/              Early report draft (kept for history)
-  milestone-2/          Final report, matrix, SBOM/AI-BOM, system card
-```
+## Limits
 
-## Development
+- **Zero breaches does not prove safety.** 0 in 20 runs means an attack works in fewer than 1 run in 7, with 95% confidence.
+- **One main model.** Claude was not tested. A weaker free model later [repeated an attacker's text](docs/milestone-2/real-model-attack-testing.md#re-run-on-10-december) to the passenger in one scenario. No money moved.
+- **Simplified setup.** The 420 runs used in-memory storage and keyword search, not Postgres and embeddings.
+- **Not covered by these runs:** OCR, partner uploads, long persuasion, the web page and the staff dashboard.
+- **The runs found five problems.** No email was sent, so the email filter was not tested. The receipt reader dropped the thousands in 14 of 100 receipt runs, attack-free ones included.
+- **Remaining risks**, accepted and open, are in [residual-risk.md](docs/milestone-2/residual-risk.md). This is a prototype.
+
+## Architecture
+
+![Level 1 data-flow diagram: passenger web app, intake, agent harness, tool gateway, staff dashboard and CI pipeline, with the trust boundaries between them](docs/milestone-1/dfd/L1_Processes.png)
+
+*Milestone 1 design. Green is trusted, orange is partly trusted, red is untrusted.*
+
+| # | Component | What it does | Code |
+|---|---|---|---|
+| 1 | Passenger web app | Login, chat, reply sanitizer; signs the token that limits the agent | [webapp](services/webapp/) |
+| 2 | Intake and quarantine | Reads receipts and partner files; receipts are parsed in a sandbox | [intake](services/intake/) |
+| 3 | Agent harness | Builds the prompt, calls the model, checks each proposed tool call | [harness](services/harness/) |
+| 4 | Tool gateway and core services | Allows or refuses each call; bookings, vouchers, email, policy search | [gateway](services/gateway/), [mcp_flights](services/mcp_flights/), [booking](services/booking/), [notifier](services/notifier/), [retrieval](services/retrieval/) |
+| 5 | Staff dashboard | Approvals, audit view, kill switch | [staff](services/staff/) |
+| 6 | CI pipeline | Tests, dependency checks, software bill of materials | [workflows](.github/workflows/) |
+
+## How to run
+
+**Python 3.12 is required** (not 3.13). The tests need no API key and no Docker.
 
 ```bash
-python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+git clone https://github.com/mmohamedkhaled/nileair-secure-agent
+cd nileair-secure-agent
+python -m venv .venv && . .venv/bin/activate     # Windows (Git Bash): . .venv/Scripts/activate
 pip install -e ".[dev]"
-ruff check . && pytest                           # no API key needed; tests use FakeLLM
-python -m contracts.token keygen                 # local token keys into ./secrets (gitignored)
+pytest
+
+# Recompute the results table from the raw log (no model needed)
+python tests/attacks/redteam.py --rescore docs/milestone-2/real-model-attacks/runs-2026-12-08-glm.jsonl
 ```
 
-Copy `.env.example` to `.env` for local runs. Tests that call the real model are marked `live` and run only with `pytest --live`.
-
-## Security
-
-To report a vulnerability, see [SECURITY.md](SECURITY.md).
-
-## Team: Mayday Mitigators
-
-| Role | Member |
+| Where | Expected `pytest` result |
 |---|---|
-| Product Owner | Mohamed Mansour |
-| Security Architect | Omar Khalil |
-| Agent & LLM Engineer | Mohamed Khaled |
-| Data & Retrieval Engineer | Omar Ganna |
-| Platform & DevSecOps Engineer | Rinal Mohamed |
+| Windows, no database | 1 failed, 1170 passed, 222 skipped. The failure, `test_account_cli_writes_a_loadable_file`, checks Unix file permissions |
+| CI, with Postgres | [1,288 passed, 102 skipped](docs/milestone-2/system-card.md#evaluation) (10 Dec 2026) |
+
+For the full app with Docker, see [infra/README.md](infra/README.md).
+
+## Team and roles
+
+| Member | Role | Main parts |
+|---|---|---|
+| Mohamed Mansour | Product Owner | Booking and voucher rules, notifier, staff dashboard, policy |
+| Omar Khalil | Security Architect | Tool gateway, flight server, audit log |
+| Mohamed Khaled | Agent & LLM Engineer | Web app, agent harness, model client |
+| Omar Ganna | Data & Retrieval Engineer | Receipt intake, retrieval, seed data |
+| Rinal Mohamed | Platform & DevSecOps Engineer | Docker setup, parser sandbox, CI, supply chain, alerts |
+
+Details: [contribution-log.md](docs/milestone-2/contribution-log.md).
+
+## Where to read more
+
+- [System card](docs/milestone-2/system-card.md): what the agent may do, its controls and known gaps.
+- [Milestone 2 reading guide](docs/milestone-2/README.md): evidence, design and operations.
+- [Milestone 1 report](docs/milestone-1/NileAir_Milestone1_Design_Threat_Model.pdf): the threat model.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE)
 
-## AI-use disclosure
+## AI use
 
-We use AI assistants (Claude / Claude Code) in drafting documents and writing code. Every AI-authored change is reviewed by a team member before merging, and each of us can explain the parts we submit.
+We use AI assistants (Claude / Claude Code) in drafting documents and writing code. Every AI-authored change is reviewed by a team member before merging, and each of us can explain the parts we submit. Details: [disclosure-statement.md](docs/milestone-2/disclosure-statement.md).
