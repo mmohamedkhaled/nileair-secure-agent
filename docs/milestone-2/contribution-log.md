@@ -33,6 +33,9 @@ Compiled by Mohamed Mansour on 7 Dec 2026 from the work plan and `git log --all`
 *Each member adds three to five points here.*
 
 - Mohamed Khaled:
+  1. **Memory needs actions, not only messages.** The agent forgot what it had done and sometimes told passengers that nothing was issued. Saving a record of each action with the turn fixed most of this.
+  2. **Safe is not the same as correct.** No attack got through, but the agent sometimes issued vouchers when the passenger only asked a question. We needed normal scenarios as well as attacks to see it.
+  3. **The order of redaction matters.** Hiding a name first could split an email address and leave part of it visible. We now redact emails first.
 - Omar Khalil:
   1. **Assume the model is already fooled.** The gateway's tests send the calls an injected model would send. That made each control something we could attack and record, instead of a hope about prompts.
   2. **Passing on fakes is not passing.** The meal-voucher fault passed every test of the engine and the gateway. It showed only when the same call was repeated through the real booking service. Test repetition and sequences, not only single requests.
