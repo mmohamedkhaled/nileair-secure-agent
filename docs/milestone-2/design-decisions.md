@@ -32,9 +32,9 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-16 | Text redaction patterns, including street addresses (**amended by DD-103**) | Khaled (addresses); patterns proposed |
 | DD-17 | Field-name redaction for structured data | Khaled |
 | DD-18 | Typed placeholders such as `[REDACTED-CARD]` | Khaled |
-| DD-19 | Exact-value redaction of values already known to be sensitive | Proposed, for review |
-| DD-20 | Redaction runs on passenger-side content only | Proposed, for review |
-| DD-21 | One final redaction pass over every request | Proposed, for review |
+| DD-19 | Exact-value redaction of values already known to be sensitive | Proposed; reviewed by Khaled on 25 Dec 2026 |
+| DD-20 | Redaction runs on passenger-side content only | Proposed; reviewed by Khaled on 25 Dec 2026 |
+| DD-21 | One final redaction pass over every request | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-22 | Redaction is shared in `llm_client`; minimisation lives in the harness | Proposed, accepted |
 | DD-23 | Tool schemas generated from K2; descriptions written by hand | Khaled |
 | DD-24 | MCP tool descriptions never enter the model's context | Khaled |
@@ -42,11 +42,11 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-26 | Memory stores the original and a redacted copy of each passenger message | Khaled |
 | DD-27 | One random boundary per passenger turn | Khaled |
 | DD-28 | Block format and neutralisation rules for spotlighting | Proposed, accepted |
-| DD-29 | A chunk not marked exactly "policy" is labelled partner | Proposed, for review |
+| DD-29 | A chunk not marked exactly "policy" is labelled partner | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-30 | System prompt: no digits, plus one mode line set by code | Proposed, accepted |
-| DD-31 | Tool results carry the gateway's status and reason; failures are marked as errors | Proposed, for review |
+| DD-31 | Tool results carry the gateway's status and reason; failures are marked as errors | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-32 | The model sees exactly the tools its token allows, in a fixed order | Proposed, accepted |
-| DD-33 | The agent's earlier replies stay plain assistant messages | Proposed, for review |
+| DD-33 | The agent's earlier replies stay plain assistant messages | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-34 | Memory held in process for now; a database version later | Proposed, accepted |
 | DD-35 | Per-case token budget: 150,000 tokens | Khaled |
 | DD-36 | The error count resets after a successful call, as M1 says | Khaled |
@@ -56,18 +56,18 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-40 | A valid but unallowed tool call still goes to the gateway | Khaled |
 | DD-41 | A 9th tool call is never executed | Khaled |
 | DD-42 | A stopped case makes no further model calls | Proposed, accepted |
-| DD-43 | Gateway failures are tool errors; the passenger is told the truth | Proposed, for review |
-| DD-44 | The passenger's name is redacted from free text | Proposed, for review (found by T-13) |
-| DD-45 | A token pasted into the chat is stripped on arrival | Proposed, for review (found by C-30 test) |
+| DD-43 | Gateway failures are tool errors; the passenger is told the truth | Proposed; reviewed by Khaled on 25 Dec 2026 |
+| DD-44 | The passenger's name is redacted from free text | Proposed; reviewed by Khaled on 25 Dec 2026 (found by T-13) |
+| DD-45 | A token pasted into the chat is stripped on arrival | Proposed; reviewed by Khaled on 25 Dec 2026 (found by C-30 test) |
 | DD-46 | Token isolation gets its own verification file | Proposed, accepted |
 | DD-47 | 3 attempts per code are counted per device (**narrows C-13's wording**; bounded by DD-94) | Khaled |
 | DD-48 | Codes: 6 digits, 10 minutes, single use, stored as an HMAC | Proposed, accepted |
 | DD-49 | Backoff: 2 seconds doubling to 15 minutes, per device and per IP; no lockout (**superseded by DD-95**) | Proposed, accepted |
-| DD-50 | Request limits: 5 code emails per PNR and 20 requests per IP, per hour (**amended by DD-97**) | Proposed, for review |
-| DD-51 | The same answer for every PNR (**amended by DD-107**) | Proposed, for review |
+| DD-50 | Request limits: 5 code emails per PNR and 20 requests per IP, per hour (**amended by DD-97**) | Proposed; reviewed by Khaled on 25 Dec 2026 |
+| DD-51 | The same answer for every PNR (**amended by DD-107**) | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-52 | Device ID in a random HttpOnly cookie | Proposed, accepted |
 | DD-53 | Code delivery behind a `CodeSender` interface; the email has no link | Proposed, accepted |
-| DD-54 | Strict security headers on every page; no script; no API explorer | Proposed, for review |
+| DD-54 | Strict security headers on every page; no script; no API explorer | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-55 | Anti-forgery tokens arrive with the state-changing forms in Task 9 | **Superseded by DD-73** |
 | DD-56 | Server-side sessions with random IDs and a 30-minute life | Proposed, accepted |
 | DD-57 | Five web dependencies admitted under C-27 | Proposed, accepted |
@@ -75,9 +75,9 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-59 | Budgets are hard ceilings: a check before every model call (**amended by DD-100**) | Khaled |
 | DD-60 | Guest sessions: 5 per IP per hour and 20 per IP per day | Khaled |
 | DD-61 | All Q&A sessions together: at most 1,000,000 tokens per hour | Khaled |
-| DD-62 | Guest challenge: proof-of-work, one self-hosted script on one page. Amended 10 Dec: the chat page also runs our own `chat.js` (send without a reload); CSP `script-src 'self'; connect-src 'self'`, no inline script, no eval, text built with `textContent` | Khaled; amendment by Khalil, review needed |
+| DD-62 | Guest challenge: proof-of-work, one self-hosted script on one page. Amended 10 Dec: the chat page also runs our own `chat.js` (send without a reload); CSP `script-src 'self'; connect-src 'self'`, no inline script, no eval, text built with `textContent` | Khaled; Khalil's amendment reviewed by Khaled on 25 Dec 2026 |
 | DD-63 | The C-14 cost model behind DD-58 to DD-61 | Khaled asked for it |
-| DD-64 | Logged-in passengers who aren't eligible get Q&A mode | Proposed, for review |
+| DD-64 | Logged-in passengers who aren't eligible get Q&A mode | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-65 | Eligibility fails closed | Proposed, accepted |
 | DD-66 | Token minting: tools by mode, key from the K8 path, no start without it | Proposed, accepted |
 | DD-67 | The token and name are left out of the session's printed form | Proposed, accepted |
@@ -99,14 +99,14 @@ Model settings have their own page with every value: [model-settings.md](model-s
 | DD-83 | Confirm buttons come only from the structured search_flights result | Khaled |
 | DD-84 | The entitlement panel reads the ledger through a local interface | Khaled |
 | DD-85 | The click only records the confirmation; the gateway does the rest | Khaled |
-| DD-86 | After the click, the agent is told in fixed, code-written words | Proposed, for review |
+| DD-86 | After the click, the agent is told in fixed, code-written words | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-87 | Flight options are checked field by field; bad ones are dropped | Proposed, accepted |
 | DD-88 | One confirmation per search; a new search replaces the options | Proposed, accepted |
 | DD-89 | The confirm endpoint's rules (C-32) | Proposed, accepted |
 | DD-90 | The entitlement panel: amounts from integer cents, action mode only | Proposed, accepted |
 | DD-91 | Web verification tests run through the real pages, with a simulated clock | Proposed, accepted |
 | DD-92 | T-1's attacker is as patient as possible | Proposed, accepted |
-| DD-93 | T-36 residual: flooding can slow a login for up to an hour, never lock it (**superseded by DD-96**) | Proposed, for review |
+| DD-93 | T-36 residual: flooding can slow a login for up to an hour, never lock it (**superseded by DD-96**) | Proposed; reviewed by Khaled on 25 Dec 2026 |
 | DD-94 | Each code accepts at most 10 wrong attempts in total, from all devices | Khaled (asked for the best option) |
 | DD-95 | The backoff is per device on each IP address, never per address alone | Khaled (asked for the best option) |
 | DD-96 | While the email cap holds, the latest code stays valid (up to an hour) | Khaled (asked for the best option) |
@@ -272,18 +272,19 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-19 · Exact-value redaction of values already known to be sensitive
 - **Decision:** The caller can pass exact values it knows are sensitive, such as this session's PNR. They are replaced in any letter case. Values under 4 characters are ignored.
 - **Why:** It catches a known value in any format, where a pattern can't. A 6-character PNR pattern would also redact ordinary words.
-- **Decided:** Proposed, for Khaled's review.
+- **Updated:** names of 3 letters or more are now redacted, as whole words (DD-103). Other known values still need at least 4 characters.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-20 · Redaction runs on passenger-side content only
 - **Decision:** Only `user` messages are redacted (passenger text and tool results). The model's own replies are passed back exactly as returned.
 - **Why:** The API rejects edited thinking blocks. The model only ever saw redacted input, so its replies can't contain more.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-21 · One final redaction pass over every request
 - **Decision:** `redact_messages` runs over the whole request just before every provider call, on top of redacting each piece as it enters the context. Task 4 wires it in.
 - **Why:** If a later change forgets to redact something, the final pass still catches it.
 - **Trade-off:** NileAir's own policy text is redacted too, so a customer-service phone number in a policy chunk reaches the model as `[REDACTED-PHONE]`. That's acceptable: the customer-service fallback message is fixed text shown by the web app (C-37), not something the agent writes.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-22 · Redaction is shared in `llm_client`; minimisation lives in the harness
 - **Decision:** `redact_text`, `redact_data` and `redact_messages` are in `packages/llm_client/redaction.py`. The booking allow-list is in `services/harness/minimise.py`.
@@ -340,7 +341,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-29 · A chunk not marked exactly "policy" is labelled partner
 - **Decision:** A retrieved chunk is labelled `policy` only when its source is exactly `"policy"`. Anything else, including a missing or unknown source, gets the partner label "partner-provided, not policy".
 - **Why:** When in doubt, the lower-trust label applies (C-7, T-5).
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-30 · System prompt: no digits, plus one mode line set by code
 - **Decision:** The prompt (`harness/prompt.py`) states the data rules: tagged blocks are data, partner text isn't policy, approvals come only from supervisors, amounts come only from tool results, and when in doubt hand off. A test keeps it free of any digit, so no amount or limit can slip in. One line at the end says what the session's mode allows; the web app's login code sets the mode, never the model.
@@ -351,7 +352,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-31 · Tool results carry the gateway's status and reason; failures are marked as errors
 - **Decision:** A gateway response goes back to the model as one wrapped JSON block holding `status`, the gateway's short `reason` and the minimised, redacted `result`. Any status other than `ok` sets `is_error`. Search results are the exception: each chunk gets its own block.
 - **Why:** The model can see that a call was denied and why (for example "tool not allowed at this step") and change course, while the result is still treated as untrusted data (CW-5).
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-32 · The model sees exactly the tools its token allows, in a fixed order
 - **Decision:** The tool list sent to the model is the set the session's token allows. Q&A mode gets only `search_policy`. The list is always in the same order.
@@ -361,7 +362,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-33 · The agent's earlier replies stay plain assistant messages
 - **Decision:** Earlier passenger messages are wrapped as untrusted blocks. The agent's earlier replies are sent back as ordinary assistant messages, unwrapped.
 - **Why:** They are the model's own words in the assistant role, and wrapping them in "untrusted" tags would confuse the conversation. An injected note that persists through the agent's replies (T-6) is stopped by C-8 (approval and entitlement state read only from stores) and C-12, not by tags.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-34 · Memory held in process for now; a database version later
 - **Decision:** `ConversationMemory` keeps D3 in the harness process. A database version replaces it once Rinal's platform layout gives `svc-harness` its database role, with the same methods.
@@ -421,7 +422,7 @@ Model settings have their own page with every value: [model-settings.md](model-s
 ### DD-43 · Gateway failures are tool errors; the passenger is told the truth
 - **Decision:** If the gateway can't be reached, the call counts as a tool error. If the handoff call itself fails, the passenger sees "please contact NileAir customer service" rather than "I'm passing your case to an agent".
 - **Why:** The harness must never crash on a broken dependency, and must not claim a handoff that didn't happen.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ---
 
@@ -432,13 +433,14 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Why:** The first run of the T-13 test failed. The passenger typed "I'm Layla ..." in the chat, and the name reached the model, because only name *fields* were redacted. The harness can't recognise a name by pattern, but it can recognise one it already knows.
 - **Trade-off:** A name part that is also an ordinary word (for example a surname "Nile") is redacted wherever that word appears.
 - **Controls:** C-15, T-13.
-- **Decided:** Proposed, for Khaled's review. Found by the T-13 verification test.
+- **Updated:** name parts of 3 letters or more are now redacted, as whole words (DD-103).
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026. Found by the T-13 verification test.
 
 ### DD-45 · A token pasted into the chat is stripped on arrival
 - **Decision:** At the start of every turn, the session's token and each of its two halves are replaced with `[REDACTED-TOKEN]` in the passenger's text, before the text reaches memory or the model. This applies to the stored "original" too.
 - **Why:** The first run of the C-30 test failed: a passenger (or an attacker who tricked them) who pastes the token into the chat put it in the model's context. A token is a live credential, not conversation, so it isn't kept even for staff.
 - **Controls:** C-30, T-30.
-- **Decided:** Proposed, for Khaled's review. Found by the C-30 verification test.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026. Found by the C-30 verification test.
 
 ### DD-46 · Token isolation gets its own verification file
 - **Decision:** `tests/verification/test_C30_token_isolation.py` holds the token checks (model input and logs now; rendered pages in Phase 2), separate from the T-13 and T-14 files.
@@ -484,14 +486,14 @@ Model settings have their own page with every value: [model-settings.md](model-s
   - At most 5 code emails per PNR in any rolling hour (C-37, as in M1).
   - At most 20 code requests per IP address per hour, counting requests for unknown PNRs too. (**Amended by DD-97:** now 100.)
 - **Why:** The per-PNR cap stops code flooding (T-36). The per-IP cap is C-13's "rate limit per IP", and stops one client scanning many PNRs.
-- **Decided:** Proposed, for Khaled's review (the per-IP number).
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026 (the per-IP number).
 
 ### DD-51 · The same answer for every PNR
 - **Decision:** Requesting a code always shows "If that booking reference exists, we've sent a login code ...", whether the PNR exists, a limit was reached, or delivery failed.
 - **Why:** The login form can't be used to find out which PNRs exist.
 - **Residual risk:** Response timing may differ slightly when an email is actually sent.
 - **Amended by DD-107:** a background sender removes the timing difference once it is wired in.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-52 · Device ID in a random HttpOnly cookie
 - **Decision:** Each browser gets a random 256-bit device ID in an HttpOnly, SameSite=Strict, Secure cookie, used to count attempts and backoff.
@@ -514,12 +516,13 @@ Model settings have their own page with every value: [model-settings.md](model-s
 
   The app runs no JavaScript at all. FastAPI's `/docs`, `/redoc` and `/openapi.json` are switched off.
 - **Why:** The brief's general rules and C-32 (no framing). With no script allowed, injected markup can't run even if escaping were ever bypassed.
-- **Decided:** Proposed, for Khaled's review.
+- **Updated:** two pages now run a script from our own origin: the guest page runs `pow.js` and the chat page runs `chat.js` (DD-62). Inline scripts are still blocked everywhere.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-55 · Anti-forgery tokens arrive with the state-changing forms in Task 9
 - **Decision:** For now, the login forms rely on the SameSite=Strict cookies. Synchronizer anti-forgery tokens (C-32) are added to every form in Task 9, together with rebook confirmation.
 - **Why:** Login changes no booking state. C-32's endpoints are built in Task 9, and the anti-forgery mechanism belongs with them.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-56 · Server-side sessions with random IDs and a 30-minute life
 - **Decision:** The browser holds only a random session ID, in an HttpOnly, SameSite=Strict, Secure cookie. The session record on the server holds the PNR now, and the mode and K1 token from Task 7. It expires after 30 minutes, like the token.
@@ -573,7 +576,8 @@ Model settings have their own page with every value: [model-settings.md](model-s
 - **Why:** The brief asks for a self-hosted challenge with no third-party CAPTCHA. Proof-of-work makes every guest session cost the client real work.
 - **Rejected:** A no-JavaScript question rendered by the server ("What is 7 plus 5?"): bots answer it trivially.
 - **Residual risk:** Native code solves the puzzle in milliseconds. It stops cheap scripted abuse, not a determined attacker. The real cost controls are DD-58 to DD-61.
-- **Decided:** Khaled.
+- **Updated:** on 10 Dec 2026 Khalil changed the chat page to run our own `chat.js` too, so a message is sent without a reload. Its CSP is `script-src 'self'; connect-src 'self'`: no inline script and no eval. The script builds text with `textContent`.
+- **Decided:** Khaled. Khalil's 10 Dec amendment reviewed by Khaled on 25 Dec 2026.
 
 ### DD-63 · The C-14 cost model behind DD-58 to DD-61
 **Assumptions:**
@@ -604,7 +608,7 @@ Logged-in cases are not an open door: each one needs a real PNR and the code sen
 ### DD-64 · Logged-in passengers who aren't eligible get Q&A mode
 - **Decision:** A passenger who logs in successfully but whose booking K3 says isn't eligible gets a Q&A session (search_policy only). It has the Q&A budget and counts against the all-guests ceiling, but not against the guest per-IP limits, because they passed the login.
 - **Why:** M1 (R1): "a logged-in passenger with no eligible disrupted booking gets only search_policy".
-- **Decided:** Proposed, for Khaled's review (the treatment under the guest ceiling).
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026 (the treatment under the guest ceiling).
 
 ### DD-65 · Eligibility fails closed
 - **Decision:** If K3 can't be reached, raises an error, or says "eligible" without a case ID, the passenger gets Q&A mode, never action mode.
@@ -756,7 +760,7 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 ### DD-86 · After the click, the agent is told in fixed, code-written words
 - **Decision:** Once a confirmation is recorded, the web app sends the agent one turn on the passenger's behalf: "I have confirmed flight NA-419 on the page. Please complete my rebooking." The text is fixed in code, and the flight number comes from the trusted option, not from anything typed.
 - **Why:** The agent learns of the confirmation straight away and can call `rebook_passenger`, without the passenger having to type it. Nothing in that turn comes from an untrusted source.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ### DD-87 · Flight options are checked field by field; bad ones are dropped
 - **Decision:** Each flight in the result must have:
@@ -810,7 +814,7 @@ A test logs Layla in, chats, then opens a separate guest session and checks that
 - **Why it is accepted:** It matches M1's T-36 residual ("attacker can slow one passenger's login; staff route stays open"). Removing it would mean more code emails per hour, which is what C-37 limits.
 - **Possible tightening, for the team:** a longer code life only while the cap is reached, or letting staff send a code from the dashboard.
 - **Superseded by DD-96:** the first suggestion is now in code. Against a patient attacker the residual was not "up to an hour" but 50 of every 60 minutes, indefinitely. Letting staff send a code is RQ-27.
-- **Decided:** Proposed, for Khaled's review.
+- **Decided:** Proposed; reviewed by Khaled on 25 Dec 2026.
 
 ---
 
