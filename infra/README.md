@@ -7,7 +7,7 @@ Owner: Rinal Mohamed (Platform & DevSecOps). The contract is [`packages/contract
 ```bash
 infra/scripts/make-secrets.sh                              # ./secrets, gitignored; never overwrites
 docker compose -f infra/compose.yaml up -d                 # Postgres 16 + pgvector, Mailpit, parser sandbox
-docker compose -f infra/compose.yaml --profile app up -d   # plus every service (see "Service entrypoints")
+docker compose -f infra/compose.yaml --profile app up -d   # plus the services, except svc-mcp (see "Service entrypoints")
 ```
 
 - Mailpit UI: <http://127.0.0.1:8025> (this machine only). All email goes here; nothing leaves the sandbox.
@@ -92,7 +92,7 @@ nginx sets `X-Forwarded-For` to the address it saw (it never appends a client-su
 | `edge` | proxy, svc-webapp | yes |
 | `egress` | svc-intake | yes (extractor API) |
 | `backend` | the services | no |
-| `mcp` | **svc-gateway and svc-mcp only** (C-16) | no |
+| `mcp` | **svc-gateway and svc-mcp only** (C-16); svc-mcp is declared but not started | no |
 | `data` | Postgres and services with a role | no |
 | `mail` | Mailpit, svc-webapp, svc-notify, svc-alerts | no |
 | `ops_edge` | ops-proxy only (its two 127.0.0.1 ports) | yes |
@@ -102,7 +102,11 @@ nginx sets `X-Forwarded-For` to the address it saw (it never appends a client-su
 
 ## Service entrypoints (owners: please add)
 
-The `app` profile starts each service as `uvicorn <package>.main:app` (one worker), or `python -m <package>.main` for workers without HTTP. Each owner adds a small `main.py` that builds the real objects from K8 (`read_secret`, `database_conninfo`, the env names) and exposes `app`. Until a service has one, start only the platform profile. Requests are tracked in [`docs/process/requests-for-other-owners-rinal.md`](../docs/process/requests-for-other-owners-rinal.md).
+The `app` profile starts each service as `uvicorn <package>.main:app` (one worker), or `python -m <package>.main` for workers without HTTP. Each owner adds a small `main.py` that builds the real objects from K8 (`read_secret`, `database_conninfo`, the env names) and exposes `app`. Until a service has one, start only the platform profile.
+
+`svc-mcp` has no `main.py` yet. Compose declares it with its networks and secrets but starts no copy (`replicas: 0`). `svc-gateway` runs the flight server in its own process instead, behind the same identity check and pinned manifest (C-16).
+
+Requests are tracked in [`docs/process/requests-for-other-owners-rinal.md`](../docs/process/requests-for-other-owners-rinal.md).
 
 ## Images
 

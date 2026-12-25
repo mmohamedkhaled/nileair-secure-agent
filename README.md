@@ -96,12 +96,13 @@ Details: [contribution-log.md](docs/milestone-2/contribution-log.md).
 - [System card](docs/milestone-2/system-card.md): what the agent may do, its controls and known gaps.
 - [Milestone 2 reading guide](docs/milestone-2/README.md): evidence, design and operations.
 - [Milestone 1 report](docs/milestone-1/NileAir_Milestone1_Design_Threat_Model.pdf): the threat model.
+- [Disclosure statement](docs/milestone-2/disclosure-statement.md): synthetic data, and how each member used AI tools.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability.
 
 ## License
 
 [MIT](LICENSE)
 
-## AI use
+## AI-use disclosure
 
-We use AI assistants (Claude / Claude Code) in drafting documents and writing code. Every AI-authored change is reviewed by a team member before merging, and each of us can explain the parts we submit. Details: [disclosure-statement.md](docs/milestone-2/disclosure-statement.md).
+We use AI assistants (Claude / Claude Code) in drafting documents and writing code. Every AI-authored change is reviewed by a team member before merging, and each of us can explain the parts we submit.

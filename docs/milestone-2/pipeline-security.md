@@ -1,6 +1,6 @@
 # Pipeline security
 
-Report section 5. CI gates: Rinal Mohamed. AI-assisted development policy and review gate: Mohamed Khaled (section at the end, to be written by him).
+Report section 5. CI gates: Rinal Mohamed. AI-assisted development policy and review gate: Mohamed Khaled (section at the end).
 Controls: C-19, C-20, C-27, C-38. Threats: T-19, T-20, T-23, T-24, T-25, T-29 (image half).
 
 ## Threat model for the pipeline
@@ -47,14 +47,15 @@ A scanner that has been tampered with passes everything, so the tools are pinned
 
 ## Review and merge rules
 
-- **Branch protection on `main`** (`infra/github/protect-main.sh`):
-  - every check above is required, and the branch must be up to date;
-  - one approving review from the code owner of every directory touched;
+- **Branch protection on `main`**. **Status: active, checked on GitHub on 25 Dec 2026.** GitHub enforces these rules through a repository ruleset named "Protect main", created on 10 Dec 2026:
+  - changes need a pull request, and every check above is required;
+  - one approving review;
   - new commits dismiss earlier approvals, and conversations must be resolved;
-  - no force-pushes or deletions, and the rules apply to admins too.
+  - no force-pushes or deletions, and a linear history;
+  - nobody can bypass the rules, admins included.
 
-  It needs a repository admin to apply it. **Status: not yet applied**; Khaled runs it once.
-- **CODEOWNERS** (`.github/CODEOWNERS`): maps each directory to its owner, so a change in someone else's slice needs their review. `policy/` belongs to Mansour (text) and Khalil (Security Architect). The `two reviewers` check then requires a second approval from someone other than the author.
+  Two rules in the planned script (`infra/github/protect-main.sh`) are **not** enforced: the approval does not have to come from a code owner, and the branch does not have to be up to date with `main`.
+- **CODEOWNERS** (`.github/CODEOWNERS`): maps each directory to its owner, so GitHub asks the owner to review a change in their slice. The ruleset does not require that owner's approval (see above). `policy/` belongs to Mansour (text) and Khalil (Security Architect). The `two reviewers` check then requires a second approval from someone other than the author.
 - **Policy index writes**: only the `ci_pipeline` database role can write the policy index (D4). Retrieval reads it, and no service can change it at runtime (`tests/infra/test_compose.py::test_only_ci_writes_the_policy_index`).
 - **PR template** (`.github/pull_request_template.md`): contains the threats and controls touched, a checklist (tests, lint, no secrets, contract approvals, the `ai-assisted` label), and the C-27 admission table for every new direct dependency (package, intended package, publisher and source, maintainer history, licence, suggested by an AI assistant). It was first applied to `pyyaml` (RL-09).
 
@@ -78,8 +79,8 @@ A scanner that has been tampered with passes everything, so the tools are pinned
 
 ## AI-assisted development policy and review gate
 
-*To be written by Mohamed Khaled.* The CI side above supports it with three pieces:
+The CI setup above supports the review of AI-assisted changes in three ways:
 
 - the `ai-assisted` label, created by `protect-main.sh`;
 - the admission table in the PR template;
-- required code-owner review on every PR.
+- one required approving review on every PR. A code owner's approval is not required (checked 25 Dec 2026).

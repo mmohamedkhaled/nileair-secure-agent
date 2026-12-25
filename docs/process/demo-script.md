@@ -106,6 +106,5 @@ Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped
 ## 6. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
-- [ ] Record the three videos (slides 5, 7 and 8). They do not exist yet.
 - [ ] Laptop: no API key in the environment on screen, notifications off, the browser profile with no real accounts.
 - [ ] Numbers on the slides match the final test run and the matrix.
