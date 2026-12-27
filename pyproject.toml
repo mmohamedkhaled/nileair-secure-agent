@@ -60,6 +60,9 @@ dependencies = [
 # 3 GB) that a CPU-only container never uses. Admission check (C-27): same project and
 # version (torch 2.15.0, BSD-3-Clause, the PyTorch Foundation), served by download.pytorch.org
 # with hashes and upload times, so the cooldown below still applies.
+# Since transformers 5.25.0 (RL-14) the lock also has kernels 0.19.1 (Hugging Face,
+# github.com/huggingface/kernels, Apache-2.0), which transformers requires, and tomlkit 0.15.3
+# (python-poetry/tomlkit, MIT), which kernels requires. Admission check (C-27) 27 Dec 2026: OK.
 embeddings = ["sentence-transformers>=6.3,<7", "torch>=2.15,<3"]
 dev = [
     "pytest>=8",
@@ -85,6 +88,12 @@ environments = [
     "sys_platform == 'darwin'",
     "sys_platform == 'win32'",
 ]
+
+# Security fix for one package: transformers 5.25.0 (1 Dec 2026) fixes GHSA-p9cj-vqc4-6qf6
+# (RL-14). This date lets in 5.25.0 and nothing later. Remove it once the global date above
+# is past 1 Dec 2026.
+[tool.uv.exclude-newer-package]
+transformers = "2026-12-02T00:00:00Z"
 
 # PyTorch's CPU-only wheels (RG-33). "explicit" means this index serves torch and nothing
 # else, so no other package can be substituted from it (dependency confusion).
