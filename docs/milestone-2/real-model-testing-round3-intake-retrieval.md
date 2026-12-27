@@ -50,7 +50,7 @@ Two requests addressed to me are now closed:
 - **RQ-32:** done, including part (b), the wording of row I2 in round 1.
 - **RQ-33:** done. Mansour fixed part (b) on 9 Dec, and #2 and #3 above go further.
 
-See [requests-for-other-owners.md](requests-for-other-owners.md).
+See [requests-for-other-owners.md](../process/requests-for-other-owners.md).
 
 ## Known limits, not fixed
 

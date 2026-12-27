@@ -84,7 +84,7 @@ Total about 8:35 as planned, leaving about 1:25 of slack. Every member speaks, i
 
 ## 5. Slide outline
 
-The deck is `NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
+The deck is `../milestone-2/NileAir_Milestone2_Slides.pptx`, in the Milestone 1 style.
 
 1. **Title.** Team, roles and the 39 / 39 stamp.
 2. **Layla's night again.** The Milestone 1 story with each step's control.
@@ -106,6 +106,5 @@ Numbers: 39 threats, 1,304 tests collected locally (1,119 passed and 114 skipped
 ## 6. Checklist before the day
 
 - [ ] Every segment owner has rehearsed once with a timer.
-- [ ] Record the three videos (slides 5, 7 and 8). They do not exist yet.
 - [ ] Laptop: no API key in the environment on screen, notifications off, the browser profile with no real accounts.
 - [ ] Numbers on the slides match the final test run and the matrix.

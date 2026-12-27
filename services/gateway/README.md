@@ -8,4 +8,6 @@
 
 `app.py`: `POST /v1/tool-calls` (16 KB body cap, fixed 400 for malformed bodies, no docs routes).
 
-Not yet done: Postgres-backed audit and D5 (insert-only role, Rinal's K8 role), alert feed (C-25), audit-flood cap for calls with no valid token (needs the source address; belongs at the proxy).
+`main.py`: the running service keeps the audit log (`audit_pg.py`) and D5 (`d5_pg.py`) in Postgres. Its database role can add and read audit rows but not change them, and it cannot write decisions or the kill switch. The in-memory versions are for tests. Alerts (C-25) are raised by `services/alerts`, which reads the audit log.
+
+Not done here: an audit-flood cap for calls with no valid token. It needs the source address, which the gateway does not see. The nginx proxy limits requests per address in front of the web app.

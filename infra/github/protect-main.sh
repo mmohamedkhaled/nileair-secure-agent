@@ -3,7 +3,7 @@
 # Needs a repository ADMIN (the repo owner, Mohamed Khaled): Rinal has write access only.
 #
 #   gh auth status            # must be the admin account
-#   infra/github/protect-main.sh mmohamedkhaled/trustbound-agent
+#   infra/github/protect-main.sh mmohamedkhaled/nileair-secure-agent
 #
 # What it sets on main:
 # - every PR needs green CI: all jobs of ci.yml and the C-19 policy-review check;

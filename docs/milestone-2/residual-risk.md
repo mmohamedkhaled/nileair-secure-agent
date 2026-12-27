@@ -67,7 +67,7 @@ Status keys:
 |---|---|---|---|---|
 | T-7 Prompt and tool schemas extracted | 10 Medium | They hold no secrets; the $200 threshold is published policy | Product Owner | Before any production use |
 | T-37 Provider outage | 9 Medium | No second provider this milestone; every case falls back to staff | Product Owner | When a second provider is approved |
-| T-38 Calls with no valid token have no per-source cap | 6 Medium | The gateway cannot see addresses; the cap belongs at the reverse proxy | Product Owner, with Rinal | Rinal, 9 Dec: the gateway is not published, and the edge proxy already caps each client at 10 requests/s (burst 20) and 20 connections (RQ-24). Khalil to decide whether that lowers this to Low ([Rinal's answer](requests-for-other-owners-rinal.md#answer-to-khalils-t-38-residual)) |
+| T-38 Calls with no valid token have no per-source cap | 6 Medium | The gateway cannot see addresses; the cap belongs at the reverse proxy | Product Owner, with Rinal | Rinal, 9 Dec: the gateway is not published, and the edge proxy already caps each client at 10 requests/s (burst 20) and 20 connections (RQ-24). Khalil to decide whether that lowers this to Low ([Rinal's answer](../process/requests-for-other-owners-rinal.md#answer-to-khalils-t-38-residual)) |
 | Audit store as a single point of failure | — | Fail closed is intended (C-33); passengers fall back to staff | Product Owner | With the Postgres audit sink |
 | Daily $5,000 cap stops the agent on a storm day | — | The cap is hard by design (BO-5). Staff can still issue vouchers, and the alert fires first | Product Owner | After the first real storm exercise |
 
