@@ -1,0 +1,8 @@
+# Accepted findings for OSV-Scanner on uv.lock (C-20, T-20). Each entry names one advisory,
+# gives a reason and an expiry date, and has a row in
+# docs/milestone-2/supply-chain-remediation-log.md. After the date, CI fails again.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9" # Pillow ImageMath crash, CVE-2026-137940 (RL-15)
+ignoreUntil = 2027-01-31
+reason = "No fixed Pillow release exists, and the project does not use ImageMath."
